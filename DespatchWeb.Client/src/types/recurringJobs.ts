@@ -168,6 +168,8 @@ interface PrebookListBase<TTime> {
     pickupAddress: AddressViewModel;
     deliveryAddress: AddressViewModel;
     routeId?: number | null;
+    // tucJobBooking.IsRouteMaster (recurring bookings only). Route master = route pay job, never sent to the phone.
+    isRouteMaster?: boolean;
     routeName?: string | null;
     // Optional on the TS side so legacy mocks/fixtures that pre-date the
     // RecurringMode rollout keep compiling — production responses always
