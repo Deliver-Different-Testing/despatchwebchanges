@@ -349,7 +349,7 @@ public class RateJobServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RateJobUsAsync_ManualMilesOfZero_AreNotReusedAndTheRouteIsMeasured()
+    public async Task RateJobUsAsync_ManualMilesOfZero_AreHonouredAsAnExplicitStaffValue()
     {
         var details = CreateValidUsJobDetails() with
         {
@@ -357,9 +357,10 @@ public class RateJobServiceTests : IDisposable
             TotalDistanceIsManual = true
         };
 
-        var (_, hereCalls) = await RateWithStoredMilesAsync(details);
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
 
-        Assert.Equal(1, hereCalls);
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(0m, dto.TotalMiles);
     }
 
     [Fact]
