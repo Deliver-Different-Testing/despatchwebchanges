@@ -43,6 +43,7 @@ public sealed class AddStopJobService(
             var parentId = job.ParentId ?? job.UcjbId;
             var extras = request.PickUpAddress?.ShipmentDetails ?? request.DeliveryAddress?.ShipmentDetails;
             ArgumentNullException.ThrowIfNull(extras);
+            var tenantId = infoService.GetCurrentTenantId();
 
             // Create stop job via stored procedure
             var stopInput = BuildStopJobInputModel(job, newStopJobNumber, request, extras);
@@ -162,6 +163,11 @@ public sealed class AddStopJobService(
 
             // Save changes to a database
             await commandRepository.SaveChangesAsync();
+
+            Log.Information(
+                "AddStopCharge Tenant={Tenant} ParentJobId={ParentJobId} StopJobId={StopJobId} ClientId={ClientId} SpeedId={SpeedId} ChargedAmount={ChargedAmount} ChargedCourierPayment={ChargedCourierPayment}",
+                tenantId, parentId, newStopJob.UcjbId, job.UcjbClientId, job.UcjbSpeed,
+                ExtraStopAmount, ExtraStopCourierPayment);
 
             return newStopJob.UcjbId;
         }
