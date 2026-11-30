@@ -581,7 +581,13 @@ export function useJobActions({
         }
         await updateAddress({job: j, address: result as any, isDelivery});
         await refreshAndNotify();
-    }, [isUsCustomer, updateAddress, refreshAndNotify, onRequestPartnerChange]);
+        if (j.distanceIsManual) {
+            showToast(
+                `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`,
+                'warning',
+            );
+        }
+    }, [isUsCustomer, updateAddress, refreshAndNotify, onRequestPartnerChange, showToast]);
 
     const handleEditPickupAddress = useCallback(() => handleEditAddress(false), [handleEditAddress]);
     const handleEditDeliveryAddress = useCallback(() => handleEditAddress(true), [handleEditAddress]);
