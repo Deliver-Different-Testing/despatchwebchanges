@@ -41,9 +41,9 @@ public sealed class AddStopJobService(
 
             var newStopJobNumber = await GenerateNewStopJobNumberAsync(job.UcjbNumber);
             var parentId = job.ParentId ?? job.UcjbId;
-            var tenantId = infoService.GetCurrentTenantId();
             var extras = request.PickUpAddress?.ShipmentDetails ?? request.DeliveryAddress?.ShipmentDetails;
             ArgumentNullException.ThrowIfNull(extras);
+            var tenantId = infoService.GetCurrentTenantId();
 
             // Create stop job via stored procedure
             var stopInput = BuildStopJobInputModel(job, newStopJobNumber, request, extras);
