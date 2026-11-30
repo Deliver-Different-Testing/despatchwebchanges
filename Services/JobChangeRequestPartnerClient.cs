@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
 using DespatchWeb.Helpers;
+using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using Serilog;
 
@@ -17,7 +18,7 @@ namespace DespatchWeb.Services;
 public sealed class JobChangeRequestPartnerClient(
     HttpClient httpClient,
     IHttpContextAccessor contextAccessor,
-    IWebHostEnvironment environment) : IJobChangeRequestPartnerClient
+    IIntegrationManagerAccess access) : IJobChangeRequestPartnerClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -64,7 +65,7 @@ public sealed class JobChangeRequestPartnerClient(
 
     private async Task<PartnerForwardResult> PostAsync<T>(string path, T body, CancellationToken ct)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(JobChangeRequestPartnerClient), ct);
         if (baseUrl is null || bearerToken is null)
         {
             return new PartnerForwardResult
@@ -112,6 +113,4 @@ public sealed class JobChangeRequestPartnerClient(
         }
     }
 
-    private (string? BaseUrl, string? BearerToken) ResolveUrlAndToken() =>
-        IntegrationManagerAuth.ResolveUrlAndToken(contextAccessor, environment, nameof(JobChangeRequestPartnerClient));
 }

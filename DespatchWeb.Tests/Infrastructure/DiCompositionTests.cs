@@ -1,4 +1,4 @@
-﻿using Amazon.S3;
+using Amazon.S3;
 using Anthropic;
 using DeliverDifferentReporting.Services;
 using DespatchWeb.EntityClasses;
@@ -63,6 +63,8 @@ public class DiCompositionTests
         services.AddJobServices(config);
         services.AddAgentReadServices();
         services.AddPricingServices();
+        services.AddIntegrationManagerAccess(config);
+        services.AddIntegrationManagerAccess(config);
         services.AddReportingServices();
         services.AddSupportServices();
         services.AddTenantServices();
