@@ -114,6 +114,14 @@ public partial class JobRepository
         return jobDetails;
     }
 
+    internal async Task StoreMeasuredMilesAsync(RateJobUsDto dto) =>
+        await Context.TucJobs
+            .Where(j => j.UcjbId == dto.JobId && !j.TotalDistanceIsManual
+                        && (j.ParentId == null || j.ParentId == j.UcjbId))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(j => j.TotalDistance, dto.TotalMiles)
+                .SetProperty(j => j.TotalDistanceRouteKey, dto.MilesRouteKey));
+
     /// <summary>
     /// Rates a US tenant job by calling the rating stored procedure and saving the pricing breakdown.
     /// Skips update if the calculated price matches the previous rate.
@@ -133,6 +141,11 @@ public partial class JobRepository
         }
 
         var (rate, description) = await CallRatingProcedureAsync(dto);
+
+        if (dto.MilesMeasured && !dto.IsPrebook)
+        {
+            await StoreMeasuredMilesAsync(dto);
+        }
 
         if (dto.PreviousRate == rate)
         {

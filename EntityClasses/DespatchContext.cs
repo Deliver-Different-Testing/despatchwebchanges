@@ -5919,6 +5919,7 @@ public partial class DespatchContext : DbContext
                 .HasMaxLength(200)
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);
             entity.Property(e => e.TruckStartTime).HasColumnType("datetime");
@@ -6483,6 +6484,7 @@ public partial class DespatchContext : DbContext
                 .HasMaxLength(200)
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);
             entity.Property(e => e.TruckStartTime).HasColumnType("datetime");
