@@ -349,6 +349,20 @@ public class RateJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RateJobUsAsync_ManualMilesOfZero_AreNotReusedAndTheRouteIsMeasured()
+    {
+        var details = CreateValidUsJobDetails() with
+        {
+            StoredTotalDistance = 0m,
+            TotalDistanceIsManual = true
+        };
+
+        var (_, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(1, hereCalls);
+    }
+
+    [Fact]
     public async Task RateJobUsAsync_PrebookJob_IgnoresStoredMilesAndDoesNotAskToStore()
     {
         var details = CreateValidUsJobDetails();

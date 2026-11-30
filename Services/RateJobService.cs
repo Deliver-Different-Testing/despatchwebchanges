@@ -582,9 +582,8 @@ public sealed class RateJobService(
         var routeKey = PricingMilesRouteKey.Compute(
             request.PickupLat ?? 0, request.PickupLong ?? 0, request.DeliveryLat ?? 0, request.DeliveryLong ?? 0);
 
-        var canReuseStored = request.StoredMiles.HasValue &&
-                             (request.StoredMilesAreManual ||
-                              (request.StoredMiles > 0 && request.StoredRouteKey == routeKey));
+        var canReuseStored = request.StoredMiles > 0 &&
+                             (request.StoredMilesAreManual || request.StoredRouteKey == routeKey);
         if (canReuseStored)
         {
             result.TotalMiles = (double)request.StoredMiles!.Value;

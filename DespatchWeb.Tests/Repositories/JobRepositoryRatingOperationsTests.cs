@@ -85,6 +85,27 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
     }
 
     [Fact]
+    public async Task StoreMeasuredMilesAsync_LeavesSplitLegAllocatedMilesAlone()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob
+            {
+                UcjbId = 302, UcjbNumber = "JOB302A", ParentId = 299, TotalDistance = 40m
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().StoreMeasuredMilesAsync(
+            new RateJobUsDto { JobId = 302, TotalMiles = 100m, MilesRouteKey = "key-1" });
+
+        await using var verifyContext = CreateContext();
+        var job = await verifyContext.TucJobs.FindAsync([302], TestContext.Current.CancellationToken);
+        Assert.Equal(40m, job!.TotalDistance);
+        Assert.Null(job.TotalDistanceRouteKey);
+    }
+
+    [Fact]
     public async Task RateJobUsAsync_PrebookJobIsRatedManually_SkipsUpdate()
     {
         await using (var context = CreateContext())

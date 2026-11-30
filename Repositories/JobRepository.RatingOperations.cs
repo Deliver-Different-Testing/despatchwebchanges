@@ -116,7 +116,8 @@ public partial class JobRepository
 
     internal async Task StoreMeasuredMilesAsync(RateJobUsDto dto) =>
         await Context.TucJobs
-            .Where(j => j.UcjbId == dto.JobId && !j.TotalDistanceIsManual)
+            .Where(j => j.UcjbId == dto.JobId && !j.TotalDistanceIsManual
+                        && (j.ParentId == null || j.ParentId == j.UcjbId))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(j => j.TotalDistance, dto.TotalMiles)
                 .SetProperty(j => j.TotalDistanceRouteKey, dto.MilesRouteKey));
