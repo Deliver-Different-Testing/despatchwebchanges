@@ -2986,6 +2986,12 @@ public class JobController(
     {
         try
         {
+            var reasonProblem = PricingReason.Validate(data.Reason);
+            if (reasonProblem is not null)
+            {
+                return BadRequest(reasonProblem);
+            }
+
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {
                 return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to modify job prices");
@@ -3015,6 +3021,12 @@ public class JobController(
     {
         try
         {
+            var reasonProblem = PricingReason.Validate(data.Reason);
+            if (reasonProblem is not null)
+            {
+                return BadRequest(reasonProblem);
+            }
+
             if (!await pricingPermissionService.CanModifyPricesAsync()
                 || !await pricingPermissionService.CanUsePricingModeAsync("base"))
             {

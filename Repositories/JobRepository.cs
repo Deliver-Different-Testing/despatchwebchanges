@@ -2515,26 +2515,7 @@ public partial class JobRepository(
             }
             else
             {
-                var rowsChanged = await Context.TucJobs
-                    .Where(j => j.UcjbId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcjbAmount, totalAmount));
-
-                if (rowsChanged == 0)
-                {
-                    rowsChanged = await Context.TucJobArchives
-                        .Where(j => j.UcjbId == data.JobId)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(j => j.RatedManually, true)
-                            .SetProperty(j => j.UcjbAmount, totalAmount));
-                }
-
-                if (rowsChanged == 0)
-                {
-                    throw new InvalidOperationException($"Job {data.JobId} not found");
-                }
-
+                await RepriceRegularOrArchivedWithReasonAsync(data, totalAmount);
                 await SyncBreakdownLinesToChildAmountAsync(data.JobId, totalAmount);
             }
 
@@ -5984,24 +5965,62 @@ public partial class JobRepository(
         return await suburbResolver.ResolveAsync(address.AddressLine5, address.AddressLine7);
     }
 
+    private async Task RepriceRegularOrArchivedWithReasonAsync(RepriceJobWithBaseAmountModel data, decimal totalAmount)
+    {
+        var rowsChanged = await RepriceRegularOrArchivedJobAsync(new SimpleRepriceJobModel
+        {
+            JobId = data.JobId, NewPrice = totalAmount, Reason = data.Reason
+        });
+
+        if (rowsChanged == 0)
+        {
+            throw new InvalidOperationException($"Job {data.JobId} not found");
+        }
+    }
+
     private async Task<int> RepriceRegularOrArchivedJobAsync(SimpleRepriceJobModel data)
     {
-        var rowsChanged = await Context.TucJobs
-            .Where(j => j.UcjbId == data.JobId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(j => j.RatedManually, true)
-                .SetProperty(j => j.UcjbAmount, data.NewPrice));
-
-        if (rowsChanged > 0)
+        var strategy = Context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            return rowsChanged;
-        }
+            await using var transaction = await Context.Database.BeginTransactionAsync();
 
-        return await Context.TucJobArchives
-            .Where(j => j.UcjbId == data.JobId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(j => j.RatedManually, true)
-                .SetProperty(j => j.UcjbAmount, data.NewPrice));
+            var live = await Context.TucJobs
+                .Where(j => j.UcjbId == data.JobId)
+                .Select(j => new { j.UcjbAmount })
+                .FirstOrDefaultAsync();
+            var archived = live is null
+                ? await Context.TucJobArchives
+                    .Where(j => j.UcjbId == data.JobId)
+                    .Select(j => new { j.UcjbAmount })
+                    .FirstOrDefaultAsync()
+                : null;
+
+            var current = live ?? archived;
+            if (current is null)
+            {
+                return 0;
+            }
+
+            var rowsChanged = live is not null
+                ? await Context.TucJobs
+                    .Where(j => j.UcjbId == data.JobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.RatedManually, true)
+                        .SetProperty(j => j.UcjbAmount, data.NewPrice))
+                : await Context.TucJobArchives
+                    .Where(j => j.UcjbId == data.JobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.RatedManually, true)
+                        .SetProperty(j => j.UcjbAmount, data.NewPrice));
+
+            StagePricingJourneyRow(data.JobId, live is null, "PricingChangeReason",
+                FormatAmountJourneyValue(current.UcjbAmount), FormatAmountJourneyValue(data.NewPrice), data.Reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return rowsChanged;
+        });
     }
 
     private async Task UpdateJobCouriersAsync(IReadOnlyList<JobManualPriceModel> data,

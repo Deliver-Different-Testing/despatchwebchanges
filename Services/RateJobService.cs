@@ -270,7 +270,8 @@ public sealed class RateJobService(
                                 {
                                     JobId = data.Id,
                                     IsPrebook = true,
-                                    BaseAmount = baseAmount
+                                    BaseAmount = baseAmount,
+                                    Reason = "Bulk price upload"
                                 });
                         }
                         catch (Exception ex)

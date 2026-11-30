@@ -590,7 +590,7 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         }
 
         var repository = CreateRepository();
-        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 150m };
+        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 150m, Reason = " Customer agreed price " };
 
         // Act
         await repository.SimpleRepriceJobManualAsync(data);
@@ -600,6 +600,12 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         var job = await verifyContext.TucJobs.FindAsync([100], TestContext.Current.CancellationToken);
         Assert.Equal(150m, job!.UcjbAmount);
         Assert.True(job.RatedManually);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100));
+        Assert.Equal("PricingChangeReason", entry.FieldName);
+        Assert.Equal("50.00", entry.OldValue);
+        Assert.Equal("150.00", entry.NewValue);
+        Assert.Equal("Customer agreed price", entry.Comments);
     }
 
     [Fact]
@@ -619,7 +625,7 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         }
 
         var repository = CreateRepository();
-        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 200m };
+        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 200m, Reason = "Rebilled after dispute" };
 
         // Act
         await repository.SimpleRepriceJobManualAsync(data);
@@ -629,6 +635,11 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         var job = await verifyContext.TucJobArchives.FindAsync([100], TestContext.Current.CancellationToken);
         Assert.Equal(200m, job!.UcjbAmount);
         Assert.True(job.RatedManually);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneyArchives.Where(j => j.JobId == 100));
+        Assert.Equal("PricingChangeReason", entry.FieldName);
+        Assert.Equal("Rebilled after dispute", entry.Comments);
+        Assert.Empty(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100));
     }
 
     [Fact]

@@ -3778,7 +3778,8 @@ public class JobControllerTests : IDisposable
         var request = new SimpleRepriceJobModel
         {
             JobId = 1,
-            NewPrice = 100.00m
+            NewPrice = 100.00m,
+            Reason = "Customer agreed price"
         };
 
         _jobCommandRepositoryMock.SimpleRepriceJobManualAsync(request)
@@ -3800,7 +3801,8 @@ public class JobControllerTests : IDisposable
         var request = new RepriceJobWithBaseAmountModel
         {
             JobId = 1,
-            BaseAmount = 50.00m
+            BaseAmount = 50.00m,
+            Reason = "Customer agreed price"
         };
         const decimal expectedRate = 75.00m;
 
@@ -3824,9 +3826,43 @@ public class JobControllerTests : IDisposable
         _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
 
         var result = await CreateController()
-            .RepriceJobWithBaseAmount(new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m });
+            .RepriceJobWithBaseAmount(new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m, Reason = "Customer agreed price" });
 
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().RepriceJobWithBaseAmountAsync(null!);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ab")]
+    [InlineData("  a ")]
+    public async Task SimpleRepriceJobManual_MissingOrShortReason_ReturnsBadRequest(string? reason)
+    {
+        var result = await CreateController().SimpleRepriceJobManual(
+            new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = reason });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SimpleRepriceJobManualAsync(null!);
+    }
+
+    [Fact]
+    public async Task SimpleRepriceJobManual_ReasonOver200Characters_ReturnsBadRequest()
+    {
+        var result = await CreateController().SimpleRepriceJobManual(
+            new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = new string('x', 201) });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SimpleRepriceJobManualAsync(null!);
+    }
+
+    [Fact]
+    public async Task RepriceJobWithBaseAmount_MissingReason_ReturnsBadRequest()
+    {
+        var result = await CreateController().RepriceJobWithBaseAmount(
+            new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m });
+
+        Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().RepriceJobWithBaseAmountAsync(null!);
     }
 

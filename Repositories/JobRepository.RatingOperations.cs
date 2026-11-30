@@ -3,6 +3,7 @@ using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
+using DespatchWeb.Models.RequestModels;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -270,43 +271,41 @@ public partial class JobRepository
             var newValue = isManual
                 ? FormatMilesJourneyValue(miles, true)
                 : "Calculated";
-            var updatedByType = DeliveryJourneyUpdatedBy.TypeForStaffId(staffId);
-
-            if (live is not null)
-            {
-                Context.JobDeliveryJourneys.Add(new JobDeliveryJourney
-                {
-                    JobId = jobId,
-                    ChangeType = nameof(DeliveryJourneyChangeType.JobUpdate),
-                    FieldName = "PricingMiles",
-                    OldValue = oldValue,
-                    NewValue = newValue,
-                    Comments = reason,
-                    StaffId = staffId,
-                    UpdatedAt = DateTime.UtcNow,
-                    UpdatedByType = updatedByType
-                });
-            }
-            else
-            {
-                Context.JobDeliveryJourneyArchives.Add(new JobDeliveryJourneyArchive
-                {
-                    JobId = jobId,
-                    ChangeType = nameof(DeliveryJourneyChangeType.JobUpdate),
-                    FieldName = "PricingMiles",
-                    OldValue = oldValue,
-                    NewValue = newValue,
-                    Comments = reason,
-                    StaffId = staffId,
-                    UpdatedAt = DateTime.UtcNow,
-                    UpdatedByType = updatedByType
-                });
-            }
+            StagePricingJourneyRow(jobId, live is null, "PricingMiles", oldValue, newValue, reason);
 
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
         });
     }
+
+    private void StagePricingJourneyRow(int jobId, bool archived, string fieldName, string oldValue, string newValue,
+        string reason)
+    {
+        var staffId = _infoService.GetStaffIdOrNull();
+        var updatedByType = DeliveryJourneyUpdatedBy.TypeForStaffId(staffId);
+        var changeType = nameof(DeliveryJourneyChangeType.JobUpdate);
+
+        if (archived)
+        {
+            Context.JobDeliveryJourneyArchives.Add(new JobDeliveryJourneyArchive
+            {
+                JobId = jobId, ChangeType = changeType, FieldName = fieldName, OldValue = oldValue,
+                NewValue = newValue, Comments = PricingReason.Normalize(reason), StaffId = staffId,
+                UpdatedAt = DateTime.UtcNow, UpdatedByType = updatedByType
+            });
+            return;
+        }
+
+        Context.JobDeliveryJourneys.Add(new JobDeliveryJourney
+        {
+            JobId = jobId, ChangeType = changeType, FieldName = fieldName, OldValue = oldValue,
+            NewValue = newValue, Comments = PricingReason.Normalize(reason), StaffId = staffId,
+            UpdatedAt = DateTime.UtcNow, UpdatedByType = updatedByType
+        });
+    }
+
+    private static string FormatAmountJourneyValue(decimal? amount) =>
+        (amount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string FormatMilesJourneyValue(decimal? miles, bool isManual) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture,
