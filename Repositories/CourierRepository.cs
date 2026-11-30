@@ -1034,9 +1034,9 @@ public partial class CourierRepository(
 
         var driverIds = drivers.Select(d => d.UccrId).ToList();
 
-        var jobCounts = await Context.TucJobs
+        var jobCounts = await BaseJobRepository.ExcludeRouteMasters(Context, Context.TucJobs
             .Where(j => j.UcjbCourierId.HasValue && driverIds.Contains(j.UcjbCourierId.Value))
-            .Where(BaseJobRepository.CurrentWorkJob(now))
+            .Where(BaseJobRepository.CurrentWorkJob(now)))
             .GroupBy(j => j.UcjbCourierId!.Value)
             .Select(g => new { CourierId = g.Key, Count = g.Count() })
             .TagWith("GetDriverWorkOverview - Step 2: Job Counts")
@@ -1333,10 +1333,10 @@ public partial class CourierRepository(
 
             var courierIds = courierData.Select(c => c.UccrId).ToList();
 
-            var jobData = await Context.TucJobs
+            var jobData = await BaseJobRepository.ExcludeRouteMasters(Context, Context.TucJobs
                 .Where(j => j.UcjbCourierId.HasValue &&
                             courierIds.Contains(j.UcjbCourierId.Value))
-                .Where(BaseJobRepository.CurrentWorkJob(currentDate))
+                .Where(BaseJobRepository.CurrentWorkJob(currentDate)))
                 .Select(j => new
                 {
                     CourierId = j.UcjbCourierId.Value,
@@ -1455,10 +1455,10 @@ public partial class CourierRepository(
             var courierIds = courierData.Select(c => c.UccrId).ToList();
 
             // Single query for all job data
-            var jobData = await Context.TucJobs
+            var jobData = await BaseJobRepository.ExcludeRouteMasters(Context, Context.TucJobs
                 .Where(j => j.UcjbCourierId.HasValue &&
                             courierIds.Contains(j.UcjbCourierId.Value))
-                .Where(BaseJobRepository.CurrentWorkJob(now))
+                .Where(BaseJobRepository.CurrentWorkJob(now)))
                 .Select(j => new
                 {
                     CourierId = j.UcjbCourierId.Value,

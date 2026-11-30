@@ -100,5 +100,8 @@ public enum JobProperty
     // parity anchor intact (see Dane 2026-07-16 CreateAheadDays scope and
     // Kevin's response report for the rationale). Post-edit does NOT re-run
     // the initial-phase batch; the backfill dialog handles the gap.
-    RecurringInitialDays
+    RecurringInitialDays,
+
+    // Route master flag on the recurring booking (tucJobBooking.IsRouteMaster), cascades through the booking tree.
+    IsRouteMaster
 }

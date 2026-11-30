@@ -104,6 +104,7 @@ function transformJobDTO(dto: IJobDto, isUsCustomer: boolean): IJob {
         // in JobDetailHeader so an already-assigned route is shown
         // rather than defaulting to "No route".
         routeId: dto.routeId,
+        isRouteMaster: dto.isRouteMaster,
 
         readTrackerInfo: dto.readTrackerInfo ? {
             ...dto.readTrackerInfo,

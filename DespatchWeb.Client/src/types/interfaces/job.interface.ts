@@ -219,6 +219,7 @@ export interface IJob extends IJobCommon {
     // Recurring Route assignment. Null when not assigned to any route.
     // Cascades through booking tree on update via JobProperty.RouteId.
     routeId?: number | null;
+    isRouteMaster?: boolean;
     deliverToPrivateResString: string;
     pickupArrivalTime?: Dayjs;
     deliveryArrivalTime?: Dayjs;
@@ -276,6 +277,7 @@ export interface IJobDto extends IJobCommon {
     // Recurring Route assignment from JobRecurringMapping. Null when
     // unassigned. dtoMappings maps this to IJob.routeId.
     routeId?: number | null;
+    isRouteMaster?: boolean;
     pickupArrivalTime?: string;
     deliveryArrivalTime?: string;
 }
