@@ -16,6 +16,7 @@ namespace DespatchWeb.Tests.Services;
 /// <summary>
 /// Unit tests for AddStopJobService - tests extra stop job creation for live and recurring jobs.
 /// </summary>
+[Collection("GlobalSerilogLogger")]
 public class AddStopJobServiceTests
 {
     private readonly IJobQueryRepository _jobQueryRepositoryMock = Substitute.For<IJobQueryRepository>();
@@ -648,3 +649,6 @@ public class AddStopJobServiceTests
     }
 
 }
+
+[CollectionDefinition("GlobalSerilogLogger", DisableParallelization = true)]
+public class GlobalSerilogLoggerCollection;
