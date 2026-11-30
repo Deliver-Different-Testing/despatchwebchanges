@@ -12,7 +12,10 @@ public sealed class IntegrationManagerOptions
 {
     public const string SectionName = "IntegrationManager";
 
-    /// <summary>The request host must end with one of these before it is turned into an Integration Manager URL.</summary>
+    /// <summary>Optional override that pins Integration Manager's URL for this deployment; when set the request Host is never used.</summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>With no BaseUrl, the request host must end with one of these before it is turned into an Integration Manager URL.</summary>
     public string[] TrustedHostSuffixes { get; set; } = [".deliverdifferent.com"];
 
     public string AssertionPath { get; set; } = "/var/run/secrets/dfrnt/im-token";

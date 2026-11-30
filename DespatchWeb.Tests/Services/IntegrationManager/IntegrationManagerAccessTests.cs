@@ -15,8 +15,8 @@ public sealed class IntegrationManagerAccessTests
 
     public IntegrationManagerAccessTests() => _environment.EnvironmentName.Returns("Production");
 
-    private IntegrationManagerAccess Sut() =>
-        new(_accessor, _environment, _tokens, Options.Create(new IntegrationManagerOptions()));
+    private IntegrationManagerAccess Sut(string? baseUrl = null) =>
+        new(_accessor, _environment, _tokens, Options.Create(new IntegrationManagerOptions {BaseUrl = baseUrl}));
 
     private static Claim[] User(string tenant = "7") =>
     [
@@ -115,5 +115,17 @@ public sealed class IntegrationManagerAccessTests
         Assert.Equal("https://im.example", url);
         Assert.False(string.IsNullOrEmpty(token));
         await _tokens.DidNotReceiveWithAnyArgs().GetTokenAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task APinnedBaseUrl_IsUsedInsteadOfTheRequestHost()
+    {
+        SignedIn("despatch.other-tenant.deliverdifferent.com", User());
+        _tokens.GetTokenAsync(default!, default!, default).ReturnsForAnyArgs("t-1");
+
+        var (url, _) = await Sut("https://integrationmanager.acme.deliverdifferent.com/").ResolveAsync("test", CancellationToken.None);
+
+        Assert.Equal("https://integrationmanager.acme.deliverdifferent.com", url);
+        await _tokens.Received(1).GetTokenAsync("https://integrationmanager.acme.deliverdifferent.com", Arg.Any<ExchangeContext>(), Arg.Any<CancellationToken>());
     }
 }

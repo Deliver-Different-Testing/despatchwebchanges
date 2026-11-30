@@ -30,7 +30,7 @@ public sealed class IntegrationManagerAccess(
     {
         var baseUrl = environment.IsDevelopment()
             ? Environment.GetEnvironmentVariable("IntegrationManagerUrl")?.TrimEnd('/')
-            : DeriveBaseUrl();
+            : options.Value.BaseUrl?.Trim().TrimEnd('/') is { Length: > 0 } pinned ? pinned : DeriveBaseUrl();
         if (string.IsNullOrEmpty(baseUrl))
         {
             Log.Error("Unable to determine Integration Manager URL for {Caller}", caller);
