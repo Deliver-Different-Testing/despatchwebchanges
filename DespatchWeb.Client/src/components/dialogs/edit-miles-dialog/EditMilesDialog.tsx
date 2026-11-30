@@ -1,15 +1,19 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Alert, Box, Button, NumberInput, Paper, Stack, Text, Textarea} from '@mantine/core';
+import {Alert, Box, Button, NumberInput, Paper, Stack, Text} from '@mantine/core';
 import {Info, Lock, Route} from 'lucide-react';
 
-import {
-    EditMilesDialogProps,
-    MILES_MAX,
-    MILES_REASON_MAX_LENGTH,
-    MILES_REASON_MIN_LENGTH,
-} from './types';
+import {EditMilesDialogProps, MILES_MAX} from './types';
 import {Icon} from '../../common/icon/Icon';
-import {DialogFooter, DialogHeader, DialogShell, dialogContentBg, sectionLabelProps, sectionPaperProps} from '../shared/mantine';
+import {
+    DialogFooter,
+    DialogHeader,
+    DialogShell,
+    ReasonField,
+    dialogContentBg,
+    isReasonValid,
+    sectionLabelProps,
+    sectionPaperProps,
+} from '../shared/mantine';
 import {errorMessageOf} from '../../../utils/errorMessage';
 
 export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
@@ -34,7 +38,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     }, [open, miles]);
 
     const trimmedReason = reason.trim();
-    const reasonValid = trimmedReason.length >= MILES_REASON_MIN_LENGTH;
+    const reasonValid = isReasonValid(reason);
     const milesValid = typeof value === 'number' && value >= 0 && value <= MILES_MAX;
     const unchanged = isManual && value === miles;
 
@@ -85,18 +89,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                         data-autofocus
                     />
 
-                    <Textarea
-                        label="Reason"
-                        description={`${MILES_REASON_MIN_LENGTH}–${MILES_REASON_MAX_LENGTH} characters. Kept on the job's history.`}
-                        value={reason}
-                        onChange={event => setReason(event.currentTarget.value)}
-                        maxLength={MILES_REASON_MAX_LENGTH}
-                        autosize
-                        minRows={2}
-                        maxRows={4}
-                        required
-                        disabled={disabled}
-                    />
+                    <ReasonField value={reason} onChange={setReason} disabled={disabled}/>
 
                     <Alert variant="light" color="blue" icon={<Icon lucide={Info}/>}>
                         Rate is recalculated from these miles. A price you've set by hand is left as it is.

@@ -4,8 +4,6 @@
 
 import type {ShowToastFn} from '../../../services/toastService';
 
-export const MILES_REASON_MIN_LENGTH = 3;
-export const MILES_REASON_MAX_LENGTH = 200;
 export const MILES_MAX = 10000;
 
 /** What the server reports after a miles change has been saved and the job re-rated. */

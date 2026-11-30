@@ -241,8 +241,9 @@ export async function simpleRepriceJobManual(
     isPrebook: boolean,
     isBulk: boolean,
     newPrice: number,
+    reason: string,
 ): Promise<void> {
-    await apiClient.post('job/SimpleRepriceJobManual', {jobId, isPrebook, isBulk, newPrice});
+    await apiClient.post('job/SimpleRepriceJobManual', {jobId, isPrebook, isBulk, newPrice, reason});
 }
 
 /**
@@ -252,8 +253,9 @@ export async function repriceJobWithBaseAmount(
     jobId: number,
     isPrebook: boolean,
     baseAmount: number,
+    reason: string,
 ): Promise<number> {
-    return apiClient.post<number>('job/RepriceJobWithBaseAmount', {jobId, isPrebook, baseAmount});
+    return apiClient.post<number>('job/RepriceJobWithBaseAmount', {jobId, isPrebook, baseAmount, reason});
 }
 
 // ── Search ──────────────────────────────────────────────────────────
