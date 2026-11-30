@@ -64,6 +64,8 @@ public class JobViewModel : DispatchJobViewModel
 
     public double Distance { get; set; }
 
+    public bool DistanceIsManual { get; set; }
+
     public ReadTrackerInfoViewModel ReadTrackerInfo { get; set; }
 
     public int? PickUpWindowMins { get; set; }

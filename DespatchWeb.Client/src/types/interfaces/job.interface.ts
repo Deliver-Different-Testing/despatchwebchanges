@@ -165,6 +165,8 @@ interface IJobCommon {
     clientColor?: string;
     searchText?: string;
     distance: number;
+    /** `distance` was entered by staff rather than measured from the route. */
+    distanceIsManual?: boolean;
     inActiveBy?: ISuggestion;
     active?: boolean;
     pickUpWindowMins?: number;

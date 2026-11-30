@@ -1066,6 +1066,32 @@ export function useJobActions({
         await refreshAndNotify();
     }, [isUsCustomer, isNetworkPartner, showToast, refreshAndNotify, onRequestPartnerChange, openTextDialogAsync, relatedJobs, onNavigateToJob]);
 
+    const handleEditMilesClick = useCallback(async () => {
+        const j = jobRef.current;
+        if (!j || isNetworkPartner) return;
+        if (j.isInvoiced) {
+            showToast(`Job ${j.jobNo} is invoiced, so it can't be modified.`, 'warning');
+            return;
+        }
+        const dialog = await loadDialog('EditMiles');
+        dialog.setToastService({showToast});
+        const result = await dialog.open({
+            jobId: j.id,
+            jobNumber: j.jobNo,
+            miles: j.distance,
+            isManual: !!j.distanceIsManual,
+            readOnly: !!j.locked,
+        });
+        if (!result) return;
+        showToast(
+            result.priceLocked
+                ? `Miles saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
+                : `Miles saved and ${j.jobNo} re-rated`,
+            result.priceLocked ? 'info' : 'success',
+        );
+        await refreshAndNotify();
+    }, [isNetworkPartner, showToast, refreshAndNotify]);
+
     const handleStatusClick = useCallback(async () => {
         const j = jobRef.current;
         if (!j) return;
@@ -1555,6 +1581,7 @@ export function useJobActions({
         handleEditCompletedTime,
         handlePricingClick,
         handleStatusClick,
+        handleEditMilesClick,
         handleSpeedClick,
         handleSizeClick,
         handleJobTypeClick,

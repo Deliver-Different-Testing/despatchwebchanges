@@ -215,6 +215,103 @@ public partial class JobRepository
         }
     }
 
+    /// <inheritdoc cref="IJobCommandRepository.SetManualMilesAsync" />
+    public async Task SetManualMilesAsync(int jobId, decimal? miles, string reason)
+    {
+        var isManual = miles.HasValue;
+        var staffId = _infoService.GetStaffIdOrNull();
+        var strategy = Context.Database.CreateExecutionStrategy();
+
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var live = await Context.TucJobs
+                .Where(j => j.UcjbId == jobId)
+                .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.ParentId })
+                .FirstOrDefaultAsync();
+
+            var archived = live is null
+                ? await Context.TucJobArchives
+                    .Where(j => j.UcjbId == jobId)
+                    .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.ParentId })
+                    .FirstOrDefaultAsync()
+                : null;
+
+            var current = live ?? archived ?? throw new InvalidOperationException($"Job {jobId} not found");
+
+            if (current.ParentId != null && current.ParentId != jobId)
+            {
+                throw new InvalidOperationException("Miles on a split leg come from the split and can't be set here");
+            }
+
+            // The route key is cleared either way: while manual it is unused, and on revert it forces the next
+            // re-rate to measure the route again.
+            if (live is not null)
+            {
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == jobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+            }
+            else
+            {
+                await Context.TucJobArchives
+                    .Where(j => j.UcjbId == jobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+            }
+
+            var oldValue = FormatMilesJourneyValue(current.TotalDistance, current.TotalDistanceIsManual);
+            var newValue = isManual
+                ? FormatMilesJourneyValue(miles, true)
+                : "Calculated";
+            var updatedByType = DeliveryJourneyUpdatedBy.TypeForStaffId(staffId);
+
+            if (live is not null)
+            {
+                Context.JobDeliveryJourneys.Add(new JobDeliveryJourney
+                {
+                    JobId = jobId,
+                    ChangeType = nameof(DeliveryJourneyChangeType.JobUpdate),
+                    FieldName = "PricingMiles",
+                    OldValue = oldValue,
+                    NewValue = newValue,
+                    Comments = reason,
+                    StaffId = staffId,
+                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedByType = updatedByType
+                });
+            }
+            else
+            {
+                Context.JobDeliveryJourneyArchives.Add(new JobDeliveryJourneyArchive
+                {
+                    JobId = jobId,
+                    ChangeType = nameof(DeliveryJourneyChangeType.JobUpdate),
+                    FieldName = "PricingMiles",
+                    OldValue = oldValue,
+                    NewValue = newValue,
+                    Comments = reason,
+                    StaffId = staffId,
+                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedByType = updatedByType
+                });
+            }
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+    }
+
+    private static string FormatMilesJourneyValue(decimal? miles, bool isManual) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{(miles ?? 0m):0.##} ({(isManual ? "manual" : "calculated")})");
+
     /// <summary>
     /// Updates the rate amount for an NZ urgent job in the appropriate table based on job type.
     /// </summary>

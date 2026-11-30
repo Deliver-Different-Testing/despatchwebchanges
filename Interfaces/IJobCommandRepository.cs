@@ -106,6 +106,12 @@ public interface IJobCommandRepository
     Task UpdateUrgentJobRateAsync(int jobId, decimal rate, JobType jobType, string? pricingBreakdown = null);
 
     Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually);
+
+    /// <summary>
+    /// Records staff-entered pricing miles on a job (or reverts to calculated miles when
+    /// <paramref name="miles"/> is null) and writes a journey entry carrying the reason. Does not re-rate.
+    /// </summary>
+    Task SetManualMilesAsync(int jobId, decimal? miles, string reason);
     Task SimpleRepriceJobManualAsync(SimpleRepriceJobModel data);
     Task<decimal> RepriceJobWithBaseAmountAsync(RepriceJobWithBaseAmountModel data);
     Task AssignCourierToJobAsync(IReadOnlyList<int> jobIds, int courierId);

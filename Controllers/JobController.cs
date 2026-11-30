@@ -3166,6 +3166,64 @@ public class JobController(
         }
     }
 
+    [HttpPost]
+    [RequireScope(ScopedRecord.Job, "data.JobId")]
+    public async Task<IActionResult> SetManualMiles([FromBody] SetManualMilesModel data)
+    {
+        try
+        {
+            var problem = data.Validate();
+            if (problem is not null)
+            {
+                return BadRequest(problem);
+            }
+
+            if (!await pricingPermissionService.CanModifyPricesAsync())
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+            }
+
+            await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
+
+            if (!infoService.IsUsTenant())
+            {
+                return BadRequest("Pricing miles can only be set on US tenants");
+            }
+
+            if (await jobQueryRepository.IsJobArchived(data.JobId))
+            {
+                return BadRequest("Miles can't be changed on an archived job");
+            }
+
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2) : (decimal?)null;
+            await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
+
+            await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+
+            var current = (await jobQueryRepository.GetJobCurrentAmountsAsync([data.JobId])).GetValueOrDefault(data.JobId);
+            return Ok(new
+            {
+                rate = current?.Amount ?? 0m,
+                priceLocked = current?.RatedManually ?? false
+            });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Log.Warning(ex, "Unauthorized access to set manual miles {JobId}", data.JobId);
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "{Message}",
+                ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetManualMiles)));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
+        }
+    }
+
     private async Task<ApiRerate> GetJobRateAsync(int jobId, bool isBooking)
     {
         var isArchived = !isBooking && await jobQueryRepository.IsJobArchived(jobId);

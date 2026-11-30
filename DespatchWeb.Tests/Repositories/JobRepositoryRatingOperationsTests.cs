@@ -106,6 +106,125 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
     }
 
     [Fact]
+    public async Task SetManualMilesAsync_StoresMilesFlagsManualAndRecordsReasonInJourney()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob
+            {
+                UcjbId = 310, UcjbNumber = "JOB310", TotalDistance = 100m, TotalDistanceRouteKey = "key-1"
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(310, 92m, "Customer agreed shortest route");
+
+        await using var verifyContext = CreateContext();
+        var job = await verifyContext.TucJobs.FindAsync([310], TestContext.Current.CancellationToken);
+        Assert.Equal(92m, job!.TotalDistance);
+        Assert.True(job.TotalDistanceIsManual);
+        Assert.Null(job.TotalDistanceRouteKey);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 310));
+        Assert.Equal("PricingMiles", entry.FieldName);
+        Assert.Equal("100 (calculated)", entry.OldValue);
+        Assert.Equal("92 (manual)", entry.NewValue);
+        Assert.Equal("Customer agreed shortest route", entry.Comments);
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_NullMiles_RevertsToCalculatedAndForcesRemeasure()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob
+            {
+                UcjbId = 311, UcjbNumber = "JOB311", TotalDistance = 92m, TotalDistanceIsManual = true
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(311, null, "Entered in error");
+
+        await using var verifyContext = CreateContext();
+        var job = await verifyContext.TucJobs.FindAsync([311], TestContext.Current.CancellationToken);
+        Assert.False(job!.TotalDistanceIsManual);
+        Assert.Null(job.TotalDistanceRouteKey);
+        Assert.Equal(92m, job.TotalDistance);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 311));
+        Assert.Equal("92 (manual)", entry.OldValue);
+        Assert.Equal("Calculated", entry.NewValue);
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_ZeroMiles_IsStoredAsAnExplicitValue()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob { UcjbId = 312, UcjbNumber = "JOB312", TotalDistance = 40m });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(312, 0m, "Same-site move");
+
+        await using var verifyContext = CreateContext();
+        var job = await verifyContext.TucJobs.FindAsync([312], TestContext.Current.CancellationToken);
+        Assert.Equal(0m, job!.TotalDistance);
+        Assert.True(job.TotalDistanceIsManual);
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_SplitLeg_IsRejectedAndLeavesTheLegUntouched()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob
+            {
+                UcjbId = 314, UcjbNumber = "JOB314A", ParentId = 313, TotalDistance = 40m
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateRepository().SetManualMilesAsync(314, 10m, "Trying a leg"));
+
+        await using var verifyContext = CreateContext();
+        var job = await verifyContext.TucJobs.FindAsync([314], TestContext.Current.CancellationToken);
+        Assert.Equal(40m, job!.TotalDistance);
+        Assert.False(job.TotalDistanceIsManual);
+        Assert.Empty(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 314));
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_ArchivedJob_UpdatesArchiveAndWritesArchiveJourney()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobArchives.Add(new TucJobArchive
+            {
+                UcjbId = 315, UcjbNumber = "ARCH315", TotalDistance = 50m
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(315, 45m, "Corrected after delivery");
+
+        await using var verifyContext = CreateContext();
+        var archived = await verifyContext.TucJobArchives.FindAsync([315], TestContext.Current.CancellationToken);
+        Assert.Equal(45m, archived!.TotalDistance);
+        Assert.True(archived.TotalDistanceIsManual);
+        Assert.Single(verifyContext.JobDeliveryJourneyArchives.Where(j => j.JobId == 315));
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_UnknownJob_Throws()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateRepository().SetManualMilesAsync(999, 10m, "No such job"));
+    }
+
+    [Fact]
     public async Task RateJobUsAsync_PrebookJobIsRatedManually_SkipsUpdate()
     {
         await using (var context = CreateContext())
