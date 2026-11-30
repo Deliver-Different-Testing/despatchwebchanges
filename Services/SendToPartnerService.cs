@@ -6,6 +6,7 @@ using System.Text.Json;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
+using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Models.RequestModels;
@@ -16,8 +17,7 @@ namespace DespatchWeb.Services;
 
 public sealed class SendToPartnerService(
     HttpClient httpClient,
-    IHttpContextAccessor contextAccessor,
-    IWebHostEnvironment environment,
+    IIntegrationManagerAccess access,
     IDbContextFactory<DespatchContext> contextFactory,
     ITenantInfoService tenantInfoService) : ISendToPartnerService
 {
@@ -29,7 +29,7 @@ public sealed class SendToPartnerService(
 
     public async Task<SendToPartnerResponse> SendAsync(SendToPartnerRequest request)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(SendToPartnerService), CancellationToken.None);
         if (baseUrl is null || bearerToken is null)
         {
             return new SendToPartnerResponse
@@ -123,7 +123,7 @@ public sealed class SendToPartnerService(
 
     public async Task<PartnerRateForJobResponse> GetRateForJobAsync(int pairingId, int jobId)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(SendToPartnerService), CancellationToken.None);
         if (baseUrl is null || bearerToken is null)
         {
             return new PartnerRateForJobResponse { Source = "none" };
@@ -160,7 +160,7 @@ public sealed class SendToPartnerService(
     public async Task<PartnerInboundJobAcceptanceStateResponse?> GetInboundJobAcceptanceStateAsync(int jobId,
         CancellationToken ct)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(SendToPartnerService), CancellationToken.None);
         if (baseUrl is null || bearerToken is null)
         {
             return null;
@@ -291,7 +291,7 @@ public sealed class SendToPartnerService(
     private async Task<PartnerInboundJobActionResponse> PostInboundJobActionAsync(int jobId, string action,
         object? payload)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(SendToPartnerService), CancellationToken.None);
         if (baseUrl is null || bearerToken is null)
         {
             return new PartnerInboundJobActionResponse
@@ -363,6 +363,4 @@ public sealed class SendToPartnerService(
         }
     }
 
-    private (string? BaseUrl, string? BearerToken) ResolveUrlAndToken() =>
-        IntegrationManagerAuth.ResolveUrlAndToken(contextAccessor, environment, nameof(SendToPartnerService));
 }

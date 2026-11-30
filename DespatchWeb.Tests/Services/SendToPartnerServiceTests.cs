@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -74,7 +74,7 @@ public class SendToPartnerServiceTests : IDisposable
     private SendToPartnerService CreateService()
     {
         var httpClient = new HttpClient(_httpHandler);
-        return new SendToPartnerService(httpClient, _httpContextAccessor, _environment,
+        return new SendToPartnerService(httpClient, DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment),
             _db.CreateFactoryMock(), _tenantInfoService);
     }
 
@@ -262,7 +262,7 @@ public class SendToPartnerServiceTests : IDisposable
     {
         var throwingHandler = new ThrowingHandler(new HttpRequestException("connection refused"));
         var service = new SendToPartnerService(
-            new HttpClient(throwingHandler), _httpContextAccessor, _environment,
+            new HttpClient(throwingHandler), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment),
             _db.CreateFactoryMock(), _tenantInfoService);
 
         var result = await service.SendAsync(SampleRequest());
@@ -276,7 +276,7 @@ public class SendToPartnerServiceTests : IDisposable
     {
         var throwingHandler = new ThrowingHandler(new TaskCanceledException("timed out"));
         var service = new SendToPartnerService(
-            new HttpClient(throwingHandler), _httpContextAccessor, _environment,
+            new HttpClient(throwingHandler), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment),
             _db.CreateFactoryMock(), _tenantInfoService);
 
         var result = await service.SendAsync(SampleRequest());

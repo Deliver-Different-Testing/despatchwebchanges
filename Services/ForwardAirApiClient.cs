@@ -5,6 +5,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using DespatchWeb.Helpers;
+using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
 using Serilog;
@@ -13,8 +14,7 @@ namespace DespatchWeb.Services;
 
 public sealed class ForwardAirApiClient(
     HttpClient httpClient,
-    IHttpContextAccessor contextAccessor,
-    IWebHostEnvironment environment,
+    IIntegrationManagerAccess access,
     TimeSpan? quoteTimeout = null) : IForwardAirApiClient
 {
     public static readonly TimeSpan DefaultQuoteTimeout = TimeSpan.FromSeconds(4);
@@ -106,7 +106,7 @@ public sealed class ForwardAirApiClient(
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, CancellationToken ct,
         HttpContent? content = null)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(ForwardAirApiClient), ct);
         if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(bearerToken))
         {
             throw new InvalidOperationException(
@@ -123,6 +123,4 @@ public sealed class ForwardAirApiClient(
         return await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    private (string? BaseUrl, string? BearerToken) ResolveUrlAndToken() =>
-        IntegrationManagerAuth.ResolveUrlAndToken(contextAccessor, environment, nameof(ForwardAirApiClient));
 }

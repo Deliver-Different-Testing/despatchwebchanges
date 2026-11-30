@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
 using DespatchWeb.Helpers;
+using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
 using Serilog;
@@ -15,8 +16,7 @@ namespace DespatchWeb.Services;
 /// </summary>
 public sealed class CiriumApiClient(
     HttpClient httpClient,
-    IHttpContextAccessor contextAccessor,
-    IWebHostEnvironment environment) : ICiriumApiClient
+    IIntegrationManagerAccess access) : ICiriumApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -104,7 +104,7 @@ public sealed class CiriumApiClient(
 
     private async Task<HttpResponseMessage> SendAsync<T>(HttpMethod method, string path, T? body, CancellationToken ct)
     {
-        var (baseUrl, bearerToken) = ResolveUrlAndToken();
+        var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(CiriumApiClient), ct);
         if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(bearerToken))
         {
             throw new InvalidOperationException(
@@ -126,6 +126,4 @@ public sealed class CiriumApiClient(
         return await httpClient.SendAsync(request, ct);
     }
 
-    private (string? BaseUrl, string? BearerToken) ResolveUrlAndToken() =>
-        IntegrationManagerAuth.ResolveUrlAndToken(contextAccessor, environment, nameof(CiriumApiClient));
 }

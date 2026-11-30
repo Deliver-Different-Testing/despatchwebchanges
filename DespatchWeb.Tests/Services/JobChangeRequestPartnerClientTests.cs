@@ -71,7 +71,7 @@ public class JobChangeRequestPartnerClientTests : IDisposable
     }
 
     private JobChangeRequestPartnerClient CreateClient(HttpMessageHandler? handler = null) =>
-        new(new HttpClient(handler ?? _httpHandler), _httpContextAccessor, _environment);
+        new(new HttpClient(handler ?? _httpHandler), _httpContextAccessor, DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment));
 
     private static StringContent JsonContent(object payload) =>
         new(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
