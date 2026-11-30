@@ -459,6 +459,7 @@ export function JobDetails({config}: JobDetailsProps) {
                     onSendPodEmail={actions.handleSendPodEmail}
                     onLockToggle={actions.handleLockToggle}
                     onRouteChange={actions.handleRouteChange}
+                    onRouteMasterChange={actions.handleRouteMasterChange}
                     overlayDocuments={actions.overlayDocuments}
                     overlayDocumentsLoading={actions.overlayDocumentsLoading}
                     onOverlayMenuOpen={actions.fetchOverlayDocuments}

@@ -15,7 +15,8 @@ public class RecurringJobRepository(
     IDbContextFactory<DespatchContext> contextFactory,
     ITenantInfoService infoService,
     ITenantClock clock,
-    IClearListEnvelopeService clearListEnvelopeService)
+    IClearListEnvelopeService clearListEnvelopeService,
+    ISuburbResolver suburbResolver)
     : BaseJobRepository(contextFactory, infoService, clock, clearListEnvelopeService), IRecurringJobRepository
 {
     private const int MaxRefALength = 20;
@@ -109,7 +110,7 @@ public class RecurringJobRepository(
                     JobProperty.DeliverBy or JobProperty.BookedTime or
                     JobProperty.StopDate or JobProperty.RestartDate or
                     JobProperty.CourierId or JobProperty.InactiveBy or
-                    JobProperty.RouteId or
+                    JobProperty.RouteId or JobProperty.IsRouteMaster or
                     JobProperty.AgentId or JobProperty.NpAgentId or
                     JobProperty.SavedFlightNumber
                     => await UpdateSimplePropertyAsync(jobId, property, value),
@@ -295,9 +296,18 @@ public class RecurringJobRepository(
                 idsToUpdate.Add(lastChildId.Value);
             }
 
+            // Same as JobRepository.UpdateDeliveryAddressAsync: also refresh the To address text and
+            // (non-US) the To suburb, so jobs the nightly run creates from the template don't carry the old text.
+            var fullAddress = CombineAddressLines(address);
+            double? suburbId = _infoService.IsUsTenant()
+                ? null
+                : await suburbResolver.ResolveAsync(address.AddressLine5, address.AddressLine7);
+
             var rowsAffected = await Context.TucJobBookings
                 .Where(jb => idsToUpdate.Contains(jb.UcbkId))
                 .ExecuteUpdateAsync(s => s
+                    .SetProperty(jb => jb.UcbkToAddr, fullAddress)
+                    .SetProperty(jb => jb.UcbkTo, jb => suburbId ?? jb.UcbkTo)
                     .SetProperty(jb => jb.DeliveryLatitude, address.Latitude)
                     .SetProperty(jb => jb.DeliveryLongitude, address.Longitude)
                     .SetProperty(jb => jb.DeliveryAddressLine1, address.AddressLine1)
@@ -1166,6 +1176,14 @@ public class RecurringJobRepository(
                 await Context.TucJobBookings.Where(j =>
                         j.UcbkId == jobId || j.BookingParentId == jobId || j.ParentId == jobId)
                     .ExecuteUpdateAsync(s => s.SetProperty(j => j.RouteId, routeIdValue));
+                break;
+
+            case JobProperty.IsRouteMaster:
+                var isRouteMaster = ParseValue<bool>(value, property);
+
+                await Context.TucJobBookings.Where(j =>
+                        j.UcbkId == jobId || j.BookingParentId == jobId || j.ParentId == jobId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsRouteMaster, isRouteMaster));
                 break;
 
             case JobProperty.Pedal:

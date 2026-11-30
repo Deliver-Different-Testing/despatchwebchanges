@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import {ActionIcon, Badge, Box, Group, Loader, Menu, Select, Text, Tooltip} from '@mantine/core';
+import {ActionIcon, Badge, Box, Checkbox, Group, Loader, Menu, Select, Text, Tooltip} from '@mantine/core';
 import {
     Check, FileSpreadsheet, FileText, Files, Handshake, LayoutGrid, Lock, LockOpen, Mail,
     Rows2, Rows4, Columns3,
@@ -29,6 +29,7 @@ interface JobDetailHeaderProps {
     onSendPodEmail: () => void;
     onLockToggle: () => void;
     onRouteChange: (routeId: number | null) => void;
+    onRouteMasterChange: (isMaster: boolean) => void;
     /** Extra overlay documents to offer below the POD options. */
     overlayDocuments?: OverlayDocument[];
     /** True while the overlay document list is being fetched. */
@@ -97,6 +98,7 @@ export function JobDetailHeader({
     onSendPodEmail,
     onLockToggle,
     onRouteChange,
+    onRouteMasterChange,
     overlayDocuments = [],
     overlayDocumentsLoading = false,
     onOverlayMenuOpen,
@@ -191,6 +193,17 @@ export function JobDetailHeader({
                         }}
                         comboboxProps={{keepMounted: false}}
                     />
+                )}
+                {/* Route master: the route-pay job. Never sent to the phone, hidden from live lists. */}
+                {job.preBook && routes.length > 0 && (
+                    <Tooltip label="Route pay job: not a delivery, never sent to the driver's phone">
+                        <Checkbox
+                            size="xs"
+                            label="Is route master"
+                            checked={!!job.isRouteMaster}
+                            onChange={(e) => onRouteMasterChange(e.currentTarget.checked)}
+                        />
+                    </Tooltip>
                 )}
 
                 {/* Lock is a LocalOnly field per PartnerJobGate — each tenant owns its

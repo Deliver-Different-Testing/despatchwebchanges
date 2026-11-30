@@ -43,7 +43,8 @@ public class RecurringJobRepositoryTests : IAsyncDisposable
         _contextFactoryMock,
         _tenantInfoServiceMock,
         _clock,
-        _clearListEnvelopeServiceMock
+        _clearListEnvelopeServiceMock,
+        Substitute.For<DespatchWeb.Interfaces.ISuburbResolver>()
     );
 
     [Fact]
@@ -1155,6 +1156,8 @@ public class RecurringJobRepositoryTests : IAsyncDisposable
         Assert.Equal("123 Delivery St", updatedJob!.DeliveryAddressLine1);
         Assert.Equal("Auckland", updatedJob.DeliveryAddressLine6);
         Assert.Equal("1010", updatedJob.DeliveryAddressLine7);
+        Assert.Contains("123 Delivery St", updatedJob.UcbkToAddr);
+        Assert.Contains("Auckland", updatedJob.UcbkToAddr);
     }
 
     [Fact]

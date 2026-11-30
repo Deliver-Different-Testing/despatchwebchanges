@@ -63,7 +63,7 @@ public class AgentReadQueriesAreReadOnlyTests : IAsyncDisposable
     [Fact]
     public async Task TheRecurringBookingList_AndDetail_IssueOnlySelects()
     {
-        var repo = new RecurringJobRepository(_guard.Factory(_db), _tenant, _clock, Substitute.For<IClearListEnvelopeService>());
+        var repo = new RecurringJobRepository(_guard.Factory(_db), _tenant, _clock, Substitute.For<IClearListEnvelopeService>(), Substitute.For<DespatchWeb.Interfaces.ISuburbResolver>());
 
         await repo.GetRecurringJobsListAsync(new DespatchWeb.Models.RequestModels.RecurringJobQueryRequest
         {
