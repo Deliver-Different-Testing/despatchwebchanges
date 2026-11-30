@@ -5,6 +5,9 @@ using DespatchWeb.Models;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Services;
 using NSubstitute;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 // EditAddressDialogViewModel is in DespatchWeb.Models namespace (JobViewModel.cs)
 
@@ -123,6 +126,41 @@ public class AddStopJobServiceTests
             Arg.Is<CreateMinimalTucJobInputModel>(m => m!.Amount == 20m),
             Arg.Any<CancellationToken>());
         Assert.Equal(10m, _createdStopJob.CourierPayment);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_LogsHardCodedChargeForImpactReview()
+    {
+        var service = CreateService();
+        var request = CreateValidRequest();
+        var parentJob = CreateParentJob();
+        SetupSuccessfulMocks(request, parentJob, 999);
+        _tenantInfoServiceMock.GetCurrentTenantId().Returns("otgcargo");
+        var sink = new CapturingSink();
+        var previous = Log.Logger;
+        Log.Logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+
+        try
+        {
+            await service.AddStopInsertJobAsync(request);
+        }
+        finally
+        {
+            Log.Logger = previous;
+        }
+
+        var entry = Assert.Single(sink.Events, e => e.MessageTemplate.Text.StartsWith("AddStopCharge"));
+        Assert.Equal("otgcargo", entry.Properties["Tenant"].ToString().Trim('"'));
+        Assert.Equal(parentJob.UcjbId.ToString(), entry.Properties["ParentJobId"].ToString());
+        Assert.Equal("20", entry.Properties["ChargedAmount"].ToString());
+        Assert.Equal("10", entry.Properties["ChargedCourierPayment"].ToString());
+    }
+
+    private sealed class CapturingSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }
 
     [Fact]

@@ -163,6 +163,11 @@ public sealed class AddStopJobService(
             // Save changes to a database
             await commandRepository.SaveChangesAsync();
 
+            Log.Information(
+                "AddStopCharge Tenant={Tenant} ParentJobId={ParentJobId} StopJobId={StopJobId} ClientId={ClientId} SpeedId={SpeedId} ChargedAmount={ChargedAmount} ChargedCourierPayment={ChargedCourierPayment}",
+                infoService.GetCurrentTenantId(), parentId, newStopJob.UcjbId, job.UcjbClientId, job.UcjbSpeed,
+                ExtraStopAmount, ExtraStopCourierPayment);
+
             return newStopJob.UcjbId;
         }
         catch (Exception e)
