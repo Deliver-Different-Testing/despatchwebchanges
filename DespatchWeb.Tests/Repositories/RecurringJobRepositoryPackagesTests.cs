@@ -22,7 +22,8 @@ public class RecurringJobRepositoryPackagesTests : IAsyncDisposable
             SqliteTestDatabase.CreateFactoryMock(_context),
             Substitute.For<ITenantInfoService>(),
             new FakeTenantClock(TestDates.Now),
-            Substitute.For<IClearListEnvelopeService>());
+            Substitute.For<IClearListEnvelopeService>(),
+            Substitute.For<ISuburbResolver>());
     }
 
     public async ValueTask DisposeAsync()

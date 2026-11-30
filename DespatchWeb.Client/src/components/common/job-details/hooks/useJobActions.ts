@@ -1318,6 +1318,14 @@ export function useJobActions({
         await refreshAndNotify();
     }, [updateField, refreshAndNotify]);
 
+    // Route master flag on the recurring booking (route pay job: never sent to the phone, hidden from live lists).
+    const handleRouteMasterChange = useCallback(async (isMaster: boolean) => {
+        const j = jobRef.current;
+        if (!j) return;
+        await updateField({job: j, field: JobProperty.IsRouteMaster, value: isMaster, isRecurring: j.preBook});
+        await refreshAndNotify();
+    }, [updateField, refreshAndNotify]);
+
     const handleHolidayOptionChange = useCallback(async (option: number) => {
         const j = jobRef.current;
         if (!j) return;
@@ -1582,6 +1590,7 @@ export function useJobActions({
         handleDaysOfWeekChange,
         handleFrequencyChange,
         handleRouteChange,
+        handleRouteMasterChange,
         handleHolidayOptionChange,
         handleEditFirstDue,
         handleEditStopDate,

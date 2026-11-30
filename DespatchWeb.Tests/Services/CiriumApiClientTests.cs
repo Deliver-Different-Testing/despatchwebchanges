@@ -35,7 +35,7 @@ public class CiriumApiClientTests
     }
 
     private CiriumApiClient CreateClient() =>
-        new(new HttpClient(_handler), _httpContextAccessor, _environment);
+        new(new HttpClient(_handler), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment));
 
     [Fact]
     public async Task SearchFlightsAsync_PostsToGateway_WithBearerToken()

@@ -36,7 +36,7 @@ public class ForwardAirApiClientTests
     }
 
     private ForwardAirApiClient CreateClient() =>
-        new(new HttpClient(_handler), _httpContextAccessor, _environment);
+        new(new HttpClient(_handler), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment));
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) {Content = new StringContent(body, Encoding.UTF8, "application/json")};
@@ -117,7 +117,7 @@ public class ForwardAirApiClientTests
     [Fact]
     public async Task GetLegQuoteAsync_CapsWholeCall_AndReturnsTimeoutFailure()
     {
-        var client = new ForwardAirApiClient(new HttpClient(new HangingHandler()), _httpContextAccessor, _environment,
+        var client = new ForwardAirApiClient(new HttpClient(new HangingHandler()), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment),
             TimeSpan.FromMilliseconds(50));
 
         var result = await client.GetLegQuoteAsync(77, null, TestContext.Current.CancellationToken);
@@ -133,7 +133,7 @@ public class ForwardAirApiClientTests
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new ForwardAirApiClient(new HttpClient(new HangingHandler()), _httpContextAccessor, _environment)
+            new ForwardAirApiClient(new HttpClient(new HangingHandler()), DespatchWeb.Tests.Helpers.TestIntegrationManagerAccess.Create(_httpContextAccessor, _environment))
                 .GetLegQuoteAsync(77, null, cts.Token));
     }
 
