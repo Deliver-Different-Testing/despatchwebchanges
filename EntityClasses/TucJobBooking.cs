@@ -400,6 +400,9 @@ public partial class TucJobBooking
 
     public bool IsLinehaulMaster { get; set; }
 
+    /// <summary>Route master: carries the route charge and driver pay; never sent to the phone or shown on live lists.</summary>
+    public bool IsRouteMaster { get; set; }
+
     public int? PickupWindowMinutesBefore { get; set; }
 
     public int? PickupWindowMinutesAfter { get; set; }

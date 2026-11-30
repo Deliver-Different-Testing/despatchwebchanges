@@ -85,6 +85,11 @@ extraVolumes:
             audience: csp
             expirationSeconds: 600
             path: csp-token
+        # Exchanged with Integration Manager for a short-lived, tenant-bound token (RFC 8693).
+        - serviceAccountToken:
+            audience: integrationmanager
+            expirationSeconds: 600
+            path: im-token
   # Projected token exchanged for a short-lived Anthropic token (workload identity federation; no API key).
   # Each token is single-use, so it must rotate before the SDK refreshes: keep expirationSeconds well under the
   # federation rule's 1h token lifetime.

@@ -24,6 +24,7 @@ function createDefaultProps(overrides?: Record<string, any>) {
         onSendPodEmail: vi.fn(),
         onLockToggle: vi.fn(),
         onRouteChange: vi.fn(),
+        onRouteMasterChange: vi.fn(),
         ...overrides,
     };
 }

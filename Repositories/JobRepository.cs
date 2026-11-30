@@ -3658,9 +3658,10 @@ public partial class JobRepository(
     {
         var isUsCustomer = _infoService.IsUsTenant();
 
-        var query = Context.TucJobs
+        // Route masters are pay-only, not work for the driver
+        var query = ExcludeRouteMasters(Context, Context.TucJobs
             .Where(j => j.UcjbCourierId == courierId)
-            .Where(CurrentWorkListJob(startDate, endDate));
+            .Where(CurrentWorkListJob(startDate, endDate)));
 
         var jobs = await query
             .Select(JobMappings.JobDispatchMapping(isUsCustomer))
@@ -5981,26 +5982,6 @@ public partial class JobRepository(
         }
 
         return await suburbResolver.ResolveAsync(address.AddressLine5, address.AddressLine7);
-    }
-
-    /// <summary>
-    /// Combines all non-empty address lines into a single comma-separated string for device sync.
-    /// </summary>
-    private static string CombineAddressLines(AddressViewModel address)
-    {
-        var lines = new[]
-        {
-            address.AddressLine1,
-            address.AddressLine2,
-            address.AddressLine3,
-            address.AddressLine4,
-            address.AddressLine5,
-            address.AddressLine6,
-            address.AddressLine7,
-            address.AddressLine8
-        };
-
-        return string.Join(", ", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
     }
 
     private async Task<int> RepriceRegularOrArchivedJobAsync(SimpleRepriceJobModel data)

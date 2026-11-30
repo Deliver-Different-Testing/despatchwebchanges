@@ -22,6 +22,9 @@ public sealed class JobRecurringViewModel : JobViewModel
     // defaulting to "No route".
     public int? RouteId { get; init; }
 
+    // tucJobBooking.IsRouteMaster. Drives the "Is route master" tick on the recurring booking.
+    public bool IsRouteMaster { get; init; }
+
     // Create-ahead offset (days). Pass-through from
     // tucJobBooking.RecurringInitialDays. Drives the "Create bookings X
     // days ahead" input in the RecurringJobFields card. Null / 0 means

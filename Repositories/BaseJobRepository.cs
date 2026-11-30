@@ -355,14 +355,14 @@ public partial class BaseJobRepository(
 
             if (includeFinished)
             {
-                return Context.DeswebQryDespatchJobViewFilters
+                return ExcludeRouteMasters(Context.DeswebQryDespatchJobViewFilters
                     .FromSqlRaw($"SELECT DISTINCT UcjbId FROM {DespatchViewName(isUsTenant, includeFinished)}")
-                    .Select(x => x.UcjbId);
+                    .Select(x => x.UcjbId));
             }
 
-            return Context.DeswebQryDespatchJobViewFilters
+            return ExcludeRouteMasters(Context.DeswebQryDespatchJobViewFilters
                 .Select(x => x.UcjbId)
-                .Distinct();
+                .Distinct());
         }
 
         var viewFilters = await Context.TblDespatchViews
@@ -388,11 +388,66 @@ public partial class BaseJobRepository(
         // Do NOT pass untrusted/user-supplied input into this code path.
         var combinedFilters = string.Join(" OR ", viewFilters.Select(filter => $"({filter})"));
 
-        return Context.DeswebQryDespatchJobViewFilters
+        return ExcludeRouteMasters(Context.DeswebQryDespatchJobViewFilters
             .FromSqlRaw(
                 $"SELECT DISTINCT UcjbId FROM {DespatchViewName(isUsTenant, includeFinished)} WHERE {combinedFilters}")
-            .Select(x => x.UcjbId);
+            .Select(x => x.UcjbId));
     }
+
+    /// <summary>
+    /// Combines all non-empty address lines into a single comma-separated string for device sync.
+    /// </summary>
+    protected static string CombineAddressLines(AddressViewModel address)
+    {
+        var lines = new[]
+        {
+            address.AddressLine1,
+            address.AddressLine2,
+            address.AddressLine3,
+            address.AddressLine4,
+            address.AddressLine5,
+            address.AddressLine6,
+            address.AddressLine7,
+            address.AddressLine8
+        };
+
+        return string.Join(", ", lines.Where(line => !string.IsNullOrWhiteSpace(line)));
+    }
+
+    /// <summary>
+    /// Route masters carry route pay only and are not deliveries, so they stay off the live despatch lists
+    /// (job search queries TucJobs directly and still finds them). Uses dbo.fnJob_IsRouteMaster, the same
+    /// test as the send gate and the route-master trigger.
+    /// </summary>
+    private IQueryable<int> ExcludeRouteMasters(IQueryable<int> jobIds)
+    {
+        if (!Context.Database.IsSqlServer())
+        {
+            return jobIds; // the master test is a SQL Server function; SQLite test DBs have none
+        }
+
+        var masterIds = RouteMasterIds(Context);
+        return jobIds.Where(id => !masterIds.Contains(id));
+    }
+
+    /// <summary>Same exclusion for queries that read TucJobs directly (driver work list and counts).</summary>
+    internal static IQueryable<TucJob> ExcludeRouteMasters(DespatchContext context, IQueryable<TucJob> jobs)
+    {
+        if (!context.Database.IsSqlServer())
+        {
+            return jobs;
+        }
+
+        var masterIds = RouteMasterIds(context);
+        return jobs.Where(j => !masterIds.Contains(j.UcjbId));
+    }
+
+    private static IQueryable<int> RouteMasterIds(DespatchContext context) =>
+        context.DeswebQryDespatchJobViewFilters
+            .FromSqlRaw(
+                "SELECT j.ucjbID AS UcjbId FROM dbo.tucJob j " +
+                "CROSS APPLY dbo.fnJob_IsRouteMaster(j.BookingParentID, j.ucjbClientRefb) m WHERE m.IsMaster = 1")
+            .Select(x => x.UcjbId);
 
     /// <summary>
     /// Validates that a WhereCondition from the database doesn't contain SQL injection patterns.

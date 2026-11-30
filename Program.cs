@@ -124,6 +124,7 @@ builder.Services
     .AddJobServices(builder.Configuration)
     .AddAgentReadServices()
     .AddPricingServices()
+    .AddIntegrationManagerAccess(builder.Configuration)
     .AddReportingServices()
     .AddSupportServices()
     .AddTenantServices()

@@ -235,6 +235,7 @@ public static partial class JobMappings
             // the React detail panel's JobDetailHeader so the current
             // selection pre-populates rather than reading "No route".
             RouteId = j.RouteId,
+            IsRouteMaster = j.IsRouteMaster,
 
             PickUpWindowMins = j.PickUpWindowMins,
             DeliverByWindowMins = j.DeliverByWindowMins,
