@@ -63,4 +63,9 @@ public sealed record RateJobUsDto
     /// When set, bypasses the DoesAddressMatchAirportAsync DB query for the delivery address.
     /// </summary>
     public bool? PrecomputedIsToAddressAirport { get; init; }
+
+    /// <summary>Route key for <see cref="TotalMiles"/> when it was freshly measured and should be stored on the job.</summary>
+    public string? MilesRouteKey { get; init; }
+
+    public bool MilesMeasured { get; init; }
 }
