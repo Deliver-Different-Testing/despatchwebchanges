@@ -53,7 +53,7 @@ public sealed class RateJobService(
 
             if (jobDetails.JobType == JobType.Active)
             {
-                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+                await ApplyDistanceRulesWithoutFailingRatingAsync(jobDetails.JobId);
             }
         }
         catch (Exception ex)
@@ -81,7 +81,7 @@ public sealed class RateJobService(
 
             if (jobDetails.IsPrebook != true)
             {
-                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+                await ApplyDistanceRulesWithoutFailingRatingAsync(jobDetails.JobId);
             }
         }
         catch (Exception ex)
@@ -876,6 +876,18 @@ public sealed class RateJobService(
 
         var waitMinutes = dto.PickupWaitTime + dto.DeliveryWaitTime;
         return waitMinutes > 0 ? waitMinutes : null;
+    }
+
+    private async Task ApplyDistanceRulesWithoutFailingRatingAsync(int jobId)
+    {
+        try
+        {
+            await accessorialChargeRepository.ApplyDistanceRulesAsync(jobId, "System");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Distance-triggered accessorials were not applied to job {JobId}; the rate itself was saved", jobId);
+        }
     }
 
     private async Task RecalculateJobRateInternalAsync(int jobId, bool isBooking)
