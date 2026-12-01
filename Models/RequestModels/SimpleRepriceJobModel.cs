@@ -1,4 +1,4 @@
-﻿namespace DespatchWeb.Models.RequestModels;
+namespace DespatchWeb.Models.RequestModels;
 
 public sealed class SimpleRepriceJobModel
 {
@@ -6,4 +6,5 @@ public sealed class SimpleRepriceJobModel
     public bool IsPrebook { get; init; }
     public bool IsBulk { get; init; }
     public decimal NewPrice { get; init; }
+    public string? Reason { get; init; }
 }

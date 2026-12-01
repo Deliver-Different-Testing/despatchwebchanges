@@ -61,6 +61,8 @@ public partial class DespatchContext : DbContext
 
     public virtual DbSet<JobAccessorialCharge> JobAccessorialCharges { get; set; }
 
+    public virtual DbSet<JobAccessorialChargeSuppression> JobAccessorialChargeSuppressions { get; set; }
+
     public virtual DbSet<JobDeliveryJourney> JobDeliveryJourneys { get; set; }
 
     public virtual DbSet<JobDeliveryJourneyArchive> JobDeliveryJourneyArchives { get; set; }
@@ -291,6 +293,8 @@ public partial class DespatchContext : DbContext
                 .HasColumnType("datetime");
             entity.Property(e => e.CreatedBy).HasMaxLength(255);
             entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.DistanceOverMiles).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.DistanceUpToMiles).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.DriverBaseRate).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.DriverPercentageRate).HasColumnType("decimal(5, 2)");
             entity.Property(e => e.DriverRatePerUnit).HasColumnType("decimal(10, 4)");
@@ -1164,6 +1168,7 @@ public partial class DespatchContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.AppliedByRule).HasDefaultValue(false);
             entity.Property(e => e.CalculatedAmount).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.Created)
                 .HasDefaultValueSql("(getdate())")
@@ -1188,6 +1193,21 @@ public partial class DespatchContext : DbContext
                 .HasForeignKey(d => d.JobId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__JobAccess__JobId__3F9217B5");
+        });
+
+        modelBuilder.Entity<JobAccessorialChargeSuppression>(entity =>
+        {
+            entity.HasKey(e => e.JobAccessorialChargeSuppressionId).HasName("PK_JobAccessorialChargeSuppression");
+
+            entity.ToTable("JobAccessorialChargeSuppression");
+
+            entity.HasIndex(e => new { e.JobId, e.AccessorialChargeId }, "UQ_JobAccessorialChargeSuppression_Job_Charge").IsUnique();
+
+            entity.Property(e => e.Reason).HasMaxLength(200);
+            entity.Property(e => e.SuppressedBy).HasMaxLength(255);
+            entity.Property(e => e.SuppressedByUtc)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
         });
 
         modelBuilder.Entity<JobDeliveryJourney>(entity =>

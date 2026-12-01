@@ -244,6 +244,7 @@ public static partial class JobMappings
 
         // Distance - calculated during enrichment for flight jobs, otherwise use stored value
         Distance = (double)(j.TotalDistance ?? 0),
+        DistanceIsManual = j.TotalDistanceIsManual,
 
         PickUpWindowMins = j.PickUpWindowMins,
         DeliverByWindowMins = j.DeliverByWindowMins,

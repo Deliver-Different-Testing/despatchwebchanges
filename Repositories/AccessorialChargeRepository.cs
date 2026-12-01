@@ -40,6 +40,9 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             DriverCalculatedAmount = jac.DriverCalculatedAmount,
             DriverOverrideAmount = jac.DriverOverrideAmount,
             CalculationOrder = jac.AccessorialCharge.CalculationOrder,
+            AppliedByRule = jac.AppliedByRule,
+            DistanceOverMiles = jac.AccessorialCharge.DistanceOverMiles,
+            DistanceUpToMiles = jac.AccessorialCharge.DistanceUpToMiles,
             Notes = jac.Notes,
             AddedAtStage = jac.AddedAtStage,
             CreatedBy = jac.CreatedBy,
@@ -131,23 +134,116 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             .Select(AppliedChargeProjection)
             .FirstOrDefaultAsync();
 
-    public async Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount,
-        decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes, string userName) =>
-        await ChargeInScope(jobAccessorialChargeId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(jac => jac.InputValue, inputValue)
-                .SetProperty(jac => jac.ItemCount, itemCount)
-                .SetProperty(jac => jac.Notes, notes)
-                .SetProperty(jac => jac.CalculatedAmount, calculatedAmount)
-                .SetProperty(jac => jac.OverrideAmount, overrideAmount)
-                .SetProperty(jac => jac.DriverCalculatedAmount, driverCalculatedAmount)
-                .SetProperty(jac => jac.DriverOverrideAmount, driverOverrideAmount)
-                .SetProperty(jac => jac.LastModified, DateTime.UtcNow)
-                .SetProperty(jac => jac.LastModifiedBy, userName ?? "Unknown"));
+    public Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount,
+        decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes,
+        string userName, AccessorialReasonEntry reasonEntry = null) =>
+        WithReasonEntryAsync(reasonEntry, async () =>
+            await ChargeInScope(jobAccessorialChargeId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(jac => jac.InputValue, inputValue)
+                    .SetProperty(jac => jac.ItemCount, itemCount)
+                    .SetProperty(jac => jac.Notes, notes)
+                    .SetProperty(jac => jac.CalculatedAmount, calculatedAmount)
+                    .SetProperty(jac => jac.OverrideAmount, overrideAmount)
+                    .SetProperty(jac => jac.DriverCalculatedAmount, driverCalculatedAmount)
+                    .SetProperty(jac => jac.DriverOverrideAmount, driverOverrideAmount)
+                    .SetProperty(jac => jac.LastModified, DateTime.UtcNow)
+                    .SetProperty(jac => jac.LastModifiedBy, userName ?? "Unknown")));
 
-    public async Task DeleteChargeAsync(int jobAccessorialChargeId) =>
-        await ChargeInScope(jobAccessorialChargeId)
-            .ExecuteDeleteAsync();
+    public async Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null,
+        string userName = null)
+    {
+        var ruleCharge = await ChargeInScope(jobAccessorialChargeId)
+            .Where(jac => jac.AppliedByRule)
+            .Select(jac => new { jac.JobId, jac.AccessorialChargeId })
+            .FirstOrDefaultAsync();
+
+        await WithReasonEntryAsync(reasonEntry, async () =>
+        {
+            var rowsDeleted = await ChargeInScope(jobAccessorialChargeId).ExecuteDeleteAsync();
+            if (rowsDeleted > 0 && ruleCharge is not null)
+            {
+                foreach (var stale in Context.ChangeTracker.Entries<JobAccessorialChargeSuppression>()
+                             .Where(e => e.State == EntityState.Added).ToList())
+                {
+                    stale.State = EntityState.Detached;
+                }
+
+                var alreadySuppressed = await Context.JobAccessorialChargeSuppressions.AnyAsync(s =>
+                    s.JobId == ruleCharge.JobId && s.AccessorialChargeId == ruleCharge.AccessorialChargeId);
+                if (!alreadySuppressed)
+                {
+                    Context.JobAccessorialChargeSuppressions.Add(new JobAccessorialChargeSuppression
+                    {
+                        JobId = ruleCharge.JobId,
+                        AccessorialChargeId = ruleCharge.AccessorialChargeId,
+                        SuppressedByUtc = DateTime.UtcNow,
+                        SuppressedBy = userName,
+                        Reason = reasonEntry?.Reason
+                    });
+                    await Context.SaveChangesAsync();
+                }
+            }
+
+            return rowsDeleted;
+        });
+    }
+
+    public async Task ApplyDistanceRulesAsync(int jobId, string userName, bool clearSuppressions = false)
+    {
+        if (Context.CurrentIsBranchScoped && !await Context.AllJobsVisibleAsync([jobId]))
+        {
+            throw new JobNotFoundException("Job not found.");
+        }
+
+        var ratedManually = await Context.TucJobs
+            .Where(j => j.UcjbId == jobId)
+            .Select(j => (bool?)j.RatedManually)
+            .FirstOrDefaultAsync();
+        if (ratedManually is null or true)
+        {
+            return;
+        }
+
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            if (clearSuppressions)
+            {
+                await Context.JobAccessorialChargeSuppressions.Where(s => s.JobId == jobId).ExecuteDeleteAsync();
+            }
+
+            await Context.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC dbo.DD_stpJob_ApplyDistanceAccessorials @JobId = {jobId}, @UserName = {userName ?? "System"}");
+            await transaction.CommitAsync();
+        });
+    }
+
+    private async Task WithReasonEntryAsync(AccessorialReasonEntry entry, Func<Task<int>> change)
+    {
+        if (entry is null)
+        {
+            await change();
+            return;
+        }
+
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var rowsChanged = await change();
+            if (rowsChanged > 0)
+            {
+                var archived = !await Context.TucJobs.AnyAsync(j => j.UcjbId == entry.JobId);
+                PricingJourney.Stage(Context, entry.StaffId, entry.JobId, archived, PricingJourney.ReasonFieldName,
+                    entry.OldValue, entry.NewValue, entry.Reason);
+                await Context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        });
+    }
 
     public async Task<decimal> GetJobAmountAsync(int jobId) =>
         await Context.TucJobs

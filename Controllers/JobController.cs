@@ -208,6 +208,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> AddPriceComponent([FromBody] ChargeViewModel breakdown)
     {
+        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             if (!ModelState.IsValid)
@@ -269,6 +275,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdatePriceComponent([FromBody] ChargeViewModel breakdown)
     {
+        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var jobId = breakdown.JobId ?? breakdown.PrebookJobId;
@@ -328,6 +340,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> DeletePriceComponent([FromBody] DeletePriceComponentRequest request)
     {
+        var reasonProblem = PricingReason.Validate(request.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);
@@ -348,7 +366,7 @@ public class JobController(
                 request.ChargeId, request.IsArchived);
 
             if (!await jobCommandRepository.DeleteJobPriceBreakdownAsync(
-                    request.ChargeId, request.JobId, request.IsArchived))
+                    request.ChargeId, request.JobId, request.IsArchived, request.Reason))
             {
                 return NotFound(PriceLineNotFound);
             }
@@ -379,6 +397,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdateSplitPricingBreakdown([FromBody] UpdateSplitPricingBreakdownRequest request)
     {
+        var reasonProblem = PricingReason.Validate(request.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);
@@ -2986,6 +3010,12 @@ public class JobController(
     {
         try
         {
+            var reasonProblem = PricingReason.Validate(data.Reason);
+            if (reasonProblem is not null)
+            {
+                return BadRequest(reasonProblem);
+            }
+
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {
                 return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to modify job prices");
@@ -3015,6 +3045,12 @@ public class JobController(
     {
         try
         {
+            var reasonProblem = PricingReason.Validate(data.Reason);
+            if (reasonProblem is not null)
+            {
+                return BadRequest(reasonProblem);
+            }
+
             if (!await pricingPermissionService.CanModifyPricesAsync()
                 || !await pricingPermissionService.CanUsePricingModeAsync("base"))
             {
@@ -3162,6 +3198,64 @@ public class JobController(
             Log.Error(e, "{Message}",
                 ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController),
                     nameof(ApplyRecalculatedJobRate)));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
+        }
+    }
+
+    [HttpPost]
+    [RequireScope(ScopedRecord.Job, "data.JobId")]
+    public async Task<IActionResult> SetManualMiles([FromBody] SetManualMilesModel data)
+    {
+        try
+        {
+            var problem = data.Validate();
+            if (problem is not null)
+            {
+                return BadRequest(problem);
+            }
+
+            if (!await pricingPermissionService.CanModifyPricesAsync())
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+            }
+
+            await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
+
+            if (!infoService.IsUsTenant())
+            {
+                return BadRequest("Pricing miles can only be set on US tenants");
+            }
+
+            if (await jobQueryRepository.IsJobArchived(data.JobId))
+            {
+                return BadRequest("Miles can't be changed on an archived job");
+            }
+
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2) : (decimal?)null;
+            await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
+
+            await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+
+            var current = (await jobQueryRepository.GetJobCurrentAmountsAsync([data.JobId])).GetValueOrDefault(data.JobId);
+            return Ok(new
+            {
+                rate = current?.Amount ?? 0m,
+                priceLocked = current?.RatedManually ?? false
+            });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Log.Warning(ex, "Unauthorized access to set manual miles {JobId}", data.JobId);
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "{Message}",
+                ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetManualMiles)));
             return StatusCode(500, ErrorMessageStringFormatter.Format(e));
         }
     }

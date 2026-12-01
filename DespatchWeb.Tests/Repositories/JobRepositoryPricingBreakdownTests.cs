@@ -279,6 +279,96 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddJobPriceBreakdownAsync_WithReason_RecordsReasonRowWithJobAmounts()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, ChildJobId = 100, Reason = "  Overnight stay  " });
+
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Overnight stay", entry.Comments);
+    }
+
+    [Fact]
+    public async Task UpdateJobPriceBreakdownAsync_WithReason_RecordsReasonRow()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateJobPriceBreakdownAsync(
+            new ChargeViewModel { ChargeId = 1, Name = "Line", Amount = 20m, JobId = 100, Reason = "Customer agreed" });
+
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Customer agreed", entry.Comments);
+    }
+
+    [Fact]
+    public async Task UpdateJobPriceBreakdownAsync_ChildJobIdDiffersFromJobId_RecordsReasonOnlyOnChangedJob()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.TucJobs.Add(CreateJob(101, "JOB002"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateJobPriceBreakdownAsync(
+            new ChargeViewModel { ChargeId = 1, Name = "Line", Amount = 20m, JobId = 100, ChildJobId = 101, Reason = "Customer agreed" });
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.JobId == 101 && j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
+    public async Task UpdateJobPriceBreakdownAsync_ChargeNotOnJob_RecordsNoReasonRow()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var applied = await CreateRepository().UpdateJobPriceBreakdownAsync(
+            new ChargeViewModel { ChargeId = 999, Name = "Line", Amount = 20m, JobId = 100, Reason = "Customer agreed" });
+
+        Assert.False(applied);
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_ChargeNotOnJob_RecordsNoReasonRow()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(999, 100, isArchived: false, reason: "Charged twice");
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_WithReasonOnArchivedJob_RecordsArchiveReasonRow()
+    {
+        _context.TucJobArchives.Add(CreateArchivedJob(100, "ARCH001"));
+        _context.PricingBreakdownArchives.Add(CreatePricingBreakdownArchive(1, 100, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(1, 100, isArchived: true, reason: "Charged twice");
+
+        var entry = Assert.Single(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Charged twice", entry.Comments);
+    }
+
+    [Fact]
+    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsNoJourneyRow()
+    {
+        _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200, Reason = "Overnight stay" });
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
     public async Task AddJobPriceBreakdownAsync_WithLiveJob_AddsToLiveTable()
     {
         const int jobId = 100;
@@ -1297,6 +1387,62 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
         Assert.Equal(80.00m, legBJob.UcjbAmount);
     }
 
+    [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_RecordsReasonRowOnLiveJourney()
+    {
+        SeedTwoLegSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            Reason = "Customer agreed price",
+            ItemRevenues = [new SplitPricingItemRevenueUpdate { PricingBreakdownId = 1, Revenue = 200.00m }]
+        });
+
+        _context.ChangeTracker.Clear();
+        var parent = await _context.TucJobs.SingleAsync(j => j.UcjbId == 100, TestContext.Current.CancellationToken);
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Customer agreed price", entry.Comments);
+        Assert.Equal((parent.UcjbAmount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), entry.NewValue);
+        Assert.Empty(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100));
+    }
+
+    [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_NoEdits_RecordsNoReasonRow()
+    {
+        SeedTwoLegSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            Reason = "Customer agreed price"
+        });
+
+        _context.ChangeTracker.Clear();
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_RecordsReasonRowOnArchiveJourney()
+    {
+        SeedTwoLegArchivedSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m, costAmount: 50.00m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            IsArchived = true,
+            Reason = "  Rebilled after dispute ",
+            ItemRevenues = [new SplitPricingItemRevenueUpdate { PricingBreakdownId = 1, Revenue = 200.00m }]
+        });
+
+        _context.ChangeTracker.Clear();
+        var entry = Assert.Single(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Rebilled after dispute", entry.Comments);
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.JobId == 100));
+    }
     [Fact]
     public async Task UpdateSplitPricingBreakdownAsync_ItemRevenueForAnotherJobsCharge_LeavesItAlone()
     {

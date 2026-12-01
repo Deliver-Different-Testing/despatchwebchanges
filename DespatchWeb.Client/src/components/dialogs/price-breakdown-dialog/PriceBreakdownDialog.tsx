@@ -44,6 +44,8 @@ import {
     DialogShell,
     DialogHeader,
     DialogFooter,
+    ReasonField,
+    isReasonValid,
     dialogContentBg,
     dialogSize,
     getMarginColor,
@@ -59,6 +61,7 @@ export interface PriceBreakdown {
     costAmount?: number;
     childJobId?: number;
     isArchived?: boolean;
+    reason?: string;
 }
 
 export interface SuggestedFuelCharge {
@@ -90,7 +93,7 @@ export interface PriceBreakdownDialogProps {
     onSave: (totalAmount: number) => void;
     onAddItem: (item: Omit<PriceBreakdown, 'chargeId'>) => Promise<number>;
     onUpdateItem: (item: PriceBreakdown) => Promise<void>;
-    onDeleteItem: (chargeId: number, jobId: number, isArchived: boolean) => Promise<void>;
+    onDeleteItem: (chargeId: number, jobId: number, isArchived: boolean, reason: string) => Promise<void>;
     onGetSuggestedFuelCharge?: (chargeAmount: number) => Promise<SuggestedFuelCharge>;
     showToast?: ShowToastFn;
 }
@@ -149,6 +152,8 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
     const [formName, setFormName] = useState('');
     const [formAmount, setFormAmount] = useState<number | ''>('');
     const [formCostAmount, setFormCostAmount] = useState<number | ''>('');
+    const [formReason, setFormReason] = useState('');
+    const [deleteReason, setDeleteReason] = useState('');
 
     // Apply Fuel — only offered when adding a new item (US/non-NZ tenants only). Auto-suggests
     // a companion "<Name> Fuel" line's revenue/cost via GetSuggestedFuelCharge; the existing
@@ -181,6 +186,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
 
     const handleAddNew = () => {
         setSelectedItem(null);
+        setFormReason('');
         setFormName('');
         setFormAmount('');
         setFormCostAmount('');
@@ -193,6 +199,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
 
     const handleEdit = (item: PriceBreakdown) => {
         setSelectedItem(item);
+        setFormReason('');
         setFormName(item.name);
         setFormAmount(item.amount);
         setFormCostAmount(item.costAmount ?? 0);
@@ -247,10 +254,12 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                     amount,
                     costAmount,
                     isArchived,
+                    reason: formReason.trim(),
                     ...(isPrebook ? { prebookJobId: jobId } : { childJobId: jobId }),
                 };
                 const chargeId = await onAddItem(newItem);
-                const addedItems = [{ ...newItem, chargeId }];
+                const {reason: _reason, ...addedItem} = newItem;
+                const addedItems = [{ ...addedItem, chargeId }];
 
                 if (applyFuel) {
                     const fuelChargeAmount = typeof formFuelChargeAmount === 'number' ? formFuelChargeAmount : 0;
@@ -260,10 +269,12 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                         amount: fuelChargeAmount,
                         costAmount: fuelCostAmount,
                         isArchived,
+                        reason: formReason.trim(),
                         ...(isPrebook ? { prebookJobId: jobId } : { childJobId: jobId }),
                     };
                     const fuelChargeId = await onAddItem(fuelItem);
-                    addedItems.push({ ...fuelItem, chargeId: fuelChargeId });
+                    const {reason: _fuelReason, ...addedFuelItem} = fuelItem;
+                    addedItems.push({ ...addedFuelItem, chargeId: fuelChargeId });
                 }
 
                 setPriceBreakdowns([...priceBreakdowns, ...addedItems]);
@@ -276,7 +287,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                     costAmount,
                     isArchived,
                 };
-                await onUpdateItem(updatedItem);
+                await onUpdateItem({...updatedItem, reason: formReason.trim()});
                 setPriceBreakdowns(priceBreakdowns.map(item =>
                     item.chargeId === selectedItem.chargeId ? updatedItem : item
                 ));
@@ -292,6 +303,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
     };
 
     const handleDeleteRequest = (item: PriceBreakdown) => {
+        setDeleteReason('');
         setConfirmDelete(item);
     };
 
@@ -306,7 +318,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
 
         setIsDeleting(item.chargeId);
         try {
-            await onDeleteItem(item.chargeId, jobId, isArchived);
+            await onDeleteItem(item.chargeId, jobId, isArchived, deleteReason.trim());
             setPriceBreakdowns(priceBreakdowns.filter(pb => pb.chargeId !== item.chargeId));
             showToast?.(`Deleted "${item.name}"`, 'success');
             setConfirmDelete(null);
@@ -321,7 +333,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
         onSave(totals.totalRevenue);
     };
 
-    const isFormValid = formName.trim().length > 0;
+    const isFormValid = formName.trim().length > 0 && isReasonValid(formReason);
     const itemCountLabel = `${priceBreakdowns.length} ${priceBreakdowns.length === 1 ? 'item' : 'items'}`;
 
     return (
@@ -655,6 +667,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                                         </Group>
                                     </Paper>
                                 )}
+                                <ReasonField value={formReason} onChange={setFormReason} disabled={isSaving}/>
                             </Stack>
 
                             {/* Form Actions */}
@@ -707,9 +720,11 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                             ? `"${confirmDelete.name}" will be removed from the breakdown and the job total will be recalculated.`
                             : ''}
                     </Text>
+                    <ReasonField value={deleteReason} onChange={setDeleteReason} disabled={isDeleting !== null}/>
                 </Box>
                 <DialogFooter
                     onCancel={handleCancelDelete}
+                    confirmDisabled={!isReasonValid(deleteReason)}
                     onConfirm={handleConfirmDelete}
                     confirmLabel="Delete"
                     confirmColor="red"

@@ -15,4 +15,5 @@ public sealed class ChargeViewModel
     public decimal? CostAmount { get; init; }
     public int? ChildJobId { get; init; }
     public bool IsArchived { get; init; }
+    public string Reason { get; init; }
 }

@@ -3,6 +3,7 @@ using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
+using DespatchWeb.Models.RequestModels;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -214,6 +215,78 @@ public partial class JobRepository
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
         }
     }
+
+    /// <inheritdoc cref="IJobCommandRepository.SetManualMilesAsync" />
+    public async Task SetManualMilesAsync(int jobId, decimal? miles, string reason)
+    {
+        var isManual = miles.HasValue;
+        var strategy = Context.Database.CreateExecutionStrategy();
+
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var live = await Context.TucJobs
+                .Where(j => j.UcjbId == jobId)
+                .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.ParentId })
+                .FirstOrDefaultAsync();
+
+            var archived = live is null
+                ? await Context.TucJobArchives
+                    .Where(j => j.UcjbId == jobId)
+                    .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.ParentId })
+                    .FirstOrDefaultAsync()
+                : null;
+
+            var current = live ?? archived ?? throw new InvalidOperationException($"Job {jobId} not found");
+
+            if (current.ParentId != null && current.ParentId != jobId)
+            {
+                throw new InvalidOperationException("Miles on a split leg come from the split and can't be set here");
+            }
+
+            // The route key is cleared either way: while manual it is unused, and on revert it forces the next
+            // re-rate to measure the route again.
+            if (live is not null)
+            {
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == jobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+            }
+            else
+            {
+                await Context.TucJobArchives
+                    .Where(j => j.UcjbId == jobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+            }
+
+            var oldValue = FormatMilesJourneyValue(current.TotalDistance, current.TotalDistanceIsManual);
+            var newValue = isManual
+                ? FormatMilesJourneyValue(miles, true)
+                : "Calculated";
+            StagePricingJourneyRow(jobId, live is null, "PricingMiles", oldValue, newValue, reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+    }
+
+    private void StagePricingJourneyRow(int jobId, bool archived, string fieldName, string oldValue, string newValue,
+        string reason) =>
+        PricingJourney.Stage(Context, _infoService.GetStaffIdOrNull(), jobId, archived, fieldName, oldValue, newValue, reason);
+
+    private static string FormatAmountJourneyValue(decimal? amount) =>
+        (amount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string FormatMilesJourneyValue(decimal? miles, bool isManual) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{(miles ?? 0m):0.##} ({(isManual ? "manual" : "calculated")})");
 
     /// <summary>
     /// Updates the rate amount for an NZ urgent job in the appropriate table based on job type.

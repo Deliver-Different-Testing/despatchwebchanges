@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Box, Button, Divider, Group, Loader, Radio, Stack, Text, TextInput, ThemeIcon, alpha, NumberInput} from '@mantine/core';
 import { ArrowRight, Check, CircleCheck, CirclePlus, Info, Lock, NotebookPen, RefreshCw, Tag } from 'lucide-react';
 import { IconTruck } from '@tabler/icons-react';
-import { DialogShell, DialogHeader, DialogFooter } from '../shared/mantine';
+import { DialogShell, DialogHeader, DialogFooter, ReasonField, isReasonValid } from '../shared/mantine';
 import { Icon } from '../../common/icon/Icon';
 import { pricingModeColors } from '../../../theme/designTokens';
 
@@ -108,6 +108,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
     const [showResult, setShowResult] = useState(false);
     const [savedAmount, setSavedAmount] = useState(0);
     const [errorMessage, setErrorMessage] = useState('');
+    const [reason, setReason] = useState('');
 
     // Reset state when dialog opens
     useEffect(() => {
@@ -118,6 +119,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
             setShowResult(false);
             setSavedAmount(0);
             setErrorMessage('');
+            setReason('');
             // Pre-fill child amounts from current charges
             const initial: Record<number, number> = {};
             (childJobs ?? []).forEach(c => { initial[c.jobId] = Math.round(c.charge * 100) / 100; });
@@ -134,8 +136,11 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
     // In gross/base modes with children the parent amount must equal the sum of children
     const hasChildSumMismatch = (selectedMode === 'gross' || selectedMode === 'base') && childSum !== null && Math.abs(amount - childSum) > 0.001;
 
+    const needsReason = selectedMode !== 'recalculate';
+
     const isSubmitDisabled = isLoading
-        || (selectedMode !== 'recalculate' && (!amount || amount <= 0))
+        || (needsReason && (!amount || amount <= 0))
+        || (needsReason && !isReasonValid(reason))
         || hasChildSumMismatch;
 
     const handleSubmit = useCallback(async () => {
@@ -152,7 +157,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
             }));
 
         try {
-            const resultAmount = await onSubmit(selectedMode, amount, childUpdates);
+            const resultAmount = await onSubmit(selectedMode, amount, childUpdates, needsReason ? reason.trim() : '');
             setSavedAmount(resultAmount);
             setShowResult(true);
         } catch (error: unknown) {
@@ -163,7 +168,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
         } finally {
             setIsLoading(false);
         }
-    }, [selectedMode, amount, childJobs, childAmounts, onSubmit, showToast]);
+    }, [selectedMode, amount, childJobs, childAmounts, onSubmit, showToast, needsReason, reason]);
 
     const handleDone = useCallback(() => {
         onClose();
@@ -382,6 +387,12 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
                     </Stack>
                 </Box>
                 </>
+            )}
+
+            {needsReason && !readOnly && (
+                <Box mt="md">
+                    <ReasonField value={reason} onChange={setReason} disabled={isLoading} />
+                </Box>
             )}
 
             {/* Error message */}

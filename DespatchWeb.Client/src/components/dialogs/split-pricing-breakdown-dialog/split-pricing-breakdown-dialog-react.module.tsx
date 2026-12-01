@@ -15,8 +15,8 @@ import type {SplitPriceBreakdown, UpdateSplitPricingBreakdownRequest} from '../.
 
 interface ApiService {
     save: (request: UpdateSplitPricingBreakdownRequest) => Promise<void>;
-    addItem: (jobId: number, name: string, revenue: number, isArchived: boolean) => Promise<SplitPriceBreakdown>;
-    deleteItem: (jobId: number, pricingBreakdownId: number, isArchived: boolean) => Promise<SplitPriceBreakdown>;
+    addItem: (jobId: number, name: string, revenue: number, isArchived: boolean, reason: string) => Promise<SplitPriceBreakdown>;
+    deleteItem: (jobId: number, pricingBreakdownId: number, isArchived: boolean, reason: string) => Promise<SplitPriceBreakdown>;
 }
 
 interface SplitPricingBreakdownPayload {
@@ -43,10 +43,10 @@ const host = createDialogHost<SplitPricingBreakdownPayload, null>({
             breakdown={payload.breakdown}
             onClose={() => close(null)}
             onSave={(request) => payload.apiService.save(request)}
-            onAddItem={(name, revenue) => payload.apiService.addItem(
-                payload.breakdown.jobId, name, revenue, payload.breakdown.isArchived ?? false)}
-            onDeleteItem={(pricingBreakdownId) => payload.apiService.deleteItem(
-                payload.breakdown.jobId, pricingBreakdownId, payload.breakdown.isArchived ?? false)}
+            onAddItem={(name, revenue, reason) => payload.apiService.addItem(
+                payload.breakdown.jobId, name, revenue, payload.breakdown.isArchived ?? false, reason)}
+            onDeleteItem={(pricingBreakdownId, reason) => payload.apiService.deleteItem(
+                payload.breakdown.jobId, pricingBreakdownId, payload.breakdown.isArchived ?? false, reason)}
             showToast={showToast}
             readOnly={payload.readOnly}
             highlightLegId={payload.highlightLegId}
@@ -61,12 +61,12 @@ export function setToastService(service: ToastService): void {
 function createDefaultApiService(): ApiService {
     return {
         save: (request) => splitPriceBreakdownApi.updateSplitPricingBreakdown(request),
-        addItem: async (jobId, name, revenue, isArchived) => {
-            await pricingBreakdownApi.addPriceBreakdown({name, amount: revenue, childJobId: jobId, isArchived});
+        addItem: async (jobId, name, revenue, isArchived, reason) => {
+            await pricingBreakdownApi.addPriceBreakdown({name, amount: revenue, childJobId: jobId, isArchived, reason});
             return refetchOrThrow(jobId, isArchived);
         },
-        deleteItem: async (jobId, pricingBreakdownId, isArchived) => {
-            await pricingBreakdownApi.deletePriceBreakdown({chargeId: pricingBreakdownId, jobId, isArchived});
+        deleteItem: async (jobId, pricingBreakdownId, isArchived, reason) => {
+            await pricingBreakdownApi.deletePriceBreakdown({chargeId: pricingBreakdownId, jobId, isArchived, reason});
             return refetchOrThrow(jobId, isArchived);
         },
     };

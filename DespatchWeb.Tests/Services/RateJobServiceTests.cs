@@ -22,6 +22,7 @@ public class RateJobServiceTests : IDisposable
     private readonly HttpClient _httpClient = new();
     private readonly IJobQueryRepository _jobQueryRepositoryMock = Substitute.For<IJobQueryRepository>();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
+    private readonly IAccessorialChargeRepository _accessorialChargeRepositoryMock = Substitute.For<IAccessorialChargeRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
     private readonly IHttpContextAccessor _httpContextAccessorMock = Substitute.For<IHttpContextAccessor>();
     private readonly IJobReportService _jobReportServiceMock = Substitute.For<IJobReportService>();
@@ -53,6 +54,7 @@ public class RateJobServiceTests : IDisposable
     private RateJobService CreateService(HttpClient? httpClient = null) => new(
         _jobQueryRepositoryMock,
         _jobCommandRepositoryMock,
+        _accessorialChargeRepositoryMock,
         httpClient ?? _httpClient,
         _tenantInfoServiceMock,
         _httpContextAccessorMock,
@@ -379,6 +381,8 @@ public class RateJobServiceTests : IDisposable
         Assert.Equal(1, hereCalls);
         Assert.Equal(10m, dto.TotalMiles);
         Assert.False(dto.MilesMeasured);
+        await _accessorialChargeRepositoryMock.DidNotReceive()
+            .ApplyDistanceRulesAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<bool>());
     }
 
     [Fact]
@@ -404,6 +408,8 @@ public class RateJobServiceTests : IDisposable
 
         // Assert
         await _jobCommandRepositoryMock.Received().RateJobUsAsync(Arg.Any<RateJobUsDto>());
+        await _accessorialChargeRepositoryMock.Received(1)
+            .ApplyDistanceRulesAsync(jobDetails.JobId, "System", false);
         Assert.NotNull(capturedDto);
         Assert.Equal(10m, capturedDto!.TotalMiles); // 16093 meters / 1609.344 = ~10 miles
         Assert.Equal(0m, capturedDto.FromMiles); // Non-flight should not have FromMiles

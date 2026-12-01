@@ -1469,6 +1469,32 @@ describe('useJobActions — partner-job gating (no local save)', () => {
         expect(mockOnRequestPartnerChange).not.toHaveBeenCalled();
     });
 
+    it('warns after an address change when the job is priced on manual miles', async () => {
+        testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
+        const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100'});
+        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job);
+
+        await act(async () => {
+            await result.current.handleEditDeliveryAddress();
+        });
+
+        expect(mockUpdateAddress).toHaveBeenCalled();
+        expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('manual miles (92.0)'), 'warning');
+    });
+
+    it('does not warn after an address change when the miles are calculated', async () => {
+        testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
+        const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: false});
+        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job);
+
+        await act(async () => {
+            await result.current.handleEditDeliveryAddress();
+        });
+
+        expect(mockUpdateAddress).toHaveBeenCalled();
+        expect(mockShowToast).not.toHaveBeenCalledWith(expect.stringContaining('manual miles'), 'warning');
+    });
+
     it('handleEditPickupAddress on a partner job routes a JSON-encoded address and skips updateAddress', async () => {
         const pickedAddress = {
             addressLine1: '99 Lambton Quay',

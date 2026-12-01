@@ -39,6 +39,26 @@ describe('TotalDistance', () => {
         expect(screen.getByText('7.8 miles')).toBeInTheDocument();
     });
 
+    it('marks manually entered miles', () => {
+        renderWithTheme(<TotalDistance distance={92} isUsCustomer={true} visible={true} isManual/>);
+        expect(screen.getByText('Manual')).toBeInTheDocument();
+    });
+
+    it('still shows a manual zero', () => {
+        renderWithTheme(<TotalDistance distance={0} isUsCustomer={true} visible={true} isManual/>);
+        expect(screen.getByText('0 miles')).toBeInTheDocument();
+    });
+
+    it('shows an edit control only when an edit handler is given, and calls it', async () => {
+        const onEdit = vi.fn();
+        const {rerender} = renderWithTheme(<TotalDistance distance={5} isUsCustomer={true} visible={true}/>);
+        expect(screen.queryByRole('button', {name: 'Edit miles'})).not.toBeInTheDocument();
+
+        rerender(<TotalDistance distance={5} isUsCustomer={true} visible={true} onEdit={onEdit}/>);
+        screen.getByRole('button', {name: 'Edit miles'}).click();
+        expect(onEdit).toHaveBeenCalledTimes(1);
+    });
+
     it('formats distance to one decimal place', () => {
         renderWithTheme(<TotalDistance distance={100.456} isUsCustomer={false} visible={true} />);
         expect(screen.getByText('100.5 km')).toBeInTheDocument();

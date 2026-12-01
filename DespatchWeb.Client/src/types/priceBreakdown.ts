@@ -7,6 +7,7 @@ export interface PriceBreakdown {
     costAmount?: number;
     childJobId?: number;
     isArchived?: boolean;
+    reason?: string;
 }
 
 export interface CreatePriceBreakdownRequest {
@@ -17,12 +18,14 @@ export interface CreatePriceBreakdownRequest {
     prebookJobId?: number;
     childJobId?: number;
     isArchived?: boolean;
+    reason?: string;
 }
 
 export interface DeletePriceBreakdownRequest {
     chargeId: number;
     jobId: number;
     isArchived?: boolean;
+    reason?: string;
 }
 
 export interface SuggestedFuelCharge {
