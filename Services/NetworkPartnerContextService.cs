@@ -15,7 +15,7 @@ public sealed class NetworkPartnerContextService(
     public async Task<MapCentre?> GetMapCentreAsync()
     {
         var scope = scopeProvider.Scope;
-        if (scope?.IsNetworkPartner != true || scope.NpAgentId is not { } npAgentId)
+        if (scope?.IsAgentScoped != true || scope.NpAgentId is not { } npAgentId)
         {
             return null;
         }

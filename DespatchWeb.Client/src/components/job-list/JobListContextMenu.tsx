@@ -34,7 +34,7 @@ import {openAddEventDialog} from '../dialogs/add-event-dialog';
 import {openEventGroupDialog} from '../dialogs/event-group-dialog';
 import {executeSplitJobFlow} from '../../services/splitJobFlow';
 import {DispatchDialog, type DispatchConfirmation, type DispatchType} from '../dialogs/dispatch-dialog';
-import {isNetworkPartnerSession, stopJobCountFor} from '../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession, stopJobCountFor} from '../dialogs/dispatch-dialog/dispatchSession';
 import {SendToLiveConfirmationDialog} from '../dialogs/send-to-live-confirmation-dialog';
 import {RestoreConfirmationDialog} from '../dialogs/restore-confirmation-dialog';
 import {useChangeCourierFlow} from '../dialogs/change-courier-dialog';
@@ -143,7 +143,7 @@ export const JobListContextMenu: React.FC<JobListContextMenuProps> = ({
         onChanged: refresh,
     });
 
-    const isNetworkPartner = isNetworkPartnerSession();
+    const isNetworkPartner = isAgentScopedSession();
     const hasOpenDialog = lateDialogOpen || confirmDialogOpen || restoreConfirm !== null || splitJobLoading || dispatchDialog.open || sendToLiveTarget !== null || changeCourierActive;
     if (!job && !hasOpenDialog) return null;
 

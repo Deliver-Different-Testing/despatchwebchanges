@@ -18,6 +18,15 @@ export function isNetworkPartnerSession(): boolean {
 }
 
 /**
+ * Fenced to its own agent: a network partner or a client driver (a customer dispatching its own
+ * fleet). Hides the same staff-only actions for both. Pay labels stay on `isNetworkPartnerSession`.
+ */
+export function isAgentScopedSession(): boolean {
+    const s = getSession();
+    return s.isNetworkPartner || s.isClientDriver;
+}
+
+/**
  * How many stop jobs hang off this job. Drives the "assign to N stop job(s)"
  * cascade on the Agent path; 0 hides it. `relatedJobs` is only populated by the
  * server for jobs that have a parent, so standalone jobs correctly yield 0.
