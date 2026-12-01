@@ -58,6 +58,7 @@ public partial class JobRepository(
     private readonly ITenantClock _clock = clock;
     private readonly IDbContextFactory<DespatchContext> _contextFactory = contextFactory;
     private readonly ITenantInfoService _infoService = infoService;
+    private const string BulkPriceUploadReason = "Bulk price upload";
 
     /// <summary>
     /// Updates pricing fields (amount, PPD, fuel, courier payment) for multiple jobs manually.
@@ -196,12 +197,16 @@ public partial class JobRepository(
 
                     if (priceChanged)
                     {
+                        var amountBeforeUpload = (decimal?)match.UcjbAmount;
                         match.UcjbAmount = Math.Round(d.Amount.Value, 4, MidpointRounding.AwayFromZero);
                         match.FuelSurchargeAmount = Math.Round(d.Fuel.Value, 4, MidpointRounding.AwayFromZero);
                         match.PpdexclusiveAmount = Math.Round(d.Ppd.Value, 4, MidpointRounding.AwayFromZero);
                         match.RawBaseAmount = match.UcjbAmount - match.FuelSurchargeAmount - match.PpdexclusiveAmount;
                         match.RatedManually = true;
                         jobsWithChangedPrices.Add(d.Id);
+                        StagePricingJourneyRow(d.Id, !dbDataDict.ContainsKey(d.Id), "PricingChangeReason",
+                            FormatAmountJourneyValue(amountBeforeUpload),
+                            FormatAmountJourneyValue((decimal?)match.UcjbAmount), BulkPriceUploadReason);
                         Log.Information("Job {DId} has price change - updating", d.Id);
                     }
                     else
@@ -276,6 +281,7 @@ public partial class JobRepository(
 
                 if (parentPriceChanged)
                 {
+                    var parentAmountBefore = (decimal?)parentJob.UcjbAmount;
                     parentJob.UcjbAmount = totalAmount;
                     parentJob.FuelSurchargeAmount = totalFuel;
                     parentJob.PpdexclusiveAmount = totalPpd;
@@ -284,6 +290,9 @@ public partial class JobRepository(
                     parentJob.RatedManually = true;
 
                     jobsWithChangedPrices.Add(x.Key);
+                    StagePricingJourneyRow(x.Key, !dbDataDict.ContainsKey(x.Key), "PricingChangeReason",
+                        FormatAmountJourneyValue(parentAmountBefore), FormatAmountJourneyValue(totalAmount),
+                        BulkPriceUploadReason);
                     Log.Information("Parent job {XKey} has price change - updating", x.Key);
                 }
                 else
@@ -1208,7 +1217,7 @@ public partial class JobRepository(
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
     public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.ChildJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.ChildJobId, isArchived, viewModel.Reason,
             () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
 
     private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
@@ -1376,7 +1385,7 @@ public partial class JobRepository(
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
     public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.ChildJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.JobId, isArchived, viewModel.Reason,
             () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
 
     private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)

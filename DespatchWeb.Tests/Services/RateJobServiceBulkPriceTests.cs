@@ -406,7 +406,7 @@ public class RateJobServiceBulkPriceTests : IDisposable
 
         // Assert - verify RepriceJobWithBaseAmountAsync was used for prebook
         await _jobCommandRepositoryMock.Received().RepriceJobWithBaseAmountAsync(
-            Arg.Is<RepriceJobWithBaseAmountModel>(m => m!.IsPrebook == true && m.BaseAmount == 100m));
+            Arg.Is<RepriceJobWithBaseAmountModel>(m => m!.IsPrebook == true && m.BaseAmount == 100m && m.Reason == "Bulk price upload"));
 
         // UpdateManualPriceAsync should NOT be called for prebook-only updates
         await _jobCommandRepositoryMock.DidNotReceive().UpdateManualPriceAsync(Arg.Any<IReadOnlyList<JobManualPriceModel>>());

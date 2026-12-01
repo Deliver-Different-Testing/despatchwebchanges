@@ -306,6 +306,20 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task UpdateJobPriceBreakdownAsync_ChildJobIdDiffersFromJobId_RecordsReasonOnlyOnChangedJob()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.TucJobs.Add(CreateJob(101, "JOB002"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateJobPriceBreakdownAsync(
+            new ChargeViewModel { ChargeId = 1, Name = "Line", Amount = 20m, JobId = 100, ChildJobId = 101, Reason = "Customer agreed" });
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.JobId == 101 && j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
     public async Task DeleteJobPriceBreakdownAsync_WithReasonOnArchivedJob_RecordsArchiveReasonRow()
     {
         _context.TucJobArchives.Add(CreateArchivedJob(100, "ARCH001"));
