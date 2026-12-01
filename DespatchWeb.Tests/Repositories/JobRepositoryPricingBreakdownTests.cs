@@ -279,6 +279,58 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddJobPriceBreakdownAsync_WithReason_RecordsReasonRowWithJobAmounts()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, ChildJobId = 100, Reason = "  Overnight stay  " });
+
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Overnight stay", entry.Comments);
+    }
+
+    [Fact]
+    public async Task UpdateJobPriceBreakdownAsync_WithReason_RecordsReasonRow()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateJobPriceBreakdownAsync(
+            new ChargeViewModel { ChargeId = 1, Name = "Line", Amount = 20m, JobId = 100, Reason = "Customer agreed" });
+
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Customer agreed", entry.Comments);
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_WithReasonOnArchivedJob_RecordsArchiveReasonRow()
+    {
+        _context.TucJobArchives.Add(CreateArchivedJob(100, "ARCH001"));
+        _context.PricingBreakdownArchives.Add(CreatePricingBreakdownArchive(1, 100, "Line", 10m));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(1, 100, isArchived: true, reason: "Charged twice");
+
+        var entry = Assert.Single(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Charged twice", entry.Comments);
+    }
+
+    [Fact]
+    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsNoJourneyRow()
+    {
+        _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200, Reason = "Overnight stay" });
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
     public async Task AddJobPriceBreakdownAsync_WithLiveJob_AddsToLiveTable()
     {
         const int jobId = 100;

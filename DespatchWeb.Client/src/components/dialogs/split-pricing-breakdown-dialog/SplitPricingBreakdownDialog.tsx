@@ -64,8 +64,8 @@ export interface EditModeProps {
     breakdown: SplitPriceBreakdown;
     onClose: () => void;
     onSave: (request: UpdateSplitPricingBreakdownRequest) => Promise<void>;
-    onAddItem: (name: string, revenue: number) => Promise<SplitPriceBreakdown>;
-    onDeleteItem: (pricingBreakdownId: number) => Promise<SplitPriceBreakdown>;
+    onAddItem: (name: string, revenue: number, reason: string) => Promise<SplitPriceBreakdown>;
+    onDeleteItem: (pricingBreakdownId: number, reason: string) => Promise<SplitPriceBreakdown>;
     showToast?: ShowToastFn;
     /** True when the job (or its split parent) is locked — view only. */
     readOnly?: boolean;
@@ -242,6 +242,8 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
     const [reason, setReason] = useState('');
     const [isAdding, setIsAdding] = useState(false);
     const [addName, setAddName] = useState('');
+    const [addReason, setAddReason] = useState('');
+    const [deleteReason, setDeleteReason] = useState('');
     const [addRevenue, setAddRevenue] = useState<number | ''>('');
     const [isAddSaving, setIsAddSaving] = useState(false);
     const [confirmDeleteItemId, setConfirmDeleteItemId] = useState<number | null>(null);
@@ -497,11 +499,12 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
         setIsAddSaving(true);
         try {
             const revenue = typeof addRevenue === 'number' ? addRevenue : 0;
-            const refreshed = await props.onAddItem(addName, revenue);
+            const refreshed = await props.onAddItem(addName, revenue, addReason.trim());
             setBreakdownState(normalizeEditBreakdown(refreshed));
             setIsAdding(false);
             setAddName('');
             setAddRevenue('');
+            setAddReason('');
             showToast?.(`Added "${addName}"`, 'success');
         } catch (error) {
             showToast?.(errorMessageOf(error, "Couldn't add price item. Try again."), 'error');
@@ -514,15 +517,21 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
         if (props.mode !== 'edit' || confirmDeleteItemId === null) return;
         setIsDeleting(true);
         try {
-            const refreshed = await props.onDeleteItem(confirmDeleteItemId);
+            const refreshed = await props.onDeleteItem(confirmDeleteItemId, deleteReason.trim());
             setBreakdownState(normalizeEditBreakdown(refreshed));
             setConfirmDeleteItemId(null);
+            setDeleteReason('');
             showToast?.('Price item deleted', 'success');
         } catch (error) {
             showToast?.(errorMessageOf(error, "Couldn't delete price item. Try again."), 'error');
         } finally {
             setIsDeleting(false);
         }
+    };
+
+    const closeDeletePrompt = () => {
+        setConfirmDeleteItemId(null);
+        setDeleteReason('');
     };
 
     const deletingItemName = breakdownState.items.find((i) => i.pricingBreakdownId === confirmDeleteItemId)?.name;
@@ -700,13 +709,16 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 leftSection={moneyIcon}
                                 style={{flex: 1, minWidth: 140}}
                             />
+                            <Box style={{flexBasis: '100%'}}>
+                                <ReasonField value={addReason} onChange={setAddReason} disabled={isAddSaving}/>
+                            </Box>
                             <Group gap="xs">
                                 <Button variant="default" onClick={() => setIsAdding(false)} disabled={isAddSaving}>
                                     Cancel
                                 </Button>
                                 <Button
                                     onClick={handleAddItem}
-                                    disabled={!addName.trim()}
+                                    disabled={!addName.trim() || !isReasonValid(addReason)}
                                     loading={isAddSaving}
                                 >
                                     Add
@@ -903,7 +915,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
             {canEdit && (
                 <DialogShell
                     opened={confirmDeleteItemId !== null}
-                    onClose={() => (!isDeleting ? setConfirmDeleteItemId(null) : undefined)}
+                    onClose={() => (!isDeleting ? closeDeletePrompt() : undefined)}
                     size={dialogSize.sm}
                     label="Delete price item?"
                     zIndex={300}
@@ -911,7 +923,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                     <DialogHeader
                         icon={<Icon lucide={Trash2}/>}
                         title="Delete price item?"
-                        onClose={() => setConfirmDeleteItemId(null)}
+                        onClose={closeDeletePrompt}
                         closeDisabled={isDeleting}
                         variant="error"
                     />
@@ -921,13 +933,15 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 ? `"${deletingItemName}" will be removed from every leg and the totals recalculated.`
                                 : ''}
                         </Text>
+                        <ReasonField value={deleteReason} onChange={setDeleteReason} disabled={isDeleting}/>
                     </Box>
                     <DialogFooter
-                        onCancel={() => setConfirmDeleteItemId(null)}
+                        onCancel={closeDeletePrompt}
                         onConfirm={handleConfirmDelete}
                         confirmLabel="Delete"
                         confirmColor="red"
                         confirmIcon={<Icon lucide={Trash2}/>}
+                        confirmDisabled={!isReasonValid(deleteReason)}
                         submitting={isDeleting}
                     />
                 </DialogShell>

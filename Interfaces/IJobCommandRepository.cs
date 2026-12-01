@@ -57,7 +57,7 @@ public interface IJobCommandRepository
     Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false);
 
     /// <returns>False when no charge with that id belongs to the job, so nothing was deleted.</returns>
-    Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false);
+    Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false, string reason = null);
     Task UpdateSplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request);
 
     Task UpdateJobWeightAsync(int jobId, decimal weight);

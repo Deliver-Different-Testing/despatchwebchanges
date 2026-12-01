@@ -392,9 +392,11 @@ describe('SplitPricingBreakdownDialog', () => {
         fireEvent.click(screen.getByRole('button', {name: /add item/i}));
         fireEvent.change(screen.getByLabelText(/item name/i), {target: {value: 'New Item'}});
         fireEvent.change(screen.getByLabelText(/^revenue$/i), {target: {value: '10'}});
+        expect(screen.getByRole('button', {name: 'Add'})).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(/reason/i), {target: {value: 'Customer agreed'}});
         fireEvent.click(screen.getByRole('button', {name: 'Add'}));
 
-        await waitFor(() => expect(onAddItem).toHaveBeenCalledWith('New Item', 10));
+        await waitFor(() => expect(onAddItem).toHaveBeenCalledWith('New Item', 10, 'Customer agreed'));
         expect(await screen.findByDisplayValue('New Item')).toBeInTheDocument();
     });
 
@@ -404,9 +406,11 @@ describe('SplitPricingBreakdownDialog', () => {
         renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps({onDeleteItem})} />);
 
         fireEvent.click(screen.getByRole('button', {name: 'Delete Congestion'}));
+        expect(screen.getByRole('button', {name: 'Delete'})).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(/reason/i), {target: {value: 'Charged twice'}});
         fireEvent.click(screen.getByRole('button', {name: 'Delete'}));
 
-        await waitFor(() => expect(onDeleteItem).toHaveBeenCalledWith(2));
+        await waitFor(() => expect(onDeleteItem).toHaveBeenCalledWith(2, 'Charged twice'));
         await waitFor(() => expect(screen.queryByDisplayValue('Congestion')).not.toBeInTheDocument());
     });
 

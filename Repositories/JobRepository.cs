@@ -1207,7 +1207,11 @@ public partial class JobRepository(
     /// <param name="viewModel">The charge details to add.</param>
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
-    public async Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false)
+    public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
+        WithPricingReasonAsync(viewModel.ChildJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
+
+    private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
         try
         {
@@ -1371,7 +1375,11 @@ public partial class JobRepository(
         Context.PricingBreakdownArchives
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
-    public async Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false)
+    public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
+        WithPricingReasonAsync(viewModel.ChildJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
+
+    private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
         if (viewModel.JobId is null && viewModel.PrebookJobId is null)
         {
@@ -1445,7 +1453,12 @@ public partial class JobRepository(
     /// <param name="chargeId">The pricing breakdown ID to delete.</param>
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
-    public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false)
+    public Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
+        string reason = null) =>
+        WithPricingReasonAsync(jobId, isArchived, reason,
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived));
+
+    private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
     {
         if (isArchived)
         {
@@ -2762,6 +2775,35 @@ public partial class JobRepository(
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
         });
+    }
+
+    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change)
+    {
+        if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
+        {
+            return await change();
+        }
+
+        T result = default;
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            result = await change();
+            var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            if (amountBefore is null && amountAfter is null)
+            {
+                await transaction.CommitAsync();
+                return;
+            }
+
+            StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+        return result;
     }
 
     private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>

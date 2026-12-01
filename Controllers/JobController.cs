@@ -208,6 +208,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> AddPriceComponent([FromBody] ChargeViewModel breakdown)
     {
+        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             if (!ModelState.IsValid)
@@ -269,6 +275,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdatePriceComponent([FromBody] ChargeViewModel breakdown)
     {
+        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var jobId = breakdown.JobId ?? breakdown.PrebookJobId;
@@ -328,6 +340,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> DeletePriceComponent([FromBody] DeletePriceComponentRequest request)
     {
+        var reasonProblem = PricingReason.Validate(request.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);
@@ -348,7 +366,7 @@ public class JobController(
                 request.ChargeId, request.IsArchived);
 
             if (!await jobCommandRepository.DeleteJobPriceBreakdownAsync(
-                    request.ChargeId, request.JobId, request.IsArchived))
+                    request.ChargeId, request.JobId, request.IsArchived, request.Reason))
             {
                 return NotFound(PriceLineNotFound);
             }

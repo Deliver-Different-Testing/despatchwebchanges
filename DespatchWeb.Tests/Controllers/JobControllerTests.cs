@@ -75,7 +75,7 @@ public class JobControllerTests : IDisposable
         _jobQueryRepositoryMock.IsMediaKeyVisibleAsync(Arg.Any<string>()).Returns(true);
         _jobCommandRepositoryMock.UpdateJobPriceBreakdownAsync(Arg.Any<ChargeViewModel>(), Arg.Any<bool>())
             .Returns(true);
-        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>())
+        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<string>())
             .Returns(true);
         _pricingPermissionServiceMock.CanBulkUpdatePricesAsync().Returns(true);
         _pricingPermissionServiceMock.CanModifyPriceBreakdownAsync().Returns(true);
@@ -568,6 +568,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var breakdown = new ChargeViewModel
         {
+            Reason = "Customer agreed",
             Name = "Additional Charge",
             Amount = 10.00m,
             ChildJobId = 1,
@@ -595,6 +596,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var breakdown = new ChargeViewModel
         {
+            Reason = "Customer agreed",
             ChildJobId = 1,
             JobId = 1,
             IsArchived = false
@@ -619,6 +621,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var breakdown = new ChargeViewModel
         {
+            Reason = "Customer agreed",
             Name = "Test",
             Amount = 10.00m
             // No JobId or PrebookJobId
@@ -641,6 +644,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var breakdown = new ChargeViewModel
         {
+            Reason = "Customer agreed",
             ChargeId = 1,
             Name = "Updated Charge",
             Amount = 15.00m,
@@ -665,6 +669,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var breakdown = new ChargeViewModel
         {
+            Reason = "Customer agreed",
             ChargeId = 1,
             JobId = 1,
             IsArchived = false
@@ -683,7 +688,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task UpdatePriceComponent_ChargeNotOnTheJob_ReturnsNotFoundWithoutLoggingAnEvent()
     {
-        var breakdown = new ChargeViewModel { ChargeId = 2, JobId = 1, Amount = 1m };
+        var breakdown = new ChargeViewModel { ChargeId = 2, JobId = 1, Amount = 1m, Reason = "Customer agreed" };
         _jobCommandRepositoryMock.UpdateJobPriceBreakdownAsync(breakdown, Arg.Any<bool>()).Returns(false);
 
         var result = await CreateController().UpdatePriceComponent(breakdown);
@@ -694,12 +699,45 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task AddPriceComponent_WithoutReason_ReturnsBadRequest()
+    {
+        var controller = CreateController();
+
+        var result = await controller.AddPriceComponent(new ChargeViewModel { Name = "Hotel", Amount = 5m, ChildJobId = 1 });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().AddJobPriceBreakdownAsync(default);
+    }
+
+    [Fact]
+    public async Task UpdatePriceComponent_WithoutReason_ReturnsBadRequest()
+    {
+        var controller = CreateController();
+
+        var result = await controller.UpdatePriceComponent(new ChargeViewModel { ChargeId = 2, JobId = 1, Amount = 1m, Reason = "ab" });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().UpdateJobPriceBreakdownAsync(default);
+    }
+
+    [Fact]
+    public async Task DeletePriceComponent_WithoutReason_ReturnsBadRequest()
+    {
+        var controller = CreateController();
+
+        var result = await controller.DeletePriceComponent(new DeletePriceComponentRequest { ChargeId = 2, JobId = 1 });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().DeleteJobPriceBreakdownAsync(default, default);
+    }
+
+    [Fact]
     public async Task DeletePriceComponent_ChargeNotOnTheJob_ReturnsNotFoundWithoutLoggingAnEvent()
     {
-        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(2, 1, false).Returns(false);
+        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(2, 1, false, "Customer agreed").Returns(false);
 
         var result = await CreateController()
-            .DeletePriceComponent(new DeletePriceComponentRequest { ChargeId = 2, JobId = 1 });
+            .DeletePriceComponent(new DeletePriceComponentRequest { ChargeId = 2, JobId = 1, Reason = "Customer agreed" });
 
         Assert.Equal("Price line not found on this job. Refresh the prices and try again.",
             Assert.IsType<NotFoundObjectResult>(result).Value);
@@ -712,12 +750,13 @@ public class JobControllerTests : IDisposable
         // Arrange
         var request = new DeletePriceComponentRequest
         {
+            Reason = "Customer agreed",
             ChargeId = 1,
             JobId = 1,
             IsArchived = false
         };
 
-        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(1, 1)
+        _jobCommandRepositoryMock.DeleteJobPriceBreakdownAsync(1, 1, false, "Customer agreed")
             .Returns(true);
 
         var controller = CreateController();
@@ -735,6 +774,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var request = new DeletePriceComponentRequest
         {
+            Reason = "Customer agreed",
             ChargeId = 1,
             JobId = 1,
             IsArchived = false
@@ -756,6 +796,7 @@ public class JobControllerTests : IDisposable
         // Arrange
         var request = new DeletePriceComponentRequest
         {
+            Reason = "Customer agreed",
             ChargeId = 1,
             JobId = 1,
             IsArchived = true
@@ -4606,6 +4647,7 @@ public class JobControllerTests : IDisposable
 
         var result = await controller.UpdatePriceComponent(new ChargeViewModel
         {
+            Reason = "Customer agreed",
             JobId = 11,
             Name = "Fuel",
             Amount = 12.50m
@@ -4623,6 +4665,7 @@ public class JobControllerTests : IDisposable
 
         var result = await controller.UpdatePriceComponent(new ChargeViewModel
         {
+            Reason = "Customer agreed",
             JobId = 12,
             ChildJobId = 13,
             Name = "Fuel",
@@ -4640,6 +4683,7 @@ public class JobControllerTests : IDisposable
 
         var result = await controller.AddPriceComponent(new ChargeViewModel
         {
+            Reason = "Customer agreed",
             JobId = 14,
             ChildJobId = 14,
             Name = "Surcharge",
@@ -4657,6 +4701,7 @@ public class JobControllerTests : IDisposable
 
         var result = await controller.DeletePriceComponent(new DeletePriceComponentRequest
         {
+            Reason = "Customer agreed",
             JobId = 15,
             ChargeId = 99
         });
