@@ -1462,10 +1462,14 @@ public partial class JobRepository(
     /// <param name="chargeId">The pricing breakdown ID to delete.</param>
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
-    public Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
-        string reason = null) =>
-        WithPricingReasonAsync(jobId, isArchived, reason,
-            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived));
+    public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
+        string reason = null)
+    {
+        var prebook = !isArchived && Context.CurrentBypassFilters && await Context.PricingBreakdowns.AnyAsync(p =>
+            p.PricingBreakdownId == chargeId && p.PrebookJobId == jobId && p.JobId == null && p.ChildJobId == null);
+        return await WithPricingReasonAsync(jobId, isArchived, reason,
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived), prebook);
+    }
 
     private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
     {

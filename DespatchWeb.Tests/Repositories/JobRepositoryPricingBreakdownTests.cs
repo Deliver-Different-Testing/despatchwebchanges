@@ -372,6 +372,21 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_PrebookChargeWithReason_RecordsThePrebookReason()
+    {
+        _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = CreateRepository();
+        var chargeId = await repository.AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200 });
+
+        await repository.DeleteJobPriceBreakdownAsync(chargeId, 200, isArchived: false, reason: "Entered twice");
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Entered twice", Assert.Single(_context.PrebookPricingReasons).Reason);
+    }
+
+    [Fact]
     public async Task AddJobPriceBreakdownAsync_WithLiveJob_AddsToLiveTable()
     {
         const int jobId = 100;
