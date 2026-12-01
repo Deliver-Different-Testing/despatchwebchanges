@@ -5051,6 +5051,8 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task SetManualMiles_ValidRequest_RoundsTheMilesSavesWithTheTrimmedReasonAndRerates()
     {
+        var details = new JobRatingDetailsDto();
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(42).Returns(details);
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
         _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
         _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
@@ -5064,6 +5066,22 @@ public class JobControllerTests : IDisposable
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Equal("{ rate = 55, priceLocked = True }", ok.Value!.ToString());
         await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _jobQueryRepositoryMock.Received(1).GetJobDetailsForRatingAsync(42);
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(details);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NullMiles_ClearsTheManualMilesAndRerates()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
+
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: null));
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, null, "Driver took the highway");
         await _rateJobServiceMock.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
     }
 
@@ -5074,6 +5092,7 @@ public class JobControllerTests : IDisposable
 
         Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 
     [Fact]
@@ -5085,6 +5104,7 @@ public class JobControllerTests : IDisposable
 
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 
     [Fact]
@@ -5096,6 +5116,7 @@ public class JobControllerTests : IDisposable
 
         Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 
     [Fact]
@@ -5108,6 +5129,7 @@ public class JobControllerTests : IDisposable
 
         Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 
     [Fact]
@@ -5118,6 +5140,30 @@ public class JobControllerTests : IDisposable
         var result = await CreateController().SetManualMiles(ManualMiles());
 
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_RepositoryRejectsTheJob_ReturnsBadRequestAndDoesNotRerate()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobCommandRepositoryMock.SetManualMilesAsync(42, Arg.Any<decimal?>(), Arg.Any<string>())
+            .ThrowsAsync(new InvalidOperationException("Miles on a split leg come from the split"));
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NegativeMiles_ReturnsBadRequestAndChangesNothing()
+    {
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: -1m));
+
+        Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
     }
 }
