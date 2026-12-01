@@ -333,6 +333,17 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_ChargeNotOnJob_RecordsNoReasonRow()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(999, 100, isArchived: false, reason: "Charged twice");
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
     public async Task DeleteJobPriceBreakdownAsync_WithReasonOnArchivedJob_RecordsArchiveReasonRow()
     {
         _context.TucJobArchives.Add(CreateArchivedJob(100, "ARCH001"));

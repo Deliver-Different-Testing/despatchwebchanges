@@ -2798,9 +2798,13 @@ public partial class JobRepository(
         var strategy = Context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            result = default;
             if (attempt++ > 0)
             {
-                Context.ChangeTracker.Clear();
+                foreach (var entry in Context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
