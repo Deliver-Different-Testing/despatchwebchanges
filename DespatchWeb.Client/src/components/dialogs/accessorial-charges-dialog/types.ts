@@ -56,6 +56,9 @@ export interface JobAccessorialChargeDto {
     createdBy?: string;
     created?: string;
     alwaysApply: boolean;
+    appliedByRule?: boolean;
+    distanceOverMiles?: number;
+    distanceUpToMiles?: number;
 }
 
 export interface JobAccessorialChargeCreateRequest {

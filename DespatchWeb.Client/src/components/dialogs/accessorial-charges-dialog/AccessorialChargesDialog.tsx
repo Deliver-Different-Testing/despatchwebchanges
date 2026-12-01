@@ -26,7 +26,7 @@ import {
     TextInput,
     NumberInput,
 } from '@mantine/core';
-import {Lock, ReceiptText, RefreshCw, Save, Trash2} from 'lucide-react';
+import {Lock, ReceiptText, RefreshCw, Save, Trash2, WandSparkles} from 'lucide-react';
 import {
     AccessorialChargeDto,
     AccessorialChargesDialogProps,
@@ -128,6 +128,13 @@ function formatChargeType(chargeType: string): string {
     }
 }
 
+function formatDistanceRule(charge: JobAccessorialChargeDto): string {
+    if (charge.distanceOverMiles == null) return 'Added automatically by a distance rule';
+    return charge.distanceUpToMiles == null
+        ? `Added automatically: over ${charge.distanceOverMiles} mi`
+        : `Added automatically: over ${charge.distanceOverMiles} and up to ${charge.distanceUpToMiles} mi`;
+}
+
 function stageColor(stage?: string): 'info' | 'warning' | 'default' {
     switch (stage) {
         case 'booking':  return 'info';
@@ -221,6 +228,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
     const [isLoadingAvailable, setIsLoadingAvailable] = useState(false);
     const [isLoadingApplied, setIsLoadingApplied] = useState(false);
     const [isAddingCharges, setIsAddingCharges] = useState(false);
+    const [isReapplyingRules, setIsReapplyingRules] = useState(false);
     const [reasonPrompt, setReasonPrompt] = useState<{kind: 'save' | 'delete'; charge: JobAccessorialChargeDto} | null>(null);
     const [reasonText, setReasonText] = useState('');
     const [activePortionJobId, setActivePortionJobId] = useState<number | null>(null);
@@ -714,6 +722,20 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         }
     }, [autoSavePercentageCharges]);
 
+    const handleReapplyRules = useCallback(async (): Promise<void> => {
+        setIsReapplyingRules(true);
+        try {
+            await accessorialChargesApi.reapplyRules(getActiveJobId());
+            const applied = await loadAllRef.current();
+            await autoSavePercentageCharges(applied);
+            showToastRef.current('Rules re-applied', 'success');
+        } catch (error: unknown) {
+            showToastRef.current(`Couldn't re-apply rules. ${errorMessageOf(error, 'Try again.')}`, 'error');
+        } finally {
+            setIsReapplyingRules(false);
+        }
+    }, [autoSavePercentageCharges, getActiveJobId]);
+
     const handleDeleteRow = useCallback(async (charge: JobAccessorialChargeDto, reason: string): Promise<void> => {
         if (charge.alwaysApply) return; // locked - always included on this rate
 
@@ -732,7 +754,11 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                 delete updated[charge.jobAccessorialChargeId];
                 return updated;
             });
-            showToastRef.current(`Charge "${charge.name}" removed`, 'success');
+            showToastRef.current(
+                charge.appliedByRule
+                    ? `Charge "${charge.name}" removed. It won't be added again automatically.`
+                    : `Charge "${charge.name}" removed`,
+                'success');
             const applied = await loadAllRef.current();
             await autoSavePercentageCharges(applied);
         } catch (error: unknown) {
@@ -909,15 +935,28 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                 subtitle="Manage additional charges for this job"
                 onClose={onClose}
                 actions={
-                    <ActionIcon
-                        variant="subtle"
-                        onClick={handleRefresh}
-                        disabled={isLoading || isAddingCharges}
-                        aria-label="Refresh"
-                        style={{color: headerOnColor()}}
-                    >
-                        <Icon lucide={RefreshCw}/>
-                    </ActionIcon>
+                    <Group gap="xs" wrap="nowrap">
+                        <Button
+                            variant="subtle"
+                            size="compact-sm"
+                            onClick={() => void handleReapplyRules()}
+                            loading={isReapplyingRules}
+                            disabled={isLoading || isAddingCharges}
+                            leftSection={<Icon lucide={WandSparkles}/>}
+                            style={{color: headerOnColor()}}
+                        >
+                            Re-apply rules
+                        </Button>
+                        <ActionIcon
+                            variant="subtle"
+                            onClick={handleRefresh}
+                            disabled={isLoading || isAddingCharges}
+                            aria-label="Refresh"
+                            style={{color: headerOnColor()}}
+                        >
+                            <Icon lucide={RefreshCw}/>
+                        </ActionIcon>
+                    </Group>
                 }
             />
             {/* Portion job tabs */}
@@ -1034,10 +1073,20 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                                                                         ALWAYS
                                                                     </Badge>
                                                                 )}
+                                                                {charge.appliedByRule && (
+                                                                    <Badge size="xs" color="gray" variant="light">
+                                                                        AUTO
+                                                                    </Badge>
+                                                                )}
                                                             </Group>
                                                             <Text size="xs" c="dimmed">
                                                                 {formatChargeType(charge.chargeType)}
                                                             </Text>
+                                                            {charge.appliedByRule && (
+                                                                <Text size="xs" c="dimmed">
+                                                                    {formatDistanceRule(charge)}
+                                                                </Text>
+                                                            )}
                                                         </Table.Td>
                                                         <Table.Td>
                                                             {charge.addedAtStage ? (

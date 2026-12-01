@@ -196,18 +196,28 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             throw new JobNotFoundException("Job not found.");
         }
 
-        if (await Context.TucJobs.AnyAsync(j => j.UcjbId == jobId && j.RatedManually))
+        var ratedManually = await Context.TucJobs
+            .Where(j => j.UcjbId == jobId)
+            .Select(j => (bool?)j.RatedManually)
+            .FirstOrDefaultAsync();
+        if (ratedManually is null or true)
         {
             return;
         }
 
-        if (clearSuppressions)
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await Context.JobAccessorialChargeSuppressions.Where(s => s.JobId == jobId).ExecuteDeleteAsync();
-        }
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            if (clearSuppressions)
+            {
+                await Context.JobAccessorialChargeSuppressions.Where(s => s.JobId == jobId).ExecuteDeleteAsync();
+            }
 
-        await Context.Database.ExecuteSqlInterpolatedAsync(
-            $"EXEC dbo.DD_stpJob_ApplyDistanceAccessorials @JobId = {jobId}, @UserName = {userName ?? "System"}");
+            await Context.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC dbo.DD_stpJob_ApplyDistanceAccessorials @JobId = {jobId}, @UserName = {userName ?? "System"}");
+            await transaction.CommitAsync();
+        });
     }
 
     private async Task WithReasonEntryAsync(AccessorialReasonEntry entry, Func<Task<int>> change)

@@ -162,6 +162,20 @@ describe('AccessorialChargesApiService', () => {
         });
     });
 
+    describe('reapplyRules', () => {
+        it('should post the job id to the ReapplyRules endpoint', async () => {
+            mockApiClient.post.mockResolvedValueOnce(undefined);
+
+            await accessorialChargesApi.reapplyRules(123);
+
+            expect(mockApiClient.post).toHaveBeenCalledWith(
+                'AccessorialCharge/ReapplyRules',
+                {},
+                { params: { jobId: 123 } }
+            );
+        });
+    });
+
     describe('getJobAmount', () => {
         it('should call apiClient.get with correct URL and params', async () => {
             mockApiClient.get.mockResolvedValueOnce(127.50);

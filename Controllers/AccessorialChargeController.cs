@@ -115,6 +115,7 @@ public class AccessorialChargeController(IAccessorialChargeService accessorialCh
     }
 
     [HttpPost("ReapplyRules")]
+    [RequireScope(ScopedRecord.Job, "jobId")]
     [NetworkPartnerCapability(NpCapability.AccessorialCharges)]
     public async Task<IActionResult> ReapplyRules(int jobId)
     {

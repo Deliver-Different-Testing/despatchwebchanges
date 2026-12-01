@@ -61,6 +61,13 @@ class AccessorialChargesApiService {
     }
 
     /**
+     * Clear the removed distance-rule charges for a job and apply the rules again.
+     */
+    async reapplyRules(jobId: number): Promise<void> {
+        await apiClient.post<void>('AccessorialCharge/ReapplyRules', {}, { params: { jobId } });
+    }
+
+    /**
      * Get the current ucjbAmount for a job directly from the DB.
      * Used to avoid relying on the stale prop from the AngularJS scope.
      */

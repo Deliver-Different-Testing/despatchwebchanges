@@ -133,6 +133,24 @@ public class AccessorialChargeRepositoryReasonTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ApplyDistanceRulesAsync_ArchivedJob_ChangesNothing()
+    {
+        await using (var seed = _db.CreateContext())
+        {
+            seed.TucJobArchives.Add(new TucJobArchive { UcjbId = 100, UcjbNumber = "J100" });
+            seed.JobAccessorialChargeSuppressions.Add(new JobAccessorialChargeSuppression
+                { JobId = 100, AccessorialChargeId = 1, SuppressedByUtc = DateTime.UtcNow });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var context = _db.CreateContext();
+        await CreateRepository(context).ApplyDistanceRulesAsync(100, "np", clearSuppressions: true);
+
+        await using var check = _db.CreateContext();
+        Assert.Single(await check.JobAccessorialChargeSuppressions.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task UpdateChargeAsync_WithoutReasonEntry_WritesNoJourneyRow()
     {
         await SeedAsync(archived: false);
