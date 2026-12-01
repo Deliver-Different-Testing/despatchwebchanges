@@ -1217,8 +1217,8 @@ public partial class JobRepository(
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
     public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.ChildJobId, isArchived, viewModel.Reason,
-            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.ChildJobId, isArchived, viewModel.Reason,
+            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -1385,8 +1385,8 @@ public partial class JobRepository(
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
     public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.JobId, isArchived, viewModel.Reason,
-            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -2786,7 +2786,8 @@ public partial class JobRepository(
         });
     }
 
-    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change)
+    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change,
+        bool prebook = false)
     {
         if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
         {
@@ -2808,22 +2809,36 @@ public partial class JobRepository(
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
-            var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var amountBefore = await GetPricingAmountAsync(jobId.Value, archived, prebook);
             result = await change();
-            var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var amountAfter = await GetPricingAmountAsync(jobId.Value, archived, prebook);
             if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
                 return;
             }
 
-            StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
-                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            if (prebook)
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), jobId.Value, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+            else
+            {
+                StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
         });
         return result;
     }
+
+    private async Task<decimal?> GetPricingAmountAsync(int jobId, bool archived, bool prebook) =>
+        prebook
+            ? await Context.TucJobBookings.Where(j => j.UcbkId == jobId).Select(j => j.UcbkAmount).FirstOrDefaultAsync()
+            : await GetLiveOrArchivedAmountAsync(jobId, archived);
 
     private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>
         archived

@@ -357,7 +357,7 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsNoJourneyRow()
+    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsThePrebookReason()
     {
         _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -366,6 +366,9 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
             new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200, Reason = "Overnight stay" });
 
         Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal(200, row.PrebookJobId);
+        Assert.Equal("Overnight stay", row.Reason);
     }
 
     [Fact]
