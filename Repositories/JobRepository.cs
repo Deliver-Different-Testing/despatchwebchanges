@@ -2841,9 +2841,15 @@ public partial class JobRepository(
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
-            var amountBefore = await GetPricingAmountAsync(jobId.Value, archived, prebook);
+            var targetId = prebook ? await Context.GetEffectiveJobBookingIdAsync(jobId.Value) : jobId.Value;
+            if (targetId == 0)
+            {
+                targetId = jobId.Value;
+            }
+
+            var amountBefore = await GetPricingAmountAsync(targetId, archived, prebook);
             result = await change();
-            var amountAfter = await GetPricingAmountAsync(jobId.Value, archived, prebook);
+            var amountAfter = await GetPricingAmountAsync(targetId, archived, prebook);
             if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
@@ -2852,12 +2858,12 @@ public partial class JobRepository(
 
             if (prebook)
             {
-                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), jobId.Value, "PricingChangeReason",
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), targetId, "PricingChangeReason",
                     FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
             }
             else
             {
-                StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                StagePricingJourneyRow(targetId, archived, "PricingChangeReason",
                     FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
             }
 
