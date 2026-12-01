@@ -54,9 +54,9 @@ class AccessorialChargesApiService {
     /**
      * Remove an applied charge from a job.
      */
-    async deleteCharge(jobAccessorialChargeId: number): Promise<void> {
+    async deleteCharge(jobAccessorialChargeId: number, reason: string): Promise<void> {
         await apiClient.delete<void>('AccessorialCharge/Delete', {
-            params: { jobAccessorialChargeId },
+            params: { jobAccessorialChargeId, reason },
         });
     }
 

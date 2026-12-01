@@ -279,30 +279,8 @@ public partial class JobRepository
     }
 
     private void StagePricingJourneyRow(int jobId, bool archived, string fieldName, string oldValue, string newValue,
-        string reason)
-    {
-        var staffId = _infoService.GetStaffIdOrNull();
-        var updatedByType = DeliveryJourneyUpdatedBy.TypeForStaffId(staffId);
-        var changeType = nameof(DeliveryJourneyChangeType.JobUpdate);
-
-        if (archived)
-        {
-            Context.JobDeliveryJourneyArchives.Add(new JobDeliveryJourneyArchive
-            {
-                JobId = jobId, ChangeType = changeType, FieldName = fieldName, OldValue = oldValue,
-                NewValue = newValue, Comments = PricingReason.Normalize(reason), StaffId = staffId,
-                UpdatedAt = DateTime.UtcNow, UpdatedByType = updatedByType
-            });
-            return;
-        }
-
-        Context.JobDeliveryJourneys.Add(new JobDeliveryJourney
-        {
-            JobId = jobId, ChangeType = changeType, FieldName = fieldName, OldValue = oldValue,
-            NewValue = newValue, Comments = PricingReason.Normalize(reason), StaffId = staffId,
-            UpdatedAt = DateTime.UtcNow, UpdatedByType = updatedByType
-        });
-    }
+        string reason) =>
+        PricingJourney.Stage(Context, _infoService.GetStaffIdOrNull(), jobId, archived, fieldName, oldValue, newValue, reason);
 
     private static string FormatAmountJourneyValue(decimal? amount) =>
         (amount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);

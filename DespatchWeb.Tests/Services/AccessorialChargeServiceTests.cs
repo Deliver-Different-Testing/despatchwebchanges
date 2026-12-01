@@ -1,4 +1,4 @@
-﻿using DespatchWeb.Interfaces;
+using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Models.Accessorial;
 using DespatchWeb.Services;
@@ -25,7 +25,8 @@ public class AccessorialChargeServiceTests
     private void SetupUpdateRepository() =>
         _repositoryMock.UpdateChargeAsync(
                 Arg.Any<int>(), Arg.Any<decimal>(), Arg.Any<decimal?>(),
-                Arg.Any<decimal?>(), Arg.Any<decimal?>(), Arg.Any<decimal?>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+                Arg.Any<decimal?>(), Arg.Any<decimal?>(), Arg.Any<decimal?>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(),
+                Arg.Any<AccessorialReasonEntry?>())
             .Returns(Task.CompletedTask);
 
     private async Task<JobAccessorialChargeDto> CallUpdate(JobAccessorialChargeDto existing,
@@ -454,12 +455,13 @@ public class AccessorialChargeServiceTests
             { ChargeType = "flat", BaseRate = 10m, DriverBaseRate = 8m, ItemCount = 1 };
 
         var result = await CallUpdate(jac,
-            new JobAccessorialChargeUpdateRequest { ItemCount = 1, DriverOverrideAmount = 6m });
+            new JobAccessorialChargeUpdateRequest { ItemCount = 1, DriverOverrideAmount = 6m, Reason = "Driver agreed rate" });
 
         Assert.Equal(6m, result.DriverOverrideAmount);
         Assert.Equal(8m, result.DriverCalculatedAmount); // the calculated value is kept alongside the override
         await _repositoryMock.Received(1).UpdateChargeAsync(
-            1, 10m, null, 8m, 6m, null, 1, null, "Test User");
+            1, 10m, null, 8m, 6m, null, 1, null, "Test User",
+            Arg.Is<AccessorialReasonEntry?>(e => e != null && e.Reason == "Driver agreed rate"));
     }
 
     [Fact]
@@ -469,7 +471,7 @@ public class AccessorialChargeServiceTests
             { ChargeType = "flat", BaseRate = 10m, DriverBaseRate = 8m, ItemCount = 1 };
 
         var result = await CallUpdate(jac,
-            new JobAccessorialChargeUpdateRequest { ItemCount = 1, OverrideAmount = 5m });
+            new JobAccessorialChargeUpdateRequest { ItemCount = 1, OverrideAmount = 5m, Reason = "Customer agreed price" });
 
         Assert.Equal(5m, result.OverrideAmount);
         Assert.Equal(8m, result.DriverCalculatedAmount);
@@ -512,5 +514,68 @@ public class AccessorialChargeServiceTests
         await _repositoryMock
             .Received(1)
             .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Unknown");
+    }
+
+    [Fact]
+    public async Task UpdateChargeAsync_OverrideChangeWithoutReason_Throws()
+    {
+        var jac = new JobAccessorialChargeDto { ChargeType = "flat", BaseRate = 10m, ItemCount = 1 };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => CallUpdate(jac,
+            new JobAccessorialChargeUpdateRequest { ItemCount = 1, OverrideAmount = 5m, Reason = " a " }));
+
+        await _repositoryMock.DidNotReceiveWithAnyArgs().UpdateChargeAsync(
+            default, default, default, default, default, default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task UpdateChargeAsync_OverrideChange_RecordsReasonEntryWithOldAndNewAmounts()
+    {
+        var jac = new JobAccessorialChargeDto
+            { JobId = 77, Name = "Fuel", ChargeType = "flat", BaseRate = 10m, CalculatedAmount = 10m, ItemCount = 1 };
+        _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);
+
+        await CallUpdate(jac,
+            new JobAccessorialChargeUpdateRequest { ItemCount = 1, OverrideAmount = 5m, Reason = "Customer agreed price" });
+
+        await _repositoryMock.Received(1).UpdateChargeAsync(
+            1, 10m, 5m, null, null, null, 1, null, "Test User",
+            Arg.Is<AccessorialReasonEntry?>(e => e != null && e.JobId == 77 && e.StaffId == 5
+                && e.OldValue == "Fuel: 10.00" && e.NewValue == "Fuel: 5.00" && e.Reason == "Customer agreed price"));
+    }
+
+    [Fact]
+    public async Task UpdateChargeAsync_QuantityChangeOnly_NeedsNoReason()
+    {
+        var jac = new JobAccessorialChargeDto { ChargeType = "flat", BaseRate = 10m, ItemCount = 1 };
+
+        await CallUpdate(jac, new JobAccessorialChargeUpdateRequest { ItemCount = 2, Notes = "x" });
+
+        await _repositoryMock.Received(1).UpdateChargeAsync(
+            1, 10m, null, null, null, null, 2, "x", "Test User", null);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ab")]
+    public async Task DeleteChargeAsync_MissingOrShortReason_Throws(string? reason)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().DeleteChargeAsync(1, reason!));
+
+        await _repositoryMock.DidNotReceiveWithAnyArgs().DeleteChargeAsync(default, default);
+    }
+
+    [Fact]
+    public async Task DeleteChargeAsync_WithReason_RecordsReasonEntry()
+    {
+        _repositoryMock.GetAppliedChargeWithDetailsAsync(1).Returns(new JobAccessorialChargeDto
+            { JobId = 77, Name = "Fuel", CalculatedAmount = 10m, OverrideAmount = 12m });
+        _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);
+
+        await CreateService().DeleteChargeAsync(1, "Charged in error");
+
+        await _repositoryMock.Received(1).DeleteChargeAsync(1,
+            Arg.Is<AccessorialReasonEntry?>(e => e != null && e.JobId == 77 && e.StaffId == 5
+                && e.OldValue == "Fuel: 12.00" && e.NewValue == "Removed" && e.Reason == "Charged in error"));
     }
 }

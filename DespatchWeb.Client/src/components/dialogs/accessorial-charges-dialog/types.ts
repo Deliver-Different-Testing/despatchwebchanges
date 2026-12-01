@@ -71,6 +71,7 @@ export interface JobAccessorialChargeUpdateRequest {
     notes?: string;
     overrideAmount?: number;
     driverOverrideAmount?: number;
+    reason?: string;
 }
 
 export interface PortionJobInfo {

@@ -37,7 +37,17 @@ import {
 } from './types';
 import {accessorialChargesApi} from '../../../api/accessorialChargesApi';
 import {isNzSession} from '../../../api/session';
-import {DialogShell, DialogHeader, dialogContentBg, dialogSize, headerOnColor, headerOverlayColor} from '../shared/mantine';
+import {
+    DialogShell,
+    DialogHeader,
+    DialogFooter,
+    ReasonField,
+    isReasonValid,
+    dialogContentBg,
+    dialogSize,
+    headerOnColor,
+    headerOverlayColor,
+} from '../shared/mantine';
 import {Icon} from '../../common/icon/Icon';
 import {AiDraftButton} from '../../common/ai-draft-button/mantine/AiDraftButton';
 import {useAiDraft} from '../../../hooks/useAiDraft';
@@ -211,6 +221,8 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
     const [isLoadingAvailable, setIsLoadingAvailable] = useState(false);
     const [isLoadingApplied, setIsLoadingApplied] = useState(false);
     const [isAddingCharges, setIsAddingCharges] = useState(false);
+    const [reasonPrompt, setReasonPrompt] = useState<{kind: 'save' | 'delete'; charge: JobAccessorialChargeDto} | null>(null);
+    const [reasonText, setReasonText] = useState('');
     const [activePortionJobId, setActivePortionJobId] = useState<number | null>(null);
 
     // Auto-Mate pricing analysis (anomaly + suggested charges).
@@ -647,7 +659,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         }));
     }, []);
 
-    const handleSaveRow = useCallback(async (charge: JobAccessorialChargeDto): Promise<void> => {
+    const handleSaveRow = useCallback(async (charge: JobAccessorialChargeDto, reason?: string): Promise<void> => {
         const row = appliedRowStateRef.current[charge.jobAccessorialChargeId];
         if (!row) return;
 
@@ -662,6 +674,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
             notes: row.notes || undefined,
             overrideAmount: overrideAmount !== undefined && !isNaN(overrideAmount) ? overrideAmount : undefined,
             driverOverrideAmount: driverOverrideAmount !== undefined && !isNaN(driverOverrideAmount) ? driverOverrideAmount : undefined,
+            reason,
         };
 
         setAppliedRowState(prev => ({
@@ -701,7 +714,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         }
     }, [autoSavePercentageCharges]);
 
-    const handleDeleteRow = useCallback(async (charge: JobAccessorialChargeDto): Promise<void> => {
+    const handleDeleteRow = useCallback(async (charge: JobAccessorialChargeDto, reason: string): Promise<void> => {
         if (charge.alwaysApply) return; // locked - always included on this rate
 
         setAppliedRowState(prev => ({
@@ -710,7 +723,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         }));
 
         try {
-            await accessorialChargesApi.deleteCharge(charge.jobAccessorialChargeId);
+            await accessorialChargesApi.deleteCharge(charge.jobAccessorialChargeId, reason);
             setAppliedCharges(prev =>
                 prev.filter(c => c.jobAccessorialChargeId !== charge.jobAccessorialChargeId)
             );
@@ -730,6 +743,38 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
             }));
         }
     }, [autoSavePercentageCharges]);
+
+    const requestSaveRow = useCallback((charge: JobAccessorialChargeDto): void => {
+        const row = appliedRowStateRef.current[charge.jobAccessorialChargeId];
+        if (!row) return;
+        const parse = (value: string): number | undefined => {
+            const parsed = value !== '' ? parseFloat(value) : undefined;
+            return parsed !== undefined && !isNaN(parsed) ? parsed : undefined;
+        };
+        const overridesChanged = parse(row.overrideAmount) !== (charge.overrideAmount ?? undefined)
+            || parse(row.driverOverrideAmount) !== (charge.driverOverrideAmount ?? undefined);
+        if (overridesChanged) {
+            setReasonText('');
+            setReasonPrompt({kind: 'save', charge});
+        } else {
+            void handleSaveRow(charge);
+        }
+    }, [handleSaveRow]);
+
+    const requestDeleteRow = useCallback((charge: JobAccessorialChargeDto): void => {
+        if (charge.alwaysApply) return;
+        setReasonText('');
+        setReasonPrompt({kind: 'delete', charge});
+    }, []);
+
+    const confirmReasonPrompt = useCallback((): void => {
+        if (!reasonPrompt || !isReasonValid(reasonText)) return;
+        const {kind, charge} = reasonPrompt;
+        const reason = reasonText.trim();
+        setReasonPrompt(null);
+        if (kind === 'save') void handleSaveRow(charge, reason);
+        else void handleDeleteRow(charge, reason);
+    }, [reasonPrompt, reasonText, handleSaveRow, handleDeleteRow]);
 
     // ── Add charges handlers ──────────────────────────────────────────────────
 
@@ -1097,7 +1142,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                                                                         size="sm"
                                                                         variant="subtle"
                                                                         color="green"
-                                                                        onClick={() => handleSaveRow(charge)}
+                                                                        onClick={() => requestSaveRow(charge)}
                                                                         disabled={row.isSaving || row.isDeleting}
                                                                         loading={row.isSaving}
                                                                         aria-label="Save"
@@ -1109,7 +1154,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                                                                     size="sm"
                                                                     variant="subtle"
                                                                     color="red"
-                                                                    onClick={() => handleDeleteRow(charge)}
+                                                                    onClick={() => requestDeleteRow(charge)}
                                                                     disabled={row.isSaving || row.isDeleting || charge.alwaysApply}
                                                                     loading={row.isDeleting}
                                                                     aria-label={charge.alwaysApply ? 'Always included on this rate - cannot be removed' : 'Remove'}
@@ -1309,6 +1354,31 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                     )}
                 </Group>
             )}
+            <DialogShell
+                opened={reasonPrompt !== null}
+                onClose={() => setReasonPrompt(null)}
+                size={dialogSize.sm}
+                label={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : 'Reason for price change'}
+                zIndex={300}
+            >
+                <DialogHeader
+                    icon={<Icon lucide={reasonPrompt?.kind === 'delete' ? Trash2 : Save}/>}
+                    title={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : 'Reason for price change'}
+                    subtitle={reasonPrompt?.charge.name}
+                    onClose={() => setReasonPrompt(null)}
+                    variant={reasonPrompt?.kind === 'delete' ? 'error' : undefined}
+                />
+                <Box p="lg">
+                    <ReasonField value={reasonText} onChange={setReasonText} autoFocus/>
+                </Box>
+                <DialogFooter
+                    onCancel={() => setReasonPrompt(null)}
+                    onConfirm={confirmReasonPrompt}
+                    confirmLabel={reasonPrompt?.kind === 'delete' ? 'Remove' : 'Save'}
+                    confirmColor={reasonPrompt?.kind === 'delete' ? 'red' : undefined}
+                    confirmDisabled={!isReasonValid(reasonText)}
+                />
+            </DialogShell>
         </DialogShell>
     );
 };

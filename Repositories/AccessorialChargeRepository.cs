@@ -131,23 +131,50 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             .Select(AppliedChargeProjection)
             .FirstOrDefaultAsync();
 
-    public async Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount,
-        decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes, string userName) =>
-        await ChargeInScope(jobAccessorialChargeId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(jac => jac.InputValue, inputValue)
-                .SetProperty(jac => jac.ItemCount, itemCount)
-                .SetProperty(jac => jac.Notes, notes)
-                .SetProperty(jac => jac.CalculatedAmount, calculatedAmount)
-                .SetProperty(jac => jac.OverrideAmount, overrideAmount)
-                .SetProperty(jac => jac.DriverCalculatedAmount, driverCalculatedAmount)
-                .SetProperty(jac => jac.DriverOverrideAmount, driverOverrideAmount)
-                .SetProperty(jac => jac.LastModified, DateTime.UtcNow)
-                .SetProperty(jac => jac.LastModifiedBy, userName ?? "Unknown"));
+    public Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount,
+        decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes,
+        string userName, AccessorialReasonEntry reasonEntry = null) =>
+        WithReasonEntryAsync(reasonEntry, async () =>
+            await ChargeInScope(jobAccessorialChargeId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(jac => jac.InputValue, inputValue)
+                    .SetProperty(jac => jac.ItemCount, itemCount)
+                    .SetProperty(jac => jac.Notes, notes)
+                    .SetProperty(jac => jac.CalculatedAmount, calculatedAmount)
+                    .SetProperty(jac => jac.OverrideAmount, overrideAmount)
+                    .SetProperty(jac => jac.DriverCalculatedAmount, driverCalculatedAmount)
+                    .SetProperty(jac => jac.DriverOverrideAmount, driverOverrideAmount)
+                    .SetProperty(jac => jac.LastModified, DateTime.UtcNow)
+                    .SetProperty(jac => jac.LastModifiedBy, userName ?? "Unknown")));
 
-    public async Task DeleteChargeAsync(int jobAccessorialChargeId) =>
-        await ChargeInScope(jobAccessorialChargeId)
-            .ExecuteDeleteAsync();
+    public Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null) =>
+        WithReasonEntryAsync(reasonEntry, async () =>
+            await ChargeInScope(jobAccessorialChargeId).ExecuteDeleteAsync());
+
+    private async Task WithReasonEntryAsync(AccessorialReasonEntry entry, Func<Task<int>> change)
+    {
+        if (entry is null)
+        {
+            await change();
+            return;
+        }
+
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var rowsChanged = await change();
+            if (rowsChanged > 0)
+            {
+                var archived = !await Context.TucJobs.AnyAsync(j => j.UcjbId == entry.JobId);
+                PricingJourney.Stage(Context, entry.StaffId, entry.JobId, archived, PricingJourney.ReasonFieldName,
+                    entry.OldValue, entry.NewValue, entry.Reason);
+                await Context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        });
+    }
 
     public async Task<decimal> GetJobAmountAsync(int jobId) =>
         await Context.TucJobs

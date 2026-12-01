@@ -166,31 +166,53 @@ public class AccessorialChargeControllerTests
     {
         // Arrange
         _accessorialChargeService
-            .DeleteChargeAsync(1)
+            .DeleteChargeAsync(1, "Customer agreed")
             .Returns(Task.CompletedTask);
 
         var controller = CreateController();
 
         // Act
-        var result = await controller.Delete(1);
+        var result = await controller.Delete(1, "Customer agreed");
 
         // Assert
         Assert.IsType<JsonResult>(result);
 
         await _accessorialChargeService
             .Received(1)
-            .DeleteChargeAsync(1);
+            .DeleteChargeAsync(1, "Customer agreed");
     }
 
     [Fact]
     public async Task Delete_ServiceThrows_Returns500()
     {
-        _accessorialChargeService.DeleteChargeAsync(Arg.Any<int>())
+        _accessorialChargeService.DeleteChargeAsync(Arg.Any<int>(), Arg.Any<string>())
             .ThrowsAsync(new Exception("error"));
 
-        var result = await CreateController().Delete(1);
+        var result = await CreateController().Delete(1, "Customer agreed");
 
         var status = Assert.IsType<ObjectResult>(result);
         Assert.Equal(500, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_InvalidReason_ReturnsBadRequest()
+    {
+        _accessorialChargeService.UpdateChargeAsync(Arg.Any<int>(), Arg.Any<JobAccessorialChargeUpdateRequest>())
+            .ThrowsAsync(new ArgumentException("A reason of 3 to 200 characters is required"));
+
+        var result = await CreateController().Update(1, new JobAccessorialChargeUpdateRequest());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Delete_InvalidReason_ReturnsBadRequest()
+    {
+        _accessorialChargeService.DeleteChargeAsync(Arg.Any<int>(), Arg.Any<string>())
+            .ThrowsAsync(new ArgumentException("A reason of 3 to 200 characters is required"));
+
+        var result = await CreateController().Delete(1, null);
+
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 }
