@@ -10,6 +10,7 @@ using DespatchWeb.Models.Response;
 using DespatchWeb.Services;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Services;
 
@@ -363,6 +364,19 @@ public class RateJobServiceTests : IDisposable
 
         Assert.Equal(0, hereCalls);
         Assert.Equal(0m, dto.TotalMiles);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_WhenApplyingDistanceRulesFails_StillKeepsTheRate()
+    {
+        _accessorialChargeRepositoryMock
+            .ApplyDistanceRulesAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<bool>())
+            .ThrowsAsync(new InvalidOperationException("EXECUTE permission was denied"));
+
+        var (dto, _) = await RateWithStoredMilesAsync(CreateValidUsJobDetails());
+
+        Assert.Equal(10m, dto.TotalMiles);
+        await _jobCommandRepositoryMock.Received().RateJobUsAsync(Arg.Any<RateJobUsDto>());
     }
 
     [Fact]

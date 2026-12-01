@@ -35,6 +35,14 @@ internal static class PricingJourney
         });
     }
 
+    public static void StagePrebook(DespatchContext context, int? staffId, int prebookJobId, string fieldName,
+        string oldValue, string newValue, string reason) =>
+        context.PrebookPricingReasons.Add(new PrebookPricingReason
+        {
+            PrebookJobId = prebookJobId, FieldName = fieldName, OldValue = oldValue, NewValue = newValue,
+            Reason = PricingReason.Normalize(reason), StaffId = staffId, CreatedUtc = DateTime.UtcNow
+        });
+
     public static string FormatAmount(decimal? amount) =>
         (amount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }

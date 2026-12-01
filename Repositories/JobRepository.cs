@@ -1217,8 +1217,8 @@ public partial class JobRepository(
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
     public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.ChildJobId, isArchived, viewModel.Reason,
-            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.ChildJobId, isArchived, viewModel.Reason,
+            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -1385,8 +1385,8 @@ public partial class JobRepository(
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
     public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.JobId, isArchived, viewModel.Reason,
-            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -1462,10 +1462,14 @@ public partial class JobRepository(
     /// <param name="chargeId">The pricing breakdown ID to delete.</param>
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
-    public Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
-        string reason = null) =>
-        WithPricingReasonAsync(jobId, isArchived, reason,
-            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived));
+    public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
+        string reason = null)
+    {
+        var prebook = !isArchived && Context.CurrentBypassFilters && await Context.PricingBreakdowns.AnyAsync(p =>
+            p.PricingBreakdownId == chargeId && p.PrebookJobId == jobId && p.JobId == null && p.ChildJobId == null);
+        return await WithPricingReasonAsync(jobId, isArchived, reason,
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived), prebook);
+    }
 
     private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
     {
@@ -2462,6 +2466,42 @@ public partial class JobRepository(
                 .SetProperty(t => t.ReadTimestamp, readTimestamp)
                 .SetProperty(t => t.ReadByStaffId, staffId)) > 0;
 
+    private async Task<int> RepricePrebookWithReasonAsync(int prebookJobId, decimal newAmount, string reason)
+    {
+        var rowsChanged = 0;
+        var attempt = 0;
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            if (attempt++ > 0)
+            {
+                foreach (var entry in Context.ChangeTracker.Entries<PrebookPricingReason>()
+                             .Where(e => e.State == EntityState.Added).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var amountBefore = await GetPricingAmountAsync(prebookJobId, archived: false, prebook: true);
+            rowsChanged = await Context.TucJobBookings
+                .Where(j => j.UcbkId == prebookJobId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(j => j.RatedManually, true)
+                    .SetProperty(j => j.UcbkAmount, newAmount));
+            if (rowsChanged > 0 && !string.IsNullOrWhiteSpace(reason))
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), prebookJobId,
+                    "PricingChangeReason", FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(newAmount),
+                    reason);
+                await Context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        });
+        return rowsChanged;
+    }
+
     /// <summary>
     /// Manually reprices a job with a new total price.
     /// </summary>
@@ -2476,11 +2516,7 @@ public partial class JobRepository(
                     .Where(j => j.BulkJobId == data.JobId)
                     .ExecuteUpdateAsync(s => s.SetProperty(j => j.Amount, data.NewPrice)),
 
-                { IsPrebook: true } => await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, data.NewPrice)),
+                { IsPrebook: true } => await RepricePrebookWithReasonAsync(data.JobId, data.NewPrice, data.Reason),
 
                 _ => await RepriceRegularOrArchivedJobAsync(data)
             };
@@ -2524,11 +2560,7 @@ public partial class JobRepository(
 
             if (data.IsPrebook)
             {
-                var rowsChanged = await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, totalAmount));
+                var rowsChanged = await RepricePrebookWithReasonAsync(data.JobId, totalAmount, data.Reason);
 
                 if (rowsChanged == 0)
                 {
@@ -2786,7 +2818,8 @@ public partial class JobRepository(
         });
     }
 
-    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change)
+    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change,
+        bool prebook = false)
     {
         if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
         {
@@ -2808,22 +2841,36 @@ public partial class JobRepository(
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
-            var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var amountBefore = await GetPricingAmountAsync(jobId.Value, archived, prebook);
             result = await change();
-            var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var amountAfter = await GetPricingAmountAsync(jobId.Value, archived, prebook);
             if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
                 return;
             }
 
-            StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
-                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            if (prebook)
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), jobId.Value, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+            else
+            {
+                StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
         });
         return result;
     }
+
+    private async Task<decimal?> GetPricingAmountAsync(int jobId, bool archived, bool prebook) =>
+        prebook
+            ? await Context.TucJobBookings.Where(j => j.UcbkId == jobId).Select(j => j.UcbkAmount).FirstOrDefaultAsync()
+            : await GetLiveOrArchivedAmountAsync(jobId, archived);
 
     private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>
         archived

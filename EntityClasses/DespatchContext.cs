@@ -63,6 +63,8 @@ public partial class DespatchContext : DbContext
 
     public virtual DbSet<JobAccessorialChargeSuppression> JobAccessorialChargeSuppressions { get; set; }
 
+    public virtual DbSet<PrebookPricingReason> PrebookPricingReasons { get; set; }
+
     public virtual DbSet<JobDeliveryJourney> JobDeliveryJourneys { get; set; }
 
     public virtual DbSet<JobDeliveryJourneyArchive> JobDeliveryJourneyArchives { get; set; }
@@ -1208,6 +1210,23 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.SuppressedByUtc)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+        });
+
+        modelBuilder.Entity<PrebookPricingReason>(entity =>
+        {
+            entity.HasKey(e => e.PrebookPricingReasonId).HasName("PK_PrebookPricingReason");
+
+            entity.ToTable("PrebookPricingReason");
+
+            entity.HasIndex(e => e.PrebookJobId, "IX_PrebookPricingReason_PrebookJobId");
+
+            entity.Property(e => e.CreatedUtc)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.FieldName).HasMaxLength(100);
+            entity.Property(e => e.NewValue).HasMaxLength(500);
+            entity.Property(e => e.OldValue).HasMaxLength(500);
+            entity.Property(e => e.Reason).HasMaxLength(500);
         });
 
         modelBuilder.Entity<JobDeliveryJourney>(entity =>
