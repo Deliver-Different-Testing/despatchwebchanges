@@ -2466,6 +2466,42 @@ public partial class JobRepository(
                 .SetProperty(t => t.ReadTimestamp, readTimestamp)
                 .SetProperty(t => t.ReadByStaffId, staffId)) > 0;
 
+    private async Task<int> RepricePrebookWithReasonAsync(int prebookJobId, decimal newAmount, string reason)
+    {
+        var rowsChanged = 0;
+        var attempt = 0;
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            if (attempt++ > 0)
+            {
+                foreach (var entry in Context.ChangeTracker.Entries<PrebookPricingReason>()
+                             .Where(e => e.State == EntityState.Added).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var amountBefore = await GetPricingAmountAsync(prebookJobId, archived: false, prebook: true);
+            rowsChanged = await Context.TucJobBookings
+                .Where(j => j.UcbkId == prebookJobId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(j => j.RatedManually, true)
+                    .SetProperty(j => j.UcbkAmount, newAmount));
+            if (rowsChanged > 0 && !string.IsNullOrWhiteSpace(reason))
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), prebookJobId,
+                    "PricingChangeReason", FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(newAmount),
+                    reason);
+                await Context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        });
+        return rowsChanged;
+    }
+
     /// <summary>
     /// Manually reprices a job with a new total price.
     /// </summary>
@@ -2480,11 +2516,7 @@ public partial class JobRepository(
                     .Where(j => j.BulkJobId == data.JobId)
                     .ExecuteUpdateAsync(s => s.SetProperty(j => j.Amount, data.NewPrice)),
 
-                { IsPrebook: true } => await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, data.NewPrice)),
+                { IsPrebook: true } => await RepricePrebookWithReasonAsync(data.JobId, data.NewPrice, data.Reason),
 
                 _ => await RepriceRegularOrArchivedJobAsync(data)
             };
@@ -2528,11 +2560,7 @@ public partial class JobRepository(
 
             if (data.IsPrebook)
             {
-                var rowsChanged = await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, totalAmount));
+                var rowsChanged = await RepricePrebookWithReasonAsync(data.JobId, totalAmount, data.Reason);
 
                 if (rowsChanged == 0)
                 {

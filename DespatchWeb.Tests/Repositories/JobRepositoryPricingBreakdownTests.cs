@@ -387,6 +387,23 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SimpleRepriceJobManualAsync_PrebookWithReason_RecordsThePrebookReason()
+    {
+        var booking = CreatePrebookJob(200, "PREBOOK001");
+        booking.UcbkAmount = 80m;
+        _context.TucJobBookings.Add(booking);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().SimpleRepriceJobManualAsync(
+            new SimpleRepriceJobModel { JobId = 200, IsPrebook = true, NewPrice = 95m, Reason = "Agreed with client" });
+
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal("80.00", row.OldValue);
+        Assert.Equal("95.00", row.NewValue);
+        Assert.Equal("Agreed with client", row.Reason);
+    }
+
+    [Fact]
     public async Task AddJobPriceBreakdownAsync_WithLiveJob_AddsToLiveTable()
     {
         const int jobId = 100;
