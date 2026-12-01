@@ -5044,4 +5044,80 @@ public class JobControllerTests : IDisposable
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
+
+    private static SetManualMilesModel ManualMiles(decimal? miles = 12.346m, string? reason = "Driver took the highway") =>
+        new() { JobId = 42, Miles = miles, Reason = reason };
+
+    [Fact]
+    public async Task SetManualMiles_ValidRequest_RoundsTheMilesSavesWithTheTrimmedReasonAndRerates()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>
+            {
+                [42] = new() { JobId = 42, Amount = 55m, RatedManually = true }
+            });
+
+        var result = await CreateController().SetManualMiles(ManualMiles(reason: "  Driver took the highway  "));
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equal("{ rate = 55, priceLocked = True }", ok.Value!.ToString());
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+    }
+
+    [Fact]
+    public async Task SetManualMiles_MissingReason_ReturnsBadRequestAndChangesNothing()
+    {
+        var result = await CreateController().SetManualMiles(ManualMiles(reason: " "));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_UserCannotModifyPrices_ReturnsForbiddenAndChangesNothing()
+    {
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NonUsTenant_ReturnsBadRequestAndChangesNothing()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_ArchivedJob_ReturnsBadRequestAndChangesNothing()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(true);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NoAccessToTheJob_ReturnsForbiddenAndChangesNothing()
+    {
+        _pricingPermissionServiceMock.ValidateJobAccessAsync(42).ThrowsAsync(new UnauthorizedAccessException("no"));
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
 }
