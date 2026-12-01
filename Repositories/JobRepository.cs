@@ -2794,14 +2794,20 @@ public partial class JobRepository(
         }
 
         T result = default;
+        var attempt = 0;
         var strategy = Context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            if (attempt++ > 0)
+            {
+                Context.ChangeTracker.Clear();
+            }
+
             await using var transaction = await Context.Database.BeginTransactionAsync();
             var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
             result = await change();
             var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
-            if (amountBefore is null && amountAfter is null)
+            if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
                 return;
