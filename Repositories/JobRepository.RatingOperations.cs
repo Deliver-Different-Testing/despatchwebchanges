@@ -220,7 +220,6 @@ public partial class JobRepository
     public async Task SetManualMilesAsync(int jobId, decimal? miles, string reason)
     {
         var isManual = miles.HasValue;
-        var staffId = _infoService.GetStaffIdOrNull();
         var strategy = Context.Database.CreateExecutionStrategy();
 
         await strategy.ExecuteAsync(async () =>
