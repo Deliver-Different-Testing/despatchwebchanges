@@ -13,6 +13,7 @@ public static class AgentReadServiceCollectionExtensions
         services.AddScoped<IAgentDispatchBoardService, AgentDispatchBoardService>();
         services.AddScoped<IAgentDriverDayService, AgentDriverDayService>();
         services.AddScoped<IAgentJobEvidenceService, AgentJobEvidenceService>();
+        services.AddScoped<IAgentPriceExplainService, AgentPriceExplainService>();
         return services;
     }
 }

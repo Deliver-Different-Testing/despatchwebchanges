@@ -1,0 +1,893 @@
+{
+ "columns": [
+  "Id",
+  "JobNumber",
+  "CustomerName",
+  "CourierCode",
+  "BookDate",
+  "PickedUpDate",
+  "DeliveredDate",
+  "Amount",
+  "Fuel",
+  "Ppd",
+  "CourierPayment",
+  "CourierFuel",
+  "CourierBonus",
+  "RawBaseAmount",
+  "Agent/Airline Name",
+  "AWB#",
+  "Quantity",
+  "Weight",
+  "Size",
+  "Cubic",
+  "StatusName",
+  "PickupAddressLine1",
+  "PickupAddressLine2",
+  "PickupAddressLine3",
+  "PickupAddressLine4",
+  "PickupAddressLine5",
+  "PickupAddressLine6",
+  "PickupAddressLine7",
+  "PickupAddressLine8",
+  "DeliveryAddressLine1",
+  "DeliveryAddressLine2",
+  "DeliveryAddressLine3",
+  "DeliveryAddressLine4",
+  "DeliveryAddressLine5",
+  "DeliveryAddressLine6",
+  "DeliveryAddressLine7",
+  "DeliveryAddressLine8",
+  "ClientReferenceA",
+  "ClientReferenceB",
+  "ClientReferenceC",
+  "OurReference",
+  "Speed",
+  "NotifiedSpeed",
+  "Notes",
+  "InvoiceNumber",
+  "InvoiceDate",
+  "IsArchived",
+  "LoggedInContact",
+  "Void"
+ ],
+ "searchCsvAll": "Id,JobNumber,CustomerName,CourierCode,BookDate,PickedUpDate,DeliveredDate,Amount,Fuel,Ppd,CourierPayment,CourierFuel,CourierBonus,RawBaseAmount,Agent/Airline Name,AWB#,Quantity,Weight,Size,Cubic,StatusName,PickupAddressLine1,PickupAddressLine2,PickupAddressLine3,PickupAddressLine4,PickupAddressLine5,PickupAddressLine6,PickupAddressLine7,PickupAddressLine8,DeliveryAddressLine1,DeliveryAddressLine2,DeliveryAddressLine3,DeliveryAddressLine4,DeliveryAddressLine5,DeliveryAddressLine6,DeliveryAddressLine7,DeliveryAddressLine8,ClientReferenceA,ClientReferenceB,ClientReferenceC,OurReference,Speed,NotifiedSpeed,Notes,InvoiceNumber,InvoiceDate,IsArchived,LoggedInContact,Void\n701201,P1042OTG,Northline Freight Co,CR11,2026-08-04,2026-08-04,2026-08-04,309.06,61.81,0.00,160.71,0.00,0.00,247.25,,,1,40,Medium Van,0.4,Completed,Depot 4,,,Riverton,,NJ,07114,USA,Ward Receiving,,,Midtown,,NY,10001,USA,,,,OUR-701201,Same Day,Same Day,,,,False,scheduler,False\n167522,E835V,Harbour Labs Ltd,CR04,2026-06-02,2026-06-02,2026-06-02,31.75,6.25,0.00,18.00,0.00,0.00,25.00,Skyline Air,AWB-4410,1,12,Small Van,0.1,Completed,Lab Dock,,,Eastport,,NJ,07114,USA,Bay 2,,,Midtown,,NY,10001,USA,,,,OUR-167522,Overnight,Overnight,,0,,True,accounts,False\n415901,KT1314V,Vertex Medical Supply,CR22,2026-08-03,2026-08-04,2026-08-04,655.79,40.36,0.00,410.00,0.00,0.00,615.43,Skyline Air,AWB-9931,4,212,Medium Van,3.2,Completed,Cold Store 7,,,Riverton,,NJ,07114,USA,Loading Bay C,,,Midtown,,NY,10001,USA,,,,OUR-415901,Air Freight,Air Freight,,419002,2026-08-10,False,a.booker,False\n",
+ "searchCsv": {
+  "167522": "Id,JobNumber,CustomerName,CourierCode,BookDate,PickedUpDate,DeliveredDate,Amount,Fuel,Ppd,CourierPayment,CourierFuel,CourierBonus,RawBaseAmount,Agent/Airline Name,AWB#,Quantity,Weight,Size,Cubic,StatusName,PickupAddressLine1,PickupAddressLine2,PickupAddressLine3,PickupAddressLine4,PickupAddressLine5,PickupAddressLine6,PickupAddressLine7,PickupAddressLine8,DeliveryAddressLine1,DeliveryAddressLine2,DeliveryAddressLine3,DeliveryAddressLine4,DeliveryAddressLine5,DeliveryAddressLine6,DeliveryAddressLine7,DeliveryAddressLine8,ClientReferenceA,ClientReferenceB,ClientReferenceC,OurReference,Speed,NotifiedSpeed,Notes,InvoiceNumber,InvoiceDate,IsArchived,LoggedInContact,Void\n167522,E835V,Harbour Labs Ltd,CR04,2026-06-02,2026-06-02,2026-06-02,31.75,6.25,0.00,18.00,0.00,0.00,25.00,Skyline Air,AWB-4410,1,12,Small Van,0.1,Completed,Lab Dock,,,Eastport,,NJ,07114,USA,Bay 2,,,Midtown,,NY,10001,USA,,,,OUR-167522,Overnight,Overnight,,0,,True,accounts,False\n",
+  "415901": "Id,JobNumber,CustomerName,CourierCode,BookDate,PickedUpDate,DeliveredDate,Amount,Fuel,Ppd,CourierPayment,CourierFuel,CourierBonus,RawBaseAmount,Agent/Airline Name,AWB#,Quantity,Weight,Size,Cubic,StatusName,PickupAddressLine1,PickupAddressLine2,PickupAddressLine3,PickupAddressLine4,PickupAddressLine5,PickupAddressLine6,PickupAddressLine7,PickupAddressLine8,DeliveryAddressLine1,DeliveryAddressLine2,DeliveryAddressLine3,DeliveryAddressLine4,DeliveryAddressLine5,DeliveryAddressLine6,DeliveryAddressLine7,DeliveryAddressLine8,ClientReferenceA,ClientReferenceB,ClientReferenceC,OurReference,Speed,NotifiedSpeed,Notes,InvoiceNumber,InvoiceDate,IsArchived,LoggedInContact,Void\n415901,KT1314V,Vertex Medical Supply,CR22,2026-08-03,2026-08-04,2026-08-04,655.79,40.36,0.00,410.00,0.00,0.00,615.43,Skyline Air,AWB-9931,4,212,Medium Van,3.2,Completed,Cold Store 7,,,Riverton,,NJ,07114,USA,Loading Bay C,,,Midtown,,NY,10001,USA,,,,OUR-415901,Air Freight,Air Freight,,419002,2026-08-10,False,a.booker,False\n",
+  "701201": "Id,JobNumber,CustomerName,CourierCode,BookDate,PickedUpDate,DeliveredDate,Amount,Fuel,Ppd,CourierPayment,CourierFuel,CourierBonus,RawBaseAmount,Agent/Airline Name,AWB#,Quantity,Weight,Size,Cubic,StatusName,PickupAddressLine1,PickupAddressLine2,PickupAddressLine3,PickupAddressLine4,PickupAddressLine5,PickupAddressLine6,PickupAddressLine7,PickupAddressLine8,DeliveryAddressLine1,DeliveryAddressLine2,DeliveryAddressLine3,DeliveryAddressLine4,DeliveryAddressLine5,DeliveryAddressLine6,DeliveryAddressLine7,DeliveryAddressLine8,ClientReferenceA,ClientReferenceB,ClientReferenceC,OurReference,Speed,NotifiedSpeed,Notes,InvoiceNumber,InvoiceDate,IsArchived,LoggedInContact,Void\n701201,P1042OTG,Northline Freight Co,CR11,2026-08-04,2026-08-04,2026-08-04,309.06,61.81,0.00,160.71,0.00,0.00,247.25,,,1,40,Medium Van,0.4,Completed,Depot 4,,,Riverton,,NJ,07114,USA,Ward Receiving,,,Midtown,,NY,10001,USA,,,,OUR-701201,Same Day,Same Day,,,,False,scheduler,False\n"
+ },
+ "jobs": {
+  "167522": {
+   "detail": {
+    "job": {
+     "jobId": 167522,
+     "jobNo": "E835V",
+     "clientId": 2204,
+     "clientName": "Harbour Labs Ltd",
+     "speedId": 5,
+     "speedName": "Overnight",
+     "speed": "Overnight",
+     "size": {
+      "id": 1,
+      "text": "Small Van"
+     },
+     "vehicleSizeId": 1,
+     "statusName": "Completed",
+     "void": false,
+     "isArchived": true,
+     "isInvoiced": false,
+     "amount": 31.75,
+     "charge": 31.75,
+     "calculateDimsOncePerJob": false,
+     "tailLiftPu": false,
+     "tailLiftDo": false,
+     "accessorialChargeGroupId": 2,
+     "distance": 8.4,
+     "items": 1,
+     "quantity": 1,
+     "weight": 12,
+     "cubic": 0.1,
+     "parcelDimensions": [
+      {
+       "itemId": 1,
+       "itemName": "Cool box",
+       "height": 25,
+       "length": 35,
+       "depth": 25,
+       "weight": 12,
+       "cubic": 0.1,
+       "barcode": null
+      }
+     ],
+     "pickupAddress": {
+      "addressLine1": "Lab Dock",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Eastport",
+      "addressLine5": "",
+      "addressLine6": "NJ",
+      "addressLine7": "07114",
+      "addressLine8": "USA"
+     },
+     "deliveryAddress": {
+      "addressLine1": "Bay 2",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Midtown",
+      "addressLine5": "",
+      "addressLine6": "NY",
+      "addressLine7": "10001",
+      "addressLine8": "USA"
+     },
+     "pickupArrivalTime": null,
+     "deliveryArrivalTime": null,
+     "puTime": "2026-06-02T11:05:00",
+     "completedTime": "2026-06-02T15:20:00",
+     "dispatchTime": "2026-06-02T10:40:00",
+     "podName": "goods in",
+     "pickupTime": 120,
+     "deliveryTime": 600,
+     "pickUpWindowMins": 30,
+     "deliverByWindowMins": 30,
+     "bookingSource": {
+      "id": 1,
+      "text": "Website"
+     },
+     "scheduleName": null
+    },
+    "relatedJobs": []
+   },
+   "breakdown": [
+    {
+     "chargeId": 770101,
+     "name": "Base - add awb",
+     "amount": 25,
+     "jobId": 167522,
+     "prebookJobId": null,
+     "costAmount": 15,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 770102,
+     "name": "F/S",
+     "amount": 6.25,
+     "jobId": 167522,
+     "prebookJobId": null,
+     "costAmount": 3,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 770103,
+     "name": "Insurance",
+     "amount": 0.5,
+     "jobId": 167522,
+     "prebookJobId": null,
+     "costAmount": 0,
+     "childJobId": null,
+     "isArchived": false
+    }
+   ],
+   "accessorials": [
+    {
+     "jobAccessorialChargeId": 5501,
+     "jobId": 167522,
+     "accessorialChargeId": 88,
+     "name": "Lift Gate Delivery",
+     "chargeType": "Flat",
+     "unitTypeId": 1,
+     "unitTypeName": "Each",
+     "baseRate": 25,
+     "ratePerUnit": 0,
+     "percentageRate": 0,
+     "freeAllowance": 0,
+     "freeAllowanceUnitTypeName": null,
+     "minimumQuantity": 0,
+     "minimumCharge": 0,
+     "maximumCharge": 0,
+     "inputValue": null,
+     "itemCount": 1,
+     "calculatedAmount": 25,
+     "overrideAmount": null,
+     "calculationOrder": 1,
+     "notes": null,
+     "addedAtStage": "booking",
+     "createdBy": "WEBSITE",
+     "created": "2026-06-02T09:15:02+12:00",
+     "alwaysApply": false
+    }
+   ],
+   "journey": [
+    {
+     "id": "9a2b0a2e-0000-4000-8000-000000000003",
+     "jobId": 167522,
+     "title": "Completed",
+     "icon": "check",
+     "description": "Delivered",
+     "date": "2026-06-02T15:20:00+12:00",
+     "tags": [],
+     "grandTotalAfter": null,
+     "performedBy": "K. Adeyemi"
+    },
+    {
+     "id": "9a2b0a2e-0000-4000-8000-000000000002",
+     "jobId": 167522,
+     "title": "Pricing Updated",
+     "icon": "dollar",
+     "description": "Rated at booking",
+     "date": "2026-06-02T09:15:04+12:00",
+     "tags": [
+      "Pricing: Base: $75.00",
+      "Pricing: Base Fuel: $18.75",
+      "Pricing: Congestion: $9.00"
+     ],
+     "grandTotalAfter": 31.75,
+     "performedBy": "WEBSITE"
+    },
+    {
+     "id": "9a2b0a2e-0000-4000-8000-000000000001",
+     "jobId": 167522,
+     "title": "Job Created",
+     "icon": "plus",
+     "description": "Created by DD_stpJobRate",
+     "date": "2026-06-02T09:15:00+12:00",
+     "tags": [],
+     "grandTotalAfter": null,
+     "performedBy": "WEBSITE"
+    }
+   ],
+   "recalc": [
+    {
+     "jobId": 167522,
+     "jobNo": null,
+     "rate": 0,
+     "description": null,
+     "currentAmount": 0,
+     "isPrebook": false,
+     "ratedManually": false,
+     "failed": true
+    }
+   ],
+   "notes": []
+  },
+  "415901": {
+   "detail": {
+    "job": {
+     "jobId": 415901,
+     "jobNo": "KT1314V",
+     "clientId": 4402,
+     "clientName": "Vertex Medical Supply",
+     "speedId": 3,
+     "speedName": "Air Freight",
+     "speed": "Air Freight",
+     "size": {
+      "id": 2,
+      "text": "Medium Van"
+     },
+     "vehicleSizeId": 2,
+     "statusName": "Completed",
+     "void": false,
+     "isArchived": false,
+     "isInvoiced": true,
+     "amount": 655.79,
+     "charge": 655.79,
+     "calculateDimsOncePerJob": true,
+     "tailLiftPu": true,
+     "tailLiftDo": false,
+     "accessorialChargeGroupId": 7,
+     "distance": 4,
+     "items": 4,
+     "quantity": 4,
+     "weight": 212,
+     "cubic": 3.2,
+     "parcelDimensions": [
+      {
+       "itemId": 1,
+       "itemName": "Pallet",
+       "height": 120,
+       "length": 120,
+       "depth": 100,
+       "weight": 53,
+       "cubic": 0.8,
+       "barcode": "SYN-0001"
+      },
+      {
+       "itemId": 2,
+       "itemName": "Pallet",
+       "height": 120,
+       "length": 120,
+       "depth": 100,
+       "weight": 53,
+       "cubic": 0.8,
+       "barcode": "SYN-0002"
+      },
+      {
+       "itemId": 3,
+       "itemName": "Pallet",
+       "height": 120,
+       "length": 120,
+       "depth": 100,
+       "weight": 53,
+       "cubic": 0.8,
+       "barcode": "SYN-0003"
+      },
+      {
+       "itemId": 4,
+       "itemName": "Pallet",
+       "height": 120,
+       "length": 120,
+       "depth": 100,
+       "weight": 53,
+       "cubic": 0.8,
+       "barcode": "SYN-0004"
+      }
+     ],
+     "pickupAddress": {
+      "addressLine1": "Cold Store 7",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Riverton",
+      "addressLine5": "",
+      "addressLine6": "NJ",
+      "addressLine7": "07114",
+      "addressLine8": "USA"
+     },
+     "deliveryAddress": {
+      "addressLine1": "Loading Bay C",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Midtown",
+      "addressLine5": "",
+      "addressLine6": "NY",
+      "addressLine7": "10001",
+      "addressLine8": "USA"
+     },
+     "pickupArrivalTime": "2026-08-04T13:14:00",
+     "deliveryArrivalTime": null,
+     "puTime": "2026-08-04T14:00:00",
+     "completedTime": "2026-08-04T17:05:00",
+     "dispatchTime": "2026-08-04T12:30:00",
+     "podName": "dock supervisor",
+     "pickupTime": 180,
+     "deliveryTime": 540,
+     "pickUpWindowMins": 45,
+     "deliverByWindowMins": 45,
+     "bookingSource": {
+      "id": 1,
+      "text": "Website"
+     },
+     "scheduleName": null
+    },
+    "relatedJobs": []
+   },
+   "breakdown": [
+    {
+     "chargeId": 810101,
+     "name": "Pickup (2.00 miles)",
+     "amount": 113,
+     "jobId": 415901,
+     "prebookJobId": null,
+     "costAmount": 70,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 810102,
+     "name": "Flight",
+     "amount": 201.93,
+     "jobId": 415901,
+     "prebookJobId": null,
+     "costAmount": 130,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 810103,
+     "name": "Delivery (2.00 miles)",
+     "amount": 88.5,
+     "jobId": 415901,
+     "prebookJobId": null,
+     "costAmount": 55,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 810104,
+     "name": "Excess Weight",
+     "amount": 212,
+     "jobId": 415901,
+     "prebookJobId": null,
+     "costAmount": 130,
+     "childJobId": null,
+     "isArchived": false
+    },
+    {
+     "chargeId": 810105,
+     "name": "Fuel",
+     "amount": 40.36,
+     "jobId": 415901,
+     "prebookJobId": null,
+     "costAmount": 25,
+     "childJobId": null,
+     "isArchived": false
+    }
+   ],
+   "accessorials": [
+    {
+     "jobAccessorialChargeId": 6601,
+     "jobId": 415901,
+     "accessorialChargeId": 41,
+     "name": "Lift Gate Pickup",
+     "chargeType": "Flat",
+     "unitTypeId": 1,
+     "unitTypeName": "Each",
+     "baseRate": 30,
+     "ratePerUnit": 0,
+     "percentageRate": 0,
+     "freeAllowance": 0,
+     "freeAllowanceUnitTypeName": null,
+     "minimumQuantity": 0,
+     "minimumCharge": 0,
+     "maximumCharge": 0,
+     "inputValue": null,
+     "itemCount": 1,
+     "calculatedAmount": 30,
+     "overrideAmount": null,
+     "calculationOrder": 1,
+     "notes": null,
+     "addedAtStage": "booking",
+     "createdBy": "a.booker",
+     "created": "2026-08-03T16:20:07+12:00",
+     "alwaysApply": false
+    }
+   ],
+   "journey": [
+    {
+     "id": "3c7d0a2e-0000-4000-8000-000000000002",
+     "jobId": 415901,
+     "title": "Pricing Updated",
+     "icon": "dollar",
+     "description": "Rated at booking",
+     "date": "2026-08-03T16:20:09+12:00",
+     "tags": [
+      "Pricing: Pickup (2.00 miles): $113.00",
+      "Pricing: Flight: $201.93",
+      "Pricing: Delivery (2.00 miles): $88.50",
+      "Pricing: Excess Weight: $212.00",
+      "Pricing: Fuel: $40.36"
+     ],
+     "grandTotalAfter": 655.79,
+     "performedBy": null
+    },
+    {
+     "id": "3c7d0a2e-0000-4000-8000-000000000001",
+     "jobId": 415901,
+     "title": "Job Created",
+     "icon": "plus",
+     "description": "Created by DD_stpJobRate",
+     "date": "2026-08-03T16:20:05+12:00",
+     "tags": [],
+     "grandTotalAfter": null,
+     "performedBy": "a.booker"
+    }
+   ],
+   "recalc": [
+    {
+     "jobId": 415901,
+     "jobNo": "KT1314V",
+     "rate": 700,
+     "description": null,
+     "currentAmount": 655.79,
+     "isPrebook": false,
+     "ratedManually": false,
+     "failed": false
+    }
+   ],
+   "notes": [
+    {
+     "noteId": 91001,
+     "jobId": 415901,
+     "noteTypeId": 3,
+     "note": "Price not recalculated - no rate found (212Kg confirmed by driver at 04/08/2026 14:02)",
+     "createdDate": "2026-08-04T14:02:00-04:00",
+     "createdBy": "MARS"
+    }
+   ]
+  },
+  "701201": {
+   "detail": {
+    "job": {
+     "jobId": 701201,
+     "jobNo": "P1042OTG",
+     "clientId": 3301,
+     "clientName": "Northline Freight Co",
+     "speedId": 2,
+     "speedName": "Same Day",
+     "speed": "Same Day",
+     "size": {
+      "id": 2,
+      "text": "Medium Van"
+     },
+     "vehicleSizeId": 2,
+     "statusName": "Completed",
+     "void": false,
+     "isArchived": false,
+     "isInvoiced": false,
+     "amount": 309.06,
+     "charge": 309.06,
+     "calculateDimsOncePerJob": false,
+     "tailLiftPu": false,
+     "tailLiftDo": false,
+     "accessorialChargeGroupId": 4,
+     "distance": 61.4,
+     "items": 1,
+     "quantity": 1,
+     "weight": 40,
+     "cubic": 0.4,
+     "parcelDimensions": [
+      {
+       "itemId": 1,
+       "itemName": "Carton",
+       "height": 30,
+       "length": 40,
+       "depth": 30,
+       "weight": 40,
+       "cubic": 0.4,
+       "barcode": null
+      }
+     ],
+     "pickupAddress": {
+      "addressLine1": "Depot 4",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Riverton",
+      "addressLine5": "",
+      "addressLine6": "NJ",
+      "addressLine7": "07114",
+      "addressLine8": "USA"
+     },
+     "deliveryAddress": {
+      "addressLine1": "Ward Receiving",
+      "addressLine2": "",
+      "addressLine3": "",
+      "addressLine4": "Midtown",
+      "addressLine5": "",
+      "addressLine6": "NY",
+      "addressLine7": "10001",
+      "addressLine8": "USA"
+     },
+     "pickUpLatitude": 40.706,
+     "pickUpLongitude": -74.19,
+     "deliveryLatitude": 40.75,
+     "deliveryLongitude": -73.99,
+     "pickupArrivalTime": null,
+     "deliveryArrivalTime": null,
+     "puTime": "2026-08-04T08:12:00",
+     "completedTime": "2026-08-04T11:40:00",
+     "dispatchTime": "2026-08-04T07:55:00",
+     "podName": "front desk",
+     "pickupTime": 240,
+     "deliveryTime": 480,
+     "pickUpWindowMins": 60,
+     "deliverByWindowMins": 60,
+     "bookingSource": {
+      "id": 3,
+      "text": "Recurring"
+     },
+     "scheduleName": "Northline nightly"
+    },
+    "relatedJobs": []
+   },
+   "breakdown": [
+    {
+     "chargeId": 900111,
+     "name": "Base",
+     "amount": 247.25,
+     "jobId": 701201,
+     "prebookJobId": null,
+     "costAmount": 160.71,
+     "childJobId": null,
+     "isArchived": false
+    }
+   ],
+   "accessorials": [],
+   "journey": [
+    {
+     "id": "5f1c0a2e-0000-4000-8000-000000000003",
+     "jobId": 701201,
+     "title": "Pricing Updated",
+     "icon": "dollar",
+     "description": "Fuel recompute",
+     "date": "2026-08-12T09:02:00+12:00",
+     "tags": [
+      "Amount: $247.25 → $309.06"
+     ],
+     "grandTotalAfter": 309.06,
+     "performedBy": null
+    },
+    {
+     "id": "5f1c0a2e-0000-4000-8000-000000000002",
+     "jobId": 701201,
+     "title": "Pricing Updated",
+     "icon": "dollar",
+     "description": "Rated at materialisation",
+     "date": "2026-08-04T06:00:12+12:00",
+     "tags": [
+      "Pricing: Base: $247.25"
+     ],
+     "grandTotalAfter": 309.06,
+     "performedBy": null
+    },
+    {
+     "id": "5f1c0a2e-0000-4000-8000-000000000001",
+     "jobId": 701201,
+     "title": "Job Created",
+     "icon": "plus",
+     "description": "Created by uspPrebookSetJobs",
+     "date": "2026-08-04T06:00:10+12:00",
+     "tags": [],
+     "grandTotalAfter": null,
+     "performedBy": null
+    }
+   ],
+   "recalc": [
+    {
+     "jobId": 701201,
+     "jobNo": "P1042OTG",
+     "rate": 247.25,
+     "description": null,
+     "currentAmount": 309.06,
+     "isPrebook": false,
+     "ratedManually": true,
+     "failed": false
+    }
+   ],
+   "notes": []
+  }
+ },
+ "noteTypes": [
+  {
+   "id": 3,
+   "name": "System"
+  }
+ ],
+ "onDemand": {
+  "distanceRates": [
+   {
+    "id": 11,
+    "name": "Arc Local Van",
+    "active": true,
+    "isDefault": false,
+    "onlyInZips": false,
+    "clientCount": 0,
+    "depotCount": 1,
+    "vehicleSizeId": 2,
+    "speedId": 3,
+    "extraChargeId": 5,
+    "accessorialChargeGroupId": 7,
+    "rateCardId": 2,
+    "startDistance": 0,
+    "endDistance": 150,
+    "speedName": "Air Freight",
+    "vehicleName": "Medium Van",
+    "baseCharge": 75,
+    "baseChargeDp": 45,
+    "applyBaseChargeFuel": true,
+    "perDistanceUnit": 1.15,
+    "perDistanceUnitDp": 0.7,
+    "distanceIncluded": 20,
+    "applyDistanceFuel": true,
+    "applyBaseChargeCourierFuel": false,
+    "applyDistanceCourierFuel": false,
+    "fuelSurchargeId": 3,
+    "fuelSurchargeName": "US Standard",
+    "extraChargeName": "Arc extras",
+    "accessorialGroupName": "Arc accessorials",
+    "rateCardName": "Arc 2026"
+   }
+  ],
+  "zoneRates": [
+   {
+    "id": 21,
+    "name": "AAA NJ Metro to NYC Core",
+    "active": true,
+    "isDefault": false,
+    "clientCount": 0,
+    "vehicleSizeId": 2,
+    "speedId": 3,
+    "fromZoneNameId": 4,
+    "toZoneNameId": 9,
+    "extraChargeId": 5,
+    "accessorialChargeGroupId": 7,
+    "rateCardId": 2,
+    "speedName": "Air Freight",
+    "vehicleName": "Medium Van",
+    "fromZoneName": "NJ Metro",
+    "toZoneName": "NYC Core",
+    "chargeRate": 113,
+    "driverRate": 70,
+    "applyChargeRateFuel": true,
+    "applyChargeRateCourierFuel": false,
+    "fuelSurchargeId": 3,
+    "fuelSurchargeName": "US Standard",
+    "extraChargeName": "Arc extras",
+    "accessorialGroupName": "Arc accessorials",
+    "rateCardName": "Arc 2026"
+   },
+   {
+    "id": 22,
+    "name": "AAB Airport Ring to NYC Core",
+    "active": true,
+    "isDefault": false,
+    "clientCount": 0,
+    "vehicleSizeId": 4,
+    "speedId": 9,
+    "fromZoneNameId": 9,
+    "toZoneNameId": 9,
+    "extraChargeId": 6,
+    "accessorialChargeGroupId": 9,
+    "rateCardId": 3,
+    "speedName": "Economy",
+    "vehicleName": "Truck",
+    "fromZoneName": "Airport Ring",
+    "toZoneName": "NYC Core",
+    "chargeRate": 58,
+    "driverRate": 30,
+    "applyChargeRateFuel": false,
+    "applyChargeRateCourierFuel": false,
+    "fuelSurchargeId": null,
+    "fuelSurchargeName": null,
+    "extraChargeName": null,
+    "accessorialGroupName": "Other accessorials",
+    "rateCardName": "Economy 2026"
+   }
+  ],
+  "totalDistanceRates": 12,
+  "totalZoneRates": 8712
+ },
+ "breakPricing": {
+  "breakGroups": [
+   {
+    "id": 5,
+    "breakTypeId": 1,
+    "name": "US weight breaks",
+    "typeName": "Weight",
+    "unitOfMeasure": "lb",
+    "useAverage": true,
+    "driverPercentage": 60,
+    "breaks": [
+     {
+      "id": 1,
+      "sortOrder": 1,
+      "startValue": 0,
+      "endValue": 100,
+      "baseCharge": 0,
+      "extraValueRate": 0,
+      "incrementUnit": 0,
+      "incrementRate": 0,
+      "driverPercentage": 60
+     },
+     {
+      "id": 2,
+      "sortOrder": 2,
+      "startValue": 100,
+      "endValue": 500,
+      "baseCharge": 50,
+      "extraValueRate": 0.75,
+      "incrementUnit": 10,
+      "incrementRate": 7.5,
+      "driverPercentage": 60
+     }
+    ]
+   }
+  ],
+  "breakTypes": [
+   {
+    "id": 1,
+    "name": "Weight",
+    "unitOfMeasure": "lb"
+   }
+  ],
+  "totalBreakTypes": 1
+ },
+ "fuelSurcharges": {
+  "fuelSurcharges": [
+   {
+    "id": 3,
+    "name": "US Standard",
+    "clientId": null,
+    "clientName": null,
+    "vehicleSizeId": 2,
+    "vehicleName": "Medium Van",
+    "start": "2026-08-01",
+    "end": "2026-08-31",
+    "rate": 0.25,
+    "pumpPrice": 4.12,
+    "driverFuelPercentage": 0.6,
+    "active": true
+   },
+   {
+    "id": 4,
+    "name": "Northline agreed",
+    "clientId": 3301,
+    "clientName": "Northline Freight Co",
+    "vehicleSizeId": 2,
+    "vehicleName": "Medium Van",
+    "start": "2026-08-01",
+    "end": "2026-08-31",
+    "rate": 0.18,
+    "pumpPrice": 4.12,
+    "driverFuelPercentage": 0.5,
+    "active": true
+   }
+  ],
+  "total": 2
+ },
+ "zoneZip": {
+  "10001": {
+   "success": true,
+   "messageId": "0e0e0e0e-0000-4000-8000-000000000002",
+   "zoneZips": [
+    {
+     "id": 9101,
+     "name": "NYC Core",
+     "zoneNameId": 9,
+     "zoneNumber": 1,
+     "groupId": 1,
+     "groupName": "US East",
+     "locationId": 4,
+     "location": "Midtown",
+     "zip": "10001",
+     "clientId": null,
+     "clientName": null
+    }
+   ]
+  },
+  "07114": {
+   "success": true,
+   "messageId": "0e0e0e0e-0000-4000-8000-000000000001",
+   "zoneZips": [
+    {
+     "id": 9001,
+     "name": "NJ Metro",
+     "zoneNameId": 4,
+     "zoneNumber": 12,
+     "groupId": 1,
+     "groupName": "US East",
+     "locationId": 3,
+     "location": "Riverton",
+     "zip": "07114",
+     "clientId": null,
+     "clientName": null
+    },
+    {
+     "id": 9002,
+     "name": "Airport Ring",
+     "zoneNameId": 9,
+     "zoneNumber": 30,
+     "groupId": 1,
+     "groupName": "US East",
+     "locationId": 3,
+     "location": "Riverton",
+     "zip": "07114",
+     "clientId": null,
+     "clientName": null
+    },
+    {
+     "id": 71140,
+     "name": "Far West",
+     "zoneNameId": 22,
+     "zoneNumber": 88,
+     "groupId": 2,
+     "groupName": "US West",
+     "locationId": 9,
+     "location": "Westvale",
+     "zip": "93650",
+     "clientId": null,
+     "clientName": null
+    }
+   ]
+  }
+ }
+}

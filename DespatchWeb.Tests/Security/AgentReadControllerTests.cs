@@ -34,6 +34,7 @@ public class AgentReadControllerTests : IAsyncDisposable
     private readonly RsaSecurityKey _hubKey = AgentHubTestServerSupport.NewHubKey();
     private readonly IAgentJobSearchService _search = Substitute.For<IAgentJobSearchService>();
     private readonly IAgentJobStoryService _story = Substitute.For<IAgentJobStoryService>();
+    private readonly IAgentPriceExplainService _price = Substitute.For<IAgentPriceExplainService>();
     private WebApplication? _app;
 
     private sealed class GroupEnricher : IAgentClaimsEnricher
@@ -65,6 +66,7 @@ public class AgentReadControllerTests : IAsyncDisposable
         builder.Services.Replace(ServiceDescriptor.Singleton<IAgentCapabilitySource>(new FixedAgentCapabilities(capabilities.ToHashSet())));
         builder.Services.AddSingleton(_search);
         builder.Services.AddSingleton(_story);
+        builder.Services.AddSingleton(_price);
         AgentHubTestServerSupport.TrustHubKey(builder.Services, _hubKey, Hub);
         _app = await AgentHubTestServerSupport.StartAgentAppAsync(builder, typeof(AgentReadController).Assembly);
         return _app.GetTestClient();
@@ -182,6 +184,61 @@ public class AgentReadControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         await _search.DidNotReceiveWithAnyArgs().SearchAsync(default!, default);
+    }
+
+    private void PriceReturns() =>
+        _price.GetAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(JsonNode.Parse(
+            """
+            { "found": true, "job": { "number": "KT1", "client": "Acme Ltd", "status": "Completed" },
+              "money": { "amount": 309.06, "headerVsLinesGap": 61.81 },
+              "chargeLines": { "current": [ { "name": "Base", "amount": 247.25 } ] },
+              "accessorialCharges": [ { "name": "Lift Gate Delivery", "calculatedAmount": 25 } ] }
+            """)!.AsObject()));
+
+    [Fact]
+    public async Task PriceExplain_WithoutItsToolVerb_IsRefused()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolJobSearch), "/Agent/Read/price-explain?job=KT1", Token());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await _price.DidNotReceiveWithAnyArgs().GetAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task PriceExplain_WithOnlyTheToolVerb_WithholdsTheMoneyAndLines_AndNamesThemUnderRedacted()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolPriceExplain), "/Agent/Read/price-explain?job=KT1", Token());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        Assert.False(body.ContainsKey("money"));
+        Assert.False(body.ContainsKey("chargeLines"));
+        Assert.False(body.ContainsKey("accessorialCharges"));
+        Assert.Equal("Acme Ltd", (string?)body["job"]!["untrusted_text"]!["client"]);
+        Assert.Contains("agent-see-costs", body["redacted"]!.AsArray().Select(r => (string)r!["class"]!));
+    }
+
+    [Fact]
+    public async Task PriceExplain_WithTheCostsClass_KeepsTheMoney()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolPriceExplain, AgentCapabilities.SeeCosts), "/Agent/Read/price-explain?job=KT1", Token());
+
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        Assert.Equal(309.06m, (decimal)body["money"]!["amount"]!);
+        Assert.Equal(61.81m, (decimal)body["money"]!["headerVsLinesGap"]!);
+        Assert.NotNull(body["chargeLines"]);
+    }
+
+    [Fact]
+    public async Task PriceExplain_QueryParameters_AreBoundByTheirSnakeCaseNames()
+    {
+        PriceReturns();
+        await Send(await Server(AgentCapabilities.ToolPriceExplain), "/Agent/Read/price-explain?job_id=701201&depth=lines", Token());
+
+        await _price.Received(1).GetAsync(null, 701201, "lines", Arg.Any<CancellationToken>());
     }
 
     public async ValueTask DisposeAsync()
