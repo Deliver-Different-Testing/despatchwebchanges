@@ -13,4 +13,11 @@ public sealed class JobRateRequest
     /// Used by split job re-rating where all children share the same speed.
     /// </summary>
     public bool? IsFlightSpeed { get; set; }
+
+    public decimal? StoredMiles { get; set; }
+    public string? StoredRouteKey { get; set; }
+    public bool StoredMilesAreManual { get; set; }
+
+    /// <summary>Whether freshly measured miles may be written back to the job (live jobs only).</summary>
+    public bool CanStoreMiles { get; set; }
 }

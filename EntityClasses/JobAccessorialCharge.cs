@@ -37,6 +37,8 @@ public partial class JobAccessorialCharge
 
     public string AddedAtStage { get; set; }
 
+    public bool AppliedByRule { get; set; }
+
     public virtual AccessorialCharge AccessorialCharge { get; set; }
 
     public virtual TucJob Job { get; set; }

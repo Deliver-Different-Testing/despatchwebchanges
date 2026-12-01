@@ -127,6 +127,7 @@ export interface SplitPricingAllocationUpdate {
 export interface UpdateSplitPricingBreakdownRequest {
     jobId: number;
     isArchived?: boolean;
+    reason: string;
     itemRevenues: SplitPricingItemRevenueUpdate[];
     allocations: SplitPricingAllocationUpdate[];
 }

@@ -32,4 +32,7 @@ public sealed record JobAccessorialChargeDto
     public string CreatedBy { get; init; }
     public DateTime? Created { get; init; }
     public bool AlwaysApply { get; init; }
+    public bool AppliedByRule { get; init; }
+    public decimal? DistanceOverMiles { get; init; }
+    public decimal? DistanceUpToMiles { get; init; }
 }

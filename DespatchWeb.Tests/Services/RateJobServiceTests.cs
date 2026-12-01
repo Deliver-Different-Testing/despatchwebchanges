@@ -2,6 +2,7 @@
 using System.Text;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
+using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Models.Dto;
@@ -21,6 +22,7 @@ public class RateJobServiceTests : IDisposable
     private readonly HttpClient _httpClient = new();
     private readonly IJobQueryRepository _jobQueryRepositoryMock = Substitute.For<IJobQueryRepository>();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
+    private readonly IAccessorialChargeRepository _accessorialChargeRepositoryMock = Substitute.For<IAccessorialChargeRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
     private readonly IHttpContextAccessor _httpContextAccessorMock = Substitute.For<IHttpContextAccessor>();
     private readonly IJobReportService _jobReportServiceMock = Substitute.For<IJobReportService>();
@@ -52,6 +54,7 @@ public class RateJobServiceTests : IDisposable
     private RateJobService CreateService(HttpClient? httpClient = null) => new(
         _jobQueryRepositoryMock,
         _jobCommandRepositoryMock,
+        _accessorialChargeRepositoryMock,
         httpClient ?? _httpClient,
         _tenantInfoServiceMock,
         _httpContextAccessorMock,
@@ -252,6 +255,148 @@ public class RateJobServiceTests : IDisposable
         return (capturedDto, jobDetails);
     }
 
+    private const string TenMilesHereResponse =
+        """{"routes":[{"sections":[{"transport":{"mode":"car"},"summary":{"length":16093}}]}]}""";
+
+    private sealed class CountingHandler(string content) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(content, Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
+    private async Task<(RateJobUsDto Dto, int HereCalls)> RateWithStoredMilesAsync(JobRatingDetailsDto jobDetails)
+    {
+        var handler = new CountingHandler(TenMilesHereResponse);
+        SetupNonFlightSpeed();
+        RateJobUsDto? captured = null;
+        _jobCommandRepositoryMock.RateJobUsAsync(Arg.Any<RateJobUsDto>())
+            .Returns(callInfo =>
+            {
+                captured = callInfo.Arg<RateJobUsDto>();
+                return Task.CompletedTask;
+            });
+        var service = CreateService(new HttpClient(handler) { BaseAddress = new Uri("https://router.hereapi.com") });
+
+        await service.RateJobUsAsync(jobDetails);
+
+        return (captured!, handler.Calls);
+    }
+
+    private static string CurrentRouteKey(JobRatingDetailsDto d) =>
+        PricingMilesRouteKey.Compute(d.PickupLat, d.PickupLong, d.DeliveryLat, d.DeliveryLong);
+
+    [Fact]
+    public async Task RateJobUsAsync_StoredMilesWithMatchingRouteKey_UsesStoredMilesWithoutCallingHere()
+    {
+        var details = CreateValidUsJobDetails();
+        details = details with { StoredTotalDistance = 92m, StoredTotalDistanceRouteKey = CurrentRouteKey(details) };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(92m, dto.TotalMiles);
+        Assert.False(dto.MilesMeasured);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_StoredMilesWithoutRouteKey_MeasuresOnceAndReportsKeyToStore()
+    {
+        var details = CreateValidUsJobDetails() with { StoredTotalDistance = 92m };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(1, hereCalls);
+        Assert.Equal(10m, dto.TotalMiles);
+        Assert.True(dto.MilesMeasured);
+        Assert.Equal(CurrentRouteKey(details), dto.MilesRouteKey);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_PointMovedSinceStoredMiles_MeasuresAgain()
+    {
+        var details = CreateValidUsJobDetails();
+        details = details with { StoredTotalDistance = 92m, StoredTotalDistanceRouteKey = "stale-key" };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(1, hereCalls);
+        Assert.Equal(10m, dto.TotalMiles);
+        Assert.True(dto.MilesMeasured);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_ManualMiles_AreKeptEvenWhenThePointMoved()
+    {
+        var details = CreateValidUsJobDetails() with
+        {
+            StoredTotalDistance = 92m,
+            StoredTotalDistanceRouteKey = "stale-key",
+            TotalDistanceIsManual = true
+        };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(92m, dto.TotalMiles);
+        Assert.False(dto.MilesMeasured);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_ManualMilesOfZero_AreHonouredAsAnExplicitStaffValue()
+    {
+        var details = CreateValidUsJobDetails() with
+        {
+            StoredTotalDistance = 0m,
+            TotalDistanceIsManual = true
+        };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(0m, dto.TotalMiles);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_PrebookJob_IgnoresStoredMilesAndDoesNotAskToStore()
+    {
+        var details = CreateValidUsJobDetails();
+        details = details with
+        {
+            IsPrebook = true,
+            StoredTotalDistance = 92m,
+            StoredTotalDistanceRouteKey = CurrentRouteKey(details)
+        };
+
+        var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(1, hereCalls);
+        Assert.Equal(10m, dto.TotalMiles);
+        Assert.False(dto.MilesMeasured);
+        await _accessorialChargeRepositoryMock.DidNotReceive()
+            .ApplyDistanceRulesAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public void PricingMilesRouteKey_IsStableAndChangesWhenAPointMoves()
+    {
+        var key = PricingMilesRouteKey.Compute(40.7128m, -74.0060m, 40.7580m, -73.9855m);
+
+        Assert.Equal(key, PricingMilesRouteKey.Compute(40.7128m, -74.0060m, 40.7580m, -73.9855m));
+        Assert.Equal(key, PricingMilesRouteKey.Compute(40.712800m, -74.006000m, 40.758000m, -73.985500m));
+        Assert.NotEqual(key, PricingMilesRouteKey.Compute(40.7129m, -74.0060m, 40.7580m, -73.9855m));
+        Assert.NotEqual(key, PricingMilesRouteKey.Compute(40.7580m, -73.9855m, 40.7128m, -74.0060m));
+        Assert.True(key.Length <= 64);
+    }
+
     [Fact]
     public async Task RateJobUsAsync_NonFlightSpeed_CallsRateJobUsWithTotalMiles()
     {
@@ -263,6 +408,8 @@ public class RateJobServiceTests : IDisposable
 
         // Assert
         await _jobCommandRepositoryMock.Received().RateJobUsAsync(Arg.Any<RateJobUsDto>());
+        await _accessorialChargeRepositoryMock.Received(1)
+            .ApplyDistanceRulesAsync(jobDetails.JobId, "System", false);
         Assert.NotNull(capturedDto);
         Assert.Equal(10m, capturedDto!.TotalMiles); // 16093 meters / 1609.344 = ~10 miles
         Assert.Equal(0m, capturedDto.FromMiles); // Non-flight should not have FromMiles

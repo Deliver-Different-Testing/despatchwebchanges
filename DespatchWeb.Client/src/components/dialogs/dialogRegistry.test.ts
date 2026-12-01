@@ -13,6 +13,7 @@ const EXPECTED_FUNCTIONS: Record<DialogName, string[]> = {
     SwapPods: ['open'],
     SplitPricingBreakdown: ['open', 'setToastService'],
     SimplePriceEdit: ['open', 'setToastService'],
+    EditMiles: ['open', 'setToastService'],
     Select: ['showSelectDialog', 'setToastService'],
     EditParcelDimensions: ['showEditParcelDimensionsDialog', 'setToastService'],
     SendPod: ['open'],

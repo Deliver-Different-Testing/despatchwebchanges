@@ -40,7 +40,7 @@ export interface SimplePriceEditDialogProps {
     /** When true the dialog opens in view-only mode: fields disabled, no Save. */
     readOnly?: boolean;
     onClose: () => void;
-    onSubmit: (mode: PricingMode, amount: number, childUpdates: ChildPriceUpdate[]) => Promise<number>;
+    onSubmit: (mode: PricingMode, amount: number, childUpdates: ChildPriceUpdate[], reason: string) => Promise<number>;
     showToast: ShowToastFn;
 }
 

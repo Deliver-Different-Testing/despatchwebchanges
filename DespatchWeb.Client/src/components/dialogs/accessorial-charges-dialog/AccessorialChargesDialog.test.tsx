@@ -105,6 +105,7 @@ beforeEach(() => {
     (api.updateCharge as Mock).mockImplementation((jobAccessorialChargeId: number, data: object) =>
         Promise.resolve({...appliedFlat, jobAccessorialChargeId, ...data}));
     (api.deleteCharge as Mock).mockResolvedValue(undefined);
+    (api.reapplyRules as Mock).mockResolvedValue(undefined);
 });
 
 describe('AccessorialChargesDialog — chrome and loading', () => {
@@ -161,6 +162,12 @@ describe('AccessorialChargesDialog — chrome and loading', () => {
     });
 });
 
+const confirmReason = async (name: string, reason = 'Customer agreed price') => {
+    const prompt = await screen.findByRole('dialog', {name});
+    fireEvent.change(within(prompt).getByLabelText(/reason/i), {target: {value: reason}});
+    fireEvent.click(within(prompt).getByRole('button', {name: name === 'Remove charge?' ? 'Remove' : 'Save'}));
+};
+
 describe('AccessorialChargesDialog — applied charges', () => {
     it('lists applied charges with their stage, amount and total', async () => {
         (api.getAvailableCharges as Mock).mockResolvedValue([]);
@@ -214,11 +221,44 @@ describe('AccessorialChargesDialog — applied charges', () => {
         const row = await appliedRow('Tail-lift');
         fireEvent.change(within(row).getByLabelText('Override'), {target: {value: '99'}});
         fireEvent.click(within(row).getByRole('button', {name: 'Save'}));
+        await confirmReason('Reason for price change');
 
         await waitFor(() => expect(api.updateCharge).toHaveBeenCalledWith(
             900,
-            expect.objectContaining({overrideAmount: 99}),
+            expect.objectContaining({overrideAmount: 99, reason: 'Customer agreed price'}),
         ));
+    });
+
+    it('asks for a reason before an override change, and Save stays disabled until it is 3+ characters', async () => {
+        (api.getAvailableCharges as Mock).mockResolvedValue([]);
+        (api.getAppliedCharges as Mock).mockResolvedValue([appliedFlat]);
+        renderDialog();
+
+        const row = await appliedRow('Tail-lift');
+        fireEvent.change(within(row).getByLabelText('Override'), {target: {value: '99'}});
+        fireEvent.click(within(row).getByRole('button', {name: 'Save'}));
+
+        const prompt = await screen.findByRole('dialog', {name: 'Reason for price change'});
+        expect(api.updateCharge).not.toHaveBeenCalled();
+        const confirm = within(prompt).getByRole('button', {name: 'Save'});
+        expect(confirm).toBeDisabled();
+        fireEvent.change(within(prompt).getByLabelText(/reason/i), {target: {value: 'ab'}});
+        expect(confirm).toBeDisabled();
+        fireEvent.change(within(prompt).getByLabelText(/reason/i), {target: {value: 'abc'}});
+        expect(confirm).toBeEnabled();
+    });
+
+    it('saves a non-price change without asking for a reason', async () => {
+        (api.getAvailableCharges as Mock).mockResolvedValue([]);
+        (api.getAppliedCharges as Mock).mockResolvedValue([appliedFlat]);
+        renderDialog();
+
+        const row = await appliedRow('Tail-lift');
+        fireEvent.change(within(row).getByPlaceholderText('Notes'), {target: {value: 'Note only'}});
+        fireEvent.click(within(row).getByRole('button', {name: 'Save'}));
+
+        await waitFor(() => expect(api.updateCharge).toHaveBeenCalled());
+        expect(screen.queryByRole('dialog', {name: 'Reason for price change'})).not.toBeInTheDocument();
     });
 
     it('shows the driver amount for an applied charge', async () => {
@@ -250,6 +290,7 @@ describe('AccessorialChargesDialog — applied charges', () => {
         const row = await appliedRow('Tail-lift');
         fireEvent.change(within(row).getByLabelText('Driver override'), {target: {value: '6'}});
         fireEvent.click(within(row).getByRole('button', {name: 'Save'}));
+        await confirmReason('Reason for price change');
 
         await waitFor(() => expect(api.updateCharge).toHaveBeenCalledWith(
             900,
@@ -265,6 +306,7 @@ describe('AccessorialChargesDialog — applied charges', () => {
         const row = await appliedRow('Tail-lift');
         fireEvent.change(within(row).getByLabelText('Override'), {target: {value: '99'}});
         fireEvent.click(within(row).getByRole('button', {name: 'Save'}));
+        await confirmReason('Reason for price change');
 
         await waitFor(() => expect(api.updateCharge).toHaveBeenCalledWith(
             900,
@@ -279,9 +321,49 @@ describe('AccessorialChargesDialog — applied charges', () => {
 
         const row = await appliedRow('Tail-lift');
         fireEvent.click(within(row).getByRole('button', {name: 'Remove'}));
+        await confirmReason('Remove charge?');
 
-        await waitFor(() => expect(api.deleteCharge).toHaveBeenCalledWith(900));
+        await waitFor(() => expect(api.deleteCharge).toHaveBeenCalledWith(900, 'Customer agreed price'));
         await waitFor(() => expect(props.showToast).toHaveBeenCalledWith(expect.stringMatching(/removed/i), 'success'));
+    });
+
+    it('labels a rule-applied charge with its rule and says a removal sticks', async () => {
+        (api.getAvailableCharges as Mock).mockResolvedValue([]);
+        (api.getAppliedCharges as Mock).mockResolvedValue([
+            {...appliedFlat, name: 'Lodging', appliedByRule: true, distanceOverMiles: 365},
+        ]);
+        const {props} = renderDialog();
+
+        const row = await appliedRow('Lodging');
+        expect(within(row).getByText('AUTO')).toBeInTheDocument();
+        expect(within(row).getByText('Added automatically: over 365 mi')).toBeInTheDocument();
+
+        fireEvent.click(within(row).getByRole('button', {name: 'Remove'}));
+        await confirmReason('Remove charge?');
+
+        await waitFor(() => expect(props.showToast).toHaveBeenCalledWith(
+            expect.stringMatching(/won't be added again automatically/i), 'success'));
+    });
+
+    it('does not label a manual charge as automatic', async () => {
+        (api.getAvailableCharges as Mock).mockResolvedValue([]);
+        (api.getAppliedCharges as Mock).mockResolvedValue([appliedFlat]);
+        renderDialog();
+
+        const row = await appliedRow('Tail-lift');
+        expect(within(row).queryByText('AUTO')).not.toBeInTheDocument();
+    });
+
+    it('re-applies the rules for the job and reloads the charges', async () => {
+        const {props} = renderDialog();
+        await screen.findByText('Add charges');
+        (api.getAppliedCharges as Mock).mockClear();
+
+        fireEvent.click(screen.getByRole('button', {name: /Re-apply rules/}));
+
+        await waitFor(() => expect(api.reapplyRules).toHaveBeenCalledWith(123));
+        await waitFor(() => expect(api.getAppliedCharges).toHaveBeenCalled());
+        await waitFor(() => expect(props.showToast).toHaveBeenCalledWith('Rules re-applied', 'success'));
     });
 
     it('reports a delete failure through the toast', async () => {
@@ -292,6 +374,7 @@ describe('AccessorialChargesDialog — applied charges', () => {
 
         const row = await appliedRow('Tail-lift');
         fireEvent.click(within(row).getByRole('button', {name: 'Remove'}));
+        await confirmReason('Remove charge?');
 
         await waitFor(() => expect(props.showToast).toHaveBeenCalledWith(expect.any(String), 'error'));
     });

@@ -54,10 +54,17 @@ class AccessorialChargesApiService {
     /**
      * Remove an applied charge from a job.
      */
-    async deleteCharge(jobAccessorialChargeId: number): Promise<void> {
+    async deleteCharge(jobAccessorialChargeId: number, reason: string): Promise<void> {
         await apiClient.delete<void>('AccessorialCharge/Delete', {
-            params: { jobAccessorialChargeId },
+            params: { jobAccessorialChargeId, reason },
         });
+    }
+
+    /**
+     * Clear the removed distance-rule charges for a job and apply the rules again.
+     */
+    async reapplyRules(jobId: number): Promise<void> {
+        await apiClient.post<void>('AccessorialCharge/ReapplyRules', {}, { params: { jobId } });
     }
 
     /**

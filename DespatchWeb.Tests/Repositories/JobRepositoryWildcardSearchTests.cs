@@ -23,7 +23,7 @@ public class JobRepositoryWildcardSearchTests : JobRepositoryTestBase
     /// <summary>
     /// Columns deliberately left out of the wildcard search. Coordinates are numeric blobs whose
     /// digits would match almost any numeric search term, the tracking URL is derived from a
-    /// connote that is already searched, and the settlement mode is an internal flag value.
+    /// connote that is already searched, the settlement mode is an internal flag value, and the pricing-miles route key is an internal hash.
     /// </summary>
     private static readonly string[] NotSearchedColumns =
     [
@@ -31,6 +31,7 @@ public class JobRepositoryWildcardSearchTests : JobRepositoryTestBase
         nameof(TucJob.DeliveryGps),
         nameof(TucJob.GssTrackingUrl),
         nameof(TucJob.MasterSubSettlementMode),
+        nameof(TucJob.TotalDistanceRouteKey),
         nameof(TblBulkJob.PickUpLatitude),
         nameof(TblBulkJob.PickUpLongitude),
         nameof(TblBulkJob.DeliveryLatitude),

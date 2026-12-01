@@ -30,6 +30,10 @@ function createDefaultProps(overrides?: Partial<SimplePriceEditDialogProps>): Si
     };
 }
 
+async function enterReason(text: string) {
+    await userEvent.type(screen.getByLabelText(/Reason/), text);
+}
+
 describe('SimplePriceEditDialog', () => {
     beforeEach(() => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -235,9 +239,29 @@ describe('SimplePriceEditDialog', () => {
             renderWithProviders(props);
 
             await userEvent.click(screen.getByText('Base Price (add surcharges)'));
+            await enterReason('Customer agreed price');
 
             const button = screen.getByRole('button', { name: /Apply base amount/i });
             expect(button).not.toBeDisabled();
+        });
+
+        it('is disabled for base mode until a reason of 3 characters is given', async () => {
+            renderWithProviders(createDefaultProps({ currentCharge: 100 }));
+
+            await userEvent.click(screen.getByText('Base Price (add surcharges)'));
+            expect(screen.getByRole('button', { name: /Apply base amount/i })).toBeDisabled();
+
+            await enterReason('ab');
+            expect(screen.getByRole('button', { name: /Apply base amount/i })).toBeDisabled();
+
+            await enterReason('c');
+            expect(screen.getByRole('button', { name: /Apply base amount/i })).not.toBeDisabled();
+        });
+
+        it('does not ask for a reason in recalculate mode', () => {
+            renderWithProviders(createDefaultProps());
+
+            expect(screen.queryByLabelText(/Reason/)).not.toBeInTheDocument();
         });
 
         it('is disabled for base mode when amount is cleared', async () => {
@@ -273,10 +297,11 @@ describe('SimplePriceEditDialog', () => {
             renderWithProviders(props);
 
             await userEvent.click(screen.getByText('Base Price (add surcharges)'));
+            await enterReason(' Customer agreed price ');
             await userEvent.click(screen.getByRole('button', { name: /Apply base amount/i }));
 
             await waitFor(() => {
-                expect(onSubmit).toHaveBeenCalledWith('base', 150, []);
+                expect(onSubmit).toHaveBeenCalledWith('base', 150, [], 'Customer agreed price');
             });
         });
 
@@ -288,7 +313,7 @@ describe('SimplePriceEditDialog', () => {
             await userEvent.click(screen.getByRole('button', { name: /Recalculate & save/i }));
 
             await waitFor(() => {
-                expect(onSubmit).toHaveBeenCalledWith('recalculate', 150, []);
+                expect(onSubmit).toHaveBeenCalledWith('recalculate', 150, [], '');
             });
         });
 
@@ -355,6 +380,7 @@ describe('SimplePriceEditDialog', () => {
             renderWithProviders(props);
 
             await userEvent.click(screen.getByText('Base Price (add surcharges)'));
+            await enterReason('Customer agreed price');
             await userEvent.click(screen.getByRole('button', { name: /Apply base amount/i }));
 
             await screen.findByText('Price updated');
@@ -367,6 +393,7 @@ describe('SimplePriceEditDialog', () => {
             renderWithProviders(props);
 
             await userEvent.click(screen.getByText('Final Price (use as-is)'));
+            await enterReason('Customer agreed price');
             await userEvent.click(screen.getByRole('button', { name: /Apply final amount/i }));
 
             await screen.findByText('Price updated');

@@ -26,6 +26,8 @@ export {
     dialogStickyChromeStyle,
 } from './styles';
 export type {HeaderVariant} from './styles';
+export {ReasonField, isReasonValid, REASON_MIN_LENGTH, REASON_MAX_LENGTH} from './ReasonField';
+export type {ReasonFieldProps} from './ReasonField';
 export {PriceDelta} from './PriceDelta';
 export type {PriceDeltaProps} from './PriceDelta';
 export {SummaryCard} from './SummaryCard';

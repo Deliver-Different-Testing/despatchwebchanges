@@ -61,6 +61,10 @@ public partial class AccessorialCharge
 
     public decimal? DriverPercentageRate { get; set; }
 
+    public decimal? DistanceOverMiles { get; set; }
+
+    public decimal? DistanceUpToMiles { get; set; }
+
     public virtual ICollection<AccessorialChargeGroupMember> AccessorialChargeGroupMembers { get; set; } = new List<AccessorialChargeGroupMember>();
 
     public virtual UnitType FreeAllowanceUnitType { get; set; }

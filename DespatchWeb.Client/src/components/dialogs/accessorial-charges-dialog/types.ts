@@ -56,6 +56,9 @@ export interface JobAccessorialChargeDto {
     createdBy?: string;
     created?: string;
     alwaysApply: boolean;
+    appliedByRule?: boolean;
+    distanceOverMiles?: number;
+    distanceUpToMiles?: number;
 }
 
 export interface JobAccessorialChargeCreateRequest {
@@ -71,6 +74,7 @@ export interface JobAccessorialChargeUpdateRequest {
     notes?: string;
     overrideAmount?: number;
     driverOverrideAmount?: number;
+    reason?: string;
 }
 
 export interface PortionJobInfo {

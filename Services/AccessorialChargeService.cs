@@ -1,6 +1,8 @@
 using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Accessorial;
+using DespatchWeb.Models.RequestModels;
+using DespatchWeb.Repositories;
 
 namespace DespatchWeb.Services;
 
@@ -45,6 +47,35 @@ public sealed class AccessorialChargeService(
         var staffInfo = await tenantInfoService.GetStaffInfoAsync();
         var userName = staffInfo?.Text ?? "Unknown";
 
+        AccessorialReasonEntry reasonEntry = null;
+        var overrideChanged = request.OverrideAmount != existing.OverrideAmount;
+        var driverOverrideChanged = request.DriverOverrideAmount != existing.DriverOverrideAmount;
+        if (overrideChanged || driverOverrideChanged)
+        {
+            var reasonProblem = PricingReason.Validate(request.Reason);
+            if (reasonProblem is not null)
+            {
+                throw new ArgumentException(reasonProblem);
+            }
+
+            var oldParts = new List<string>();
+            var newParts = new List<string>();
+            if (overrideChanged)
+            {
+                oldParts.Add($"{existing.Name}: {PricingJourney.FormatAmount(existing.OverrideAmount ?? existing.CalculatedAmount)}");
+                newParts.Add($"{existing.Name}: {PricingJourney.FormatAmount(request.OverrideAmount ?? calculatedAmount)}");
+            }
+
+            if (driverOverrideChanged)
+            {
+                oldParts.Add($"{existing.Name} driver: {PricingJourney.FormatAmount(existing.DriverOverrideAmount ?? existing.DriverCalculatedAmount)}");
+                newParts.Add($"{existing.Name} driver: {PricingJourney.FormatAmount(request.DriverOverrideAmount ?? driverCalculatedAmount)}");
+            }
+
+            reasonEntry = new AccessorialReasonEntry(existing.JobId, Truncate(string.Join("; ", oldParts)),
+                Truncate(string.Join("; ", newParts)), request.Reason, tenantInfoService.GetStaffIdOrNull());
+        }
+
         await repository.UpdateChargeAsync(
             jobAccessorialChargeId,
             calculatedAmount,
@@ -54,7 +85,8 @@ public sealed class AccessorialChargeService(
             request.InputValue,
             request.ItemCount,
             request.Notes,
-            userName);
+            userName,
+            reasonEntry);
 
         return updated with
         {
@@ -65,8 +97,32 @@ public sealed class AccessorialChargeService(
         };
     }
 
-    public Task DeleteChargeAsync(int jobAccessorialChargeId)
-        => repository.DeleteChargeAsync(jobAccessorialChargeId);
+    public async Task DeleteChargeAsync(int jobAccessorialChargeId, string reason)
+    {
+        var reasonProblem = PricingReason.Validate(reason);
+        if (reasonProblem is not null)
+        {
+            throw new ArgumentException(reasonProblem);
+        }
+
+        var existing = await repository.GetAppliedChargeWithDetailsAsync(jobAccessorialChargeId);
+        var reasonEntry = existing is null
+            ? null
+            : new AccessorialReasonEntry(existing.JobId,
+                Truncate($"{existing.Name}: {PricingJourney.FormatAmount(existing.OverrideAmount ?? existing.CalculatedAmount)}"),
+                "Removed", reason, tenantInfoService.GetStaffIdOrNull());
+
+        var staffInfo = await tenantInfoService.GetStaffInfoAsync();
+        await repository.DeleteChargeAsync(jobAccessorialChargeId, reasonEntry, staffInfo?.Text ?? "Unknown");
+    }
+
+    public async Task ReapplyRulesAsync(int jobId)
+    {
+        var staffInfo = await tenantInfoService.GetStaffInfoAsync();
+        await repository.ApplyDistanceRulesAsync(jobId, staffInfo?.Text ?? "Unknown", clearSuppressions: true);
+    }
+
+    private static string Truncate(string value) => value.Length <= 200 ? value : value[..200];
 
     public Task<decimal> GetJobAmountAsync(int jobId)
         => repository.GetJobAmountAsync(jobId);

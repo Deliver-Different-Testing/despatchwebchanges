@@ -28,6 +28,9 @@ const defaultProps: PriceBreakdownDialogProps = {
     onDeleteItem: vi.fn().mockResolvedValue(undefined),
 };
 
+const typeReason = (reason = 'Customer agreed') =>
+    fireEvent.change(screen.getByLabelText(/reason/i), {target: {value: reason}});
+
 const createMockProps = (overrides?: Partial<PriceBreakdownDialogProps>) =>
     createProps(defaultProps, overrides);
 
@@ -254,6 +257,7 @@ describe('PriceBreakdownDialog', () => {
             fireEvent.change(screen.getByLabelText(/item name/i), {target: {value: 'New Charge'}});
             fireEvent.change(screen.getByLabelText(/revenue amount/i), {target: {value: '50'}});
             fireEvent.change(screen.getByLabelText(/cost amount/i), {target: {value: '30'}});
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /add item/i}));
 
             await waitFor(() => {
@@ -293,6 +297,7 @@ describe('PriceBreakdownDialog', () => {
             fireEvent.click(screen.getAllByRole('button', {name: /^edit /i})[0]);
             const nameInput = screen.getByDisplayValue('Base Charge');
             fireEvent.change(nameInput, {target: {value: 'Updated Charge'}});
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /save changes/i}));
 
             await waitFor(() => {
@@ -312,10 +317,11 @@ describe('PriceBreakdownDialog', () => {
             expect(screen.getByText('Delete price item?')).toBeInTheDocument();
             expect(screen.getByText(/Base Charge.*will be removed/)).toBeInTheDocument();
 
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
 
             await waitFor(() => {
-                expect(onDeleteItem).toHaveBeenCalledWith(1, 100, false);
+                expect(onDeleteItem).toHaveBeenCalledWith(1, 100, false, 'Customer agreed');
             });
         });
 
@@ -341,10 +347,11 @@ describe('PriceBreakdownDialog', () => {
             renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem, isArchived: true})} />);
 
             fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
 
             await waitFor(() => {
-                expect(onDeleteItem).toHaveBeenCalledWith(1, 100, true);
+                expect(onDeleteItem).toHaveBeenCalledWith(1, 100, true, 'Customer agreed');
             });
         });
     });
@@ -357,6 +364,7 @@ describe('PriceBreakdownDialog', () => {
             renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem, showToast})} />);
 
             fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
 
             await waitFor(() => {
@@ -370,6 +378,7 @@ describe('PriceBreakdownDialog', () => {
             renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem, showToast})} />);
 
             fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
 
             await waitFor(() => {
@@ -384,6 +393,7 @@ describe('PriceBreakdownDialog', () => {
 
             fireEvent.click(screen.getByRole('button', {name: /add first item/i}));
             fireEvent.change(screen.getByLabelText(/item name/i), {target: {value: 'New Charge'}});
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /add item/i}));
 
             await waitFor(() => {
@@ -398,6 +408,7 @@ describe('PriceBreakdownDialog', () => {
 
             fireEvent.click(screen.getByRole('button', {name: /add first item/i}));
             fireEvent.change(screen.getByLabelText(/item name/i), {target: {value: 'New Charge'}});
+            typeReason();
             fireEvent.click(screen.getByRole('button', {name: /add item/i}));
 
             await waitFor(() => {
@@ -461,6 +472,7 @@ describe('PriceBreakdownDialog', () => {
             // With a name filled and cost cleared, submit becomes enabled
             fireEvent.change(screen.getByLabelText(/cost amount/i), {target: {value: ''}});
             fireEvent.change(screen.getByLabelText(/item name/i), {target: {value: 'Only Name'}});
+            typeReason();
             const submit = screen.getByRole('button', {name: /add item/i});
             expect(submit).toBeEnabled();
 
