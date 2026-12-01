@@ -379,6 +379,12 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdateSplitPricingBreakdown([FromBody] UpdateSplitPricingBreakdownRequest request)
     {
+        var reasonProblem = PricingReason.Validate(request.Reason);
+        if (reasonProblem is not null)
+        {
+            return BadRequest(reasonProblem);
+        }
+
         try
         {
             var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);

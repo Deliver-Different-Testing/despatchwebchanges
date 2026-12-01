@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Reflection;
 using DespatchWeb.Controllers;
 using DespatchWeb.Enums;
@@ -777,6 +777,7 @@ public class JobControllerTests : IDisposable
         var request = new UpdateSplitPricingBreakdownRequest
         {
             JobId = 1,
+            Reason = "Customer agreed price",
             ItemRevenues = [new SplitPricingItemRevenueUpdate { PricingBreakdownId = 1, Revenue = 200m }]
         };
 
@@ -792,7 +793,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task UpdateSplitPricingBreakdown_LockRejection_Returns409()
     {
-        var request = new UpdateSplitPricingBreakdownRequest { JobId = 1 };
+        var request = new UpdateSplitPricingBreakdownRequest { JobId = 1, Reason = "Customer agreed price" };
         _jobCommandRepositoryMock.UpdateSplitPricingBreakdownAsync(request)
             .Returns(Task.FromException(new InvalidOperationException("locked")));
 
@@ -810,7 +811,7 @@ public class JobControllerTests : IDisposable
         // AddEventAsync only looks up live TucJobs — calling it unconditionally for an archived
         // job throws after the price data has already been saved, turning a successful save into
         // a 500. Every sibling price action already guards this; this one must too.
-        var request = new UpdateSplitPricingBreakdownRequest { JobId = 1, IsArchived = true };
+        var request = new UpdateSplitPricingBreakdownRequest { JobId = 1, IsArchived = true, Reason = "Customer agreed price" };
 
         var controller = CreateController();
 
@@ -3846,6 +3847,17 @@ public class JobControllerTests : IDisposable
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SimpleRepriceJobManualAsync(null!);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ab")]
+    public async Task UpdateSplitPricingBreakdown_MissingOrShortReason_ReturnsBadRequest(string? reason)
+    {
+        var result = await CreateController().UpdateSplitPricingBreakdown(
+            new UpdateSplitPricingBreakdownRequest { JobId = 1, Reason = reason });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().UpdateSplitPricingBreakdownAsync(null!);
+    }
     [Fact]
     public async Task SimpleRepriceJobManual_ReasonOver200Characters_ReturnsBadRequest()
     {

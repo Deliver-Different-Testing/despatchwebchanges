@@ -1298,6 +1298,62 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_RecordsReasonRowOnLiveJourney()
+    {
+        SeedTwoLegSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            Reason = "Customer agreed price",
+            ItemRevenues = [new SplitPricingItemRevenueUpdate { PricingBreakdownId = 1, Revenue = 200.00m }]
+        });
+
+        _context.ChangeTracker.Clear();
+        var parent = await _context.TucJobs.SingleAsync(j => j.UcjbId == 100, TestContext.Current.CancellationToken);
+        var entry = Assert.Single(_context.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Customer agreed price", entry.Comments);
+        Assert.Equal((parent.UcjbAmount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), entry.NewValue);
+        Assert.Empty(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100));
+    }
+
+    [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_NoEdits_RecordsNoReasonRow()
+    {
+        SeedTwoLegSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            Reason = "Customer agreed price"
+        });
+
+        _context.ChangeTracker.Clear();
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+    }
+
+    [Fact]
+    public async Task UpdateSplitPricingBreakdownAsync_RecordsReasonRowOnArchiveJourney()
+    {
+        SeedTwoLegArchivedSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m, costAmount: 50.00m);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateSplitPricingBreakdownAsync(new UpdateSplitPricingBreakdownRequest
+        {
+            JobId = 100,
+            IsArchived = true,
+            Reason = "  Rebilled after dispute ",
+            ItemRevenues = [new SplitPricingItemRevenueUpdate { PricingBreakdownId = 1, Revenue = 200.00m }]
+        });
+
+        _context.ChangeTracker.Clear();
+        var entry = Assert.Single(_context.JobDeliveryJourneyArchives.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Rebilled after dispute", entry.Comments);
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.JobId == 100));
+    }
+    [Fact]
     public async Task UpdateSplitPricingBreakdownAsync_ItemRevenueForAnotherJobsCharge_LeavesItAlone()
     {
         SeedTwoLegSplitParent(100, 101, 102, itemAmount: 100.00m, shareA: 60m, shareB: 40m);

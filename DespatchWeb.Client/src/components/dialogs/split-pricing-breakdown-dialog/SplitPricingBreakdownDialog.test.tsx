@@ -1,4 +1,8 @@
-import React from 'react';
+
+const saveWithReason = (reason = 'Customer agreed price') => {
+    fireEvent.change(screen.getByLabelText(/reason/i), {target: {value: reason}});
+    fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+};import React from 'react';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {SplitPricingBreakdownDialog, type EditModeProps, type SplitModeProps} from './SplitPricingBreakdownDialog';
 import type {SplitPriceBreakdown, SplitPricingPreview} from '../../../types/splitJobs';
@@ -143,7 +147,7 @@ describe('SplitPricingBreakdownDialog', () => {
         />);
 
         fireEvent.change(screen.getByLabelText('Revenue for Base'), {target: {value: '200'}});
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
 
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
         expect(onSave.mock.calls[0][0]).toMatchObject({jobId: 4071, isArchived: true});
@@ -154,12 +158,31 @@ describe('SplitPricingBreakdownDialog', () => {
         expect(screen.getByRole('button', {name: /save & close/i})).toBeDisabled();
     });
 
+    it('Save & close stays disabled until a reason of 3+ characters is entered, and sends it trimmed', async () => {
+        const onSave = vi.fn().mockResolvedValue(undefined);
+        renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps({onSave})} />);
+
+        fireEvent.change(screen.getByLabelText('Revenue for Base'), {target: {value: '200'}});
+        expect(screen.getByRole('button', {name: /save & close/i})).toBeDisabled();
+
+        fireEvent.change(screen.getByLabelText(/reason/i), {target: {value: 'ab'}});
+        expect(screen.getByRole('button', {name: /save & close/i})).toBeDisabled();
+
+        saveWithReason('  Customer agreed price ');
+        await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+        expect(onSave.mock.calls[0][0]).toMatchObject({reason: 'Customer agreed price'});
+    });
+
+    it('does not ask for a reason until something changes', () => {
+        renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps()} />);
+        expect(screen.queryByLabelText(/reason/i)).not.toBeInTheDocument();
+    });
     it('editing an item revenue sends the new amount on save', async () => {
         const onSave = vi.fn().mockResolvedValue(undefined);
         renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps({onSave})} />);
 
         fireEvent.change(screen.getByLabelText('Revenue for Base'), {target: {value: '200'}});
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
 
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
         expect(onSave.mock.calls[0][0]).toMatchObject({
@@ -181,7 +204,7 @@ describe('SplitPricingBreakdownDialog', () => {
         // Resetting the cost also undoes the share sync, restoring the original 80/20 split.
         expect(screen.getByLabelText('Cost for Base, leg 201')).toHaveValue('25.6');
 
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
         expect(onSave.mock.calls[0][0].allocations).toContainEqual(
             expect.objectContaining({pricingBreakdownId: 1, legJobId: 201, resetCostOverride: true}),
@@ -193,7 +216,7 @@ describe('SplitPricingBreakdownDialog', () => {
         renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps({onSave})} />);
 
         fireEvent.change(screen.getByLabelText('Cost for Base, leg 201'), {target: {value: '5'}});
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
 
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
         expect(onSave.mock.calls[0][0].allocations).toContainEqual(
@@ -208,7 +231,7 @@ describe('SplitPricingBreakdownDialog', () => {
         fireEvent.click(screen.getAllByRole('button', {name: '80 / 20'})[0]); // Base row
         fireEvent.change(screen.getByLabelText('KT4071VA'), {target: {value: '60'}});
 
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
         const allocations = onSave.mock.calls[0][0].allocations;
@@ -297,7 +320,7 @@ describe('SplitPricingBreakdownDialog', () => {
         renderWithMantine(<SplitPricingBreakdownDialog {...createMockProps({onSave})} />);
 
         fireEvent.change(screen.getByLabelText('Name for Base'), {target: {value: 'Freight'}});
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
 
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
         expect(onSave.mock.calls[0][0].itemRevenues).toContainEqual(
@@ -313,7 +336,7 @@ describe('SplitPricingBreakdownDialog', () => {
         expect(screen.getByLabelText('Share % for KT4071VB')).toHaveValue('40');
         expect(screen.getByText('Shares total 100%')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', {name: /save & close/i}));
+        saveWithReason();
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
         const allocations = onSave.mock.calls[0][0].allocations;

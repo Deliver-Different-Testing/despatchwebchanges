@@ -2744,6 +2744,33 @@ public partial class JobRepository(
     /// </summary>
     public async Task UpdateSplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request)
     {
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var amountBefore = await GetLiveOrArchivedAmountAsync(request.JobId, request.IsArchived);
+            if (!await ApplySplitPricingBreakdownAsync(request))
+            {
+                return;
+            }
+
+            var amountAfter = await GetLiveOrArchivedAmountAsync(request.JobId, request.IsArchived);
+            StagePricingJourneyRow(request.JobId, request.IsArchived, "PricingChangeReason",
+                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), request.Reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+    }
+
+    private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>
+        archived
+            ? await Context.TucJobArchives.Where(j => j.UcjbId == jobId).Select(j => (decimal?)j.UcjbAmount).FirstOrDefaultAsync()
+            : await Context.TucJobs.Where(j => j.UcjbId == jobId).Select(j => (decimal?)j.UcjbAmount).FirstOrDefaultAsync();
+
+    private async Task<bool> ApplySplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request)
+    {
         var isArchived = request.IsArchived;
         if (!isArchived && !await IsLiveSplitParentAsync(request.JobId, isArchived: false))
         {
@@ -2759,7 +2786,7 @@ public partial class JobRepository(
 
         if (request.ItemRevenues.Count == 0 && request.Allocations.Count == 0)
         {
-            return;
+            return false;
         }
 
         var lockState = await GetSplitPricingLockStateAsync(request.JobId);
@@ -2966,6 +2993,7 @@ public partial class JobRepository(
         }
 
         await SetSplitParentAmountFromItemsAsync(request.JobId, isArchived);
+        return true;
     }
 
     public async Task<SwapPodJob> GetSwapPodJobAsync(string jobNumber) =>

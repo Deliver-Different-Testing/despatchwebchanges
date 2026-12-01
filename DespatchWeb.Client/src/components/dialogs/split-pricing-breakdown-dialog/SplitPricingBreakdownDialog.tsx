@@ -34,6 +34,8 @@ import {
     dialogSize,
     getMarginColor,
     PricingSummaryCards,
+    ReasonField,
+    isReasonValid,
 } from '../shared/mantine';
 import type {
     SplitPriceBreakdown,
@@ -237,6 +239,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
     const [costOverrideEdits, setCostOverrideEdits] = useState<CostOverrideEdits>({});
     const [openShareItemId, setOpenShareItemId] = useState<number | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [reason, setReason] = useState('');
     const [isAdding, setIsAdding] = useState(false);
     const [addName, setAddName] = useState('');
     const [addRevenue, setAddRevenue] = useState<number | ''>('');
@@ -438,6 +441,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
             await props.onSave({
                 jobId: props.breakdown.jobId,
                 isArchived: props.breakdown.isArchived ?? false,
+                reason: reason.trim(),
                 itemRevenues,
                 allocations,
             });
@@ -929,6 +933,12 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                 </DialogShell>
             )}
 
+            {canEdit && hasPendingEdits && (
+                <Box px="lg" py="md" style={{borderTop: '1px solid var(--mantine-color-gray-3)'}}>
+                    <ReasonField value={reason} onChange={setReason} disabled={isSaving}/>
+                </Box>
+            )}
+
             <Group
                 justify="space-between"
                 px="lg"
@@ -964,7 +974,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 onClick={isEdit ? handleSaveEdit : handleConfirmSplit}
                                 leftSection={<Icon lucide={isEdit ? CircleCheck : Split}/>}
                                 loading={isSaving}
-                                disabled={isEdit && !hasPendingEdits}
+                                disabled={isEdit && (!hasPendingEdits || !isReasonValid(reason))}
                                 miw={140}
                             >
                                 {isEdit ? 'Save & close' : 'Confirm & split'}
