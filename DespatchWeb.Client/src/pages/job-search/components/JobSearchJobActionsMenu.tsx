@@ -1,7 +1,7 @@
 import React from 'react';
 import {JobActionsMenu, type JobAction} from '../../../components/common/job-actions-menu/JobActionsMenu';
 import type {DispatchJob} from '../../../types/dispatchJob';
-import {isNetworkPartnerSession} from '../../../components/dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../../../components/dialogs/dispatch-dialog/dispatchSession';
 
 /**
  * Job-detail action menu for the React job search page, rendered as an overflow
@@ -29,7 +29,7 @@ export interface JobSearchJobActionsMenuProps {
 
 const ACTIONS: JobAction<JobSearchJobActionId>[] = [
     {id: 'accessorialCharges', label: 'Accessorial charges', icon: 'receipt_long',
-        available: job => !!job.accessorialChargeGroupId && !isNetworkPartnerSession()},
+        available: job => !!job.accessorialChargeGroupId && !isAgentScopedSession()},
     {id: 'attachments', label: 'Attachments', icon: 'cloud_upload',
         available: () => true},
     {id: 'printLabel', label: 'Print labels', icon: 'print',
@@ -43,7 +43,7 @@ const ACTIONS: JobAction<JobSearchJobActionId>[] = [
         // Invoiced/settled jobs are refused by the server pre-check (DispatchJob rows
         // don't carry a populated invoiced flag), which shows an explanatory popup.
         available: job => !job.isBulkJob && !job.preBook && !!job.isArchived && !!job.done
-            && !isNetworkPartnerSession()},
+            && !isAgentScopedSession()},
     {id: 'restore', label: 'Restore job', icon: 'undo',
         // Archived jobs live only in the archive tables; restore operates on live (tucJob)
         // rows, so restoring an archived job silently no-ops — don't offer it. A completed live job
@@ -59,10 +59,10 @@ const ACTIONS: JobAction<JobSearchJobActionId>[] = [
         available: job => !job.preBook && !job.isBulkJob && !job.locked && !job.invoiced},
     {id: 'split', label: 'Split job', icon: 'shuffle',
         // Archived jobs are refused by executeSplitJobFlow, so offering it would be a dead end.
-        available: job => !!job.allowSplit && !job.isArchived && !isNetworkPartnerSession()},
+        available: job => !!job.allowSplit && !job.isArchived && !isAgentScopedSession()},
     {id: 'unsplit', label: 'Unsplit job', icon: 'undo',
         available: job => !job.preBook && !job.locked && job.jobRelationshipTypeId === 8
-            && !isNetworkPartnerSession()},
+            && !isAgentScopedSession()},
 ];
 
 export const JobSearchJobActionsMenu: React.FC<JobSearchJobActionsMenuProps> = ({currentJob, onAction}) => (

@@ -1,3 +1,4 @@
+using DespatchWeb.Constants;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
@@ -203,6 +204,28 @@ public class JobRepositoryRestoreJobsTests : IAsyncDisposable
         var notes = await NoteTextsAsync(1);
         Assert.Contains("Agent Wrong Agent unassigned", notes);
         Assert.Contains("Network partner Proline Cabs unassigned", notes);
+    }
+
+    [Fact]
+    public async Task RestoreJobsAsync_ByStaff_KeepsAClientDriverJobOnItsAccount()
+    {
+        // A client driver job belongs to the customer's own fleet: clearing NpAgentId would drop it off their board.
+        await SeedAgentAssignedJobAsync(1, agentId: 7, npAgentId: null);
+        _context.TucAgents.Add(new TucAgent
+        {
+            UcagId = 9, UcagName = "Acme (Client Driver)", AgentKind = AgentKinds.ClientDriver, CreatedBy = "Test",
+            LastModifiedBy = "Test"
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await _context.TucJobs.Where(j => j.UcjbId == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.NpAgentId, 9), TestContext.Current.CancellationToken);
+
+        await CreateRepository().RestoreJobsAsync([1]);
+
+        var job = await ReloadAsync(1);
+        Assert.Null(job.AgentId);
+        Assert.Equal(9, job.NpAgentId);
+        Assert.DoesNotContain("Network partner Acme (Client Driver) unassigned", await NoteTextsAsync(1));
     }
 
     [Fact]

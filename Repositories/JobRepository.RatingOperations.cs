@@ -22,7 +22,7 @@ public partial class JobRepository
             .FirstOrDefaultAsync();
 
         ArgumentNullException.ThrowIfNull(jobDetails);
-        return jobDetails;
+        return jobDetails with { ExtraStopOffs = await CountLinkedStopsAsync(Context, jobId) };
     }
 
     /// <summary>
@@ -45,6 +45,12 @@ public partial class JobRepository
         return jobDetails;
     }
 
+    private const int LinkedStopRelationshipTypeId = 13;
+
+    private static Task<int> CountLinkedStopsAsync(DespatchContext context, int jobId) =>
+        context.TucJobs.CountAsync(j =>
+            j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopRelationshipTypeId && !j.UcjbVoid);
+
     /// <inheritdoc />
     public async Task<JobRatingDetailsDto> GetJobDetailsForRatingAsync(DespatchContext context, int jobId)
     {
@@ -65,7 +71,8 @@ public partial class JobRepository
         return jobDetails with
         {
             PrecomputedIsFromAddressAirport = isFromAirport,
-            PrecomputedIsToAddressAirport = isToAirport
+            PrecomputedIsToAddressAirport = isToAirport,
+            ExtraStopOffs = await CountLinkedStopsAsync(context, jobId)
         };
     }
 

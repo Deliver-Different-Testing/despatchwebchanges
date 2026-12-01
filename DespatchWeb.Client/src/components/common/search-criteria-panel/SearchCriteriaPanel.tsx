@@ -23,7 +23,7 @@ import classes from './SearchCriteriaPanel.module.css';
 import {Dayjs} from 'dayjs';
 import {DateRangePicker} from '../date-range-picker/DateRangePicker';
 import {ChipsAutocomplete} from './ChipsAutocomplete';
-import {isNetworkPartnerSession} from '../../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../../dialogs/dispatch-dialog/dispatchSession';
 import {ISuggestion} from '../../../types/interfaces/job.interface';
 
 /**
@@ -316,7 +316,7 @@ export const SearchCriteriaPanel: React.FC<SearchCriteriaPanelProps> = ({
                         </ActionIcon>
                     </Tooltip>
                     {/* Report exports carry tenant revenue — not the partner's business to pull. */}
-                    {!isNetworkPartnerSession() && (
+                    {!isAgentScopedSession() && (
                         <>
                             {/* The <span> keeps the tooltip reachable while the button is
                                 disabled — a disabled button fires no pointer events. */}

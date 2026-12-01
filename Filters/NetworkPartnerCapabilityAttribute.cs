@@ -65,11 +65,12 @@ public sealed class NetworkPartnerCapabilityAttribute(NpCapability capability) :
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var scope = context.HttpContext.RequestServices.GetRequiredService<IScopeProvider>().Scope;
-        if (scope?.IsNetworkPartner == true && !NetworkPartnerCapabilities.IsAllowed(Capability))
+        if (scope?.IsAgentScoped == true && !NetworkPartnerCapabilities.IsAllowed(Capability))
         {
             Log.Warning("NetworkPartnerCapability deny: {Capability} for {Method} {Path}",
                 Capability, context.HttpContext.Request.Method, context.HttpContext.Request.Path);
-            context.Result = new ObjectResult($"Partner accounts can't {Describe(Capability)}. Ask the dispatch team to do it.")
+            var who = scope.IsClientDriver ? "Client driver accounts" : "Partner accounts";
+            context.Result = new ObjectResult($"{who} can't {Describe(Capability)}. Ask the dispatch team to do it.")
             {
                 StatusCode = StatusCodes.Status403Forbidden
             };

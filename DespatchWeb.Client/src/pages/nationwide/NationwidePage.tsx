@@ -30,7 +30,7 @@ import {JobDetailsMount} from '../../components/common/job-details/JobDetailsMou
 import {ConfirmDialog} from '../../components/dialogs/confirm-dialog';
 import {DispatchDialog, type DispatchConfirmation} from '../../components/dialogs/dispatch-dialog';
 import {
-    isNetworkPartnerSession,
+    isAgentScopedSession,
     stopJobCountFor,
 } from '../../components/dialogs/dispatch-dialog/dispatchSession';
 import {executeDispatchConfirmation} from '../../components/dialogs/dispatch-dialog/executeDispatch';
@@ -783,7 +783,7 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
                     } as ISuggestion}
                     stopJobCount={stopJobCountFor(flightAgentJob.jobNo, flightAgentJob.relatedJobs)}
                     existingConNote={flightAgentJob.conNote}
-                    isNetworkPartner={isNetworkPartnerSession()}
+                    isNetworkPartner={isAgentScopedSession()}
                     onClose={closeDispatchDialog}
                     onDispatchCourier={handleDispatchCourier}
                     onSendToPartner={handleSendToPartner}

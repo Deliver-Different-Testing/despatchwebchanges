@@ -49,7 +49,7 @@ import {loadEffectiveAddressFormat, type EffectiveAddressFormat} from './address
 import {queryClient, queryKeys} from '../../api/queryClient';
 import {getNoteTypes} from '../../api/notesApi';
 import {DispatchDialog, type DispatchConfirmation} from '../dialogs/dispatch-dialog';
-import {isNetworkPartnerSession} from '../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../dialogs/dispatch-dialog/dispatchSession';
 import {assignAgentToJobs, assignNpAgentToJobs} from '../../api/dispatchExecutorApi';
 import {RestoreConfirmationDialog} from '../dialogs/restore-confirmation-dialog';
 import type {RestorePodImpactSummary} from '../dialogs/restore-confirmation-dialog';
@@ -984,7 +984,7 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
                         .map(j => ({id: j.id, jobNo: j.jobNo})),
                 }}
                 initialType="Courier"
-                isNetworkPartner={isNetworkPartnerSession()}
+                isNetworkPartner={isAgentScopedSession()}
                 onClose={closeBulkDispatch}
                 onDispatchCourier={handleBulkDispatchCourier}
                 onSendToPartner={handleBulkSendToPartner}

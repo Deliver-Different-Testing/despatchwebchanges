@@ -50,5 +50,5 @@ public sealed class FeatureVisibilityService(
     /// service needs no change.
     /// </summary>
     private static bool IsGated(int? clientTypeId) =>
-        clientTypeId == (int)Enums.ClientType.NetworkPartner;
+        clientTypeId is (int)Enums.ClientType.NetworkPartner or (int)Enums.ClientType.ClientDriver;
 }

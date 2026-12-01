@@ -37,6 +37,13 @@ public sealed record ScopeContext(
     public static readonly ScopeContext Unscoped = new(null, null, null);
 
     public bool IsNetworkPartner => ClientTypeId == (int)ClientType.NetworkPartner;
+    public bool IsClientDriver => ClientTypeId == (int)ClientType.ClientDriver;
+
+    /// <summary>
+    /// Fenced to <see cref="NpAgentId"/>: a network partner or a client driver (a customer dispatching its own
+    /// fleet). Use for row scope; keep <see cref="IsNetworkPartner"/> for NP-only features such as NP pay.
+    /// </summary>
+    public bool IsAgentScoped => IsNetworkPartner || IsClientDriver;
     public bool IsDfAdmin => ClientTypeId == (int)ClientType.DfrntAdmin;
     public bool IsConnectedTenant => ClientTypeId == (int)ClientType.ConnectedTenant;
     public bool IsTenant => ClientTypeId == (int)ClientType.Tenant;

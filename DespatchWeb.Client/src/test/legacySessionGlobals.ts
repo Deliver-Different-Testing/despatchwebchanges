@@ -10,7 +10,7 @@ const DEFAULTS: SessionContextDto = {
     timeZone: 'Europe/London', countryCode: null,
     // The server's answer is unknown by default, matching a missing serverConfig global.
     isUsTenant: undefined as unknown as boolean,
-    currencyCode: '', clientInternal: false, isNetworkPartner: false, visibleFeatures: null,
+    currencyCode: '', clientInternal: false, isNetworkPartner: false, isClientDriver: false, visibleFeatures: null,
     npMapCenter: null, tenantMapCenter: null, hubUrl: null,
 };
 
@@ -31,6 +31,7 @@ const FIELDS: Record<string, Field> = {
     Dispatcher: field('dispatcher', v => v ?? null),
     TimeZone: field('timeZone', v => v ?? null),
     IsNetworkPartner: field('isNetworkPartner', v => v === true),
+    IsClientDriver: field('isClientDriver', v => v === true),
     ClientInternal: field('clientInternal', v => v ?? false),
     VisibleFeatures: field('visibleFeatures', v => (Array.isArray(v) ? v : null)),
     CurrencyCode: field('currencyCode', v => v || ''),
