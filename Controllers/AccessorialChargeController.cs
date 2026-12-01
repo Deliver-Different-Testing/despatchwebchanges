@@ -114,6 +114,26 @@ public class AccessorialChargeController(IAccessorialChargeService accessorialCh
         }
     }
 
+    [HttpPost("ReapplyRules")]
+    [NetworkPartnerCapability(NpCapability.AccessorialCharges)]
+    public async Task<IActionResult> ReapplyRules(int jobId)
+    {
+        try
+        {
+            await accessorialChargeService.ReapplyRulesAsync(jobId);
+            return Json(new { success = true });
+        }
+        catch (JobNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error in {Controller}.{Action}", nameof(AccessorialChargeController), nameof(ReapplyRules));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
     [HttpDelete("Delete")]
     [NetworkPartnerCapability(NpCapability.AccessorialCharges)]
     public async Task<IActionResult> Delete(int jobAccessorialChargeId, string reason)

@@ -82,6 +82,57 @@ public class AccessorialChargeRepositoryReasonTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task DeleteChargeAsync_RuleAppliedCharge_WritesSuppressionOnce()
+    {
+        await SeedAsync(archived: false);
+        await using (var seed = _db.CreateContext())
+        {
+            await seed.JobAccessorialCharges.Where(c => c.JobAccessorialChargeId == 1)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.AppliedByRule, true), TestContext.Current.CancellationToken);
+        }
+
+        await using var context = _db.CreateContext();
+        await CreateRepository(context).DeleteChargeAsync(1,
+            new AccessorialReasonEntry(100, "Fuel: 10.00", "Removed", "Not needed here", 5), "np");
+
+        await using var check = _db.CreateContext();
+        var suppression = await check.JobAccessorialChargeSuppressions.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal((100, 1, "np", "Not needed here"),
+            (suppression.JobId, suppression.AccessorialChargeId, suppression.SuppressedBy, suppression.Reason));
+    }
+
+    [Fact]
+    public async Task DeleteChargeAsync_ManualCharge_WritesNoSuppression()
+    {
+        await SeedAsync(archived: false);
+        await using var context = _db.CreateContext();
+
+        await CreateRepository(context).DeleteChargeAsync(1,
+            new AccessorialReasonEntry(100, "Fuel: 10.00", "Removed", "Charged in error", 5), "np");
+
+        await using var check = _db.CreateContext();
+        Assert.Empty(await check.JobAccessorialChargeSuppressions.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ApplyDistanceRulesAsync_ManuallyRatedJob_ChangesNothing()
+    {
+        await using (var seed = _db.CreateContext())
+        {
+            seed.TucJobs.Add(new TucJob { UcjbId = 100, UcjbNumber = "J100", RatedManually = true });
+            seed.JobAccessorialChargeSuppressions.Add(new JobAccessorialChargeSuppression
+                { JobId = 100, AccessorialChargeId = 1, SuppressedByUtc = DateTime.UtcNow });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var context = _db.CreateContext();
+        await CreateRepository(context).ApplyDistanceRulesAsync(100, "np", clearSuppressions: true);
+
+        await using var check = _db.CreateContext();
+        Assert.Single(await check.JobAccessorialChargeSuppressions.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task UpdateChargeAsync_WithoutReasonEntry_WritesNoJourneyRow()
     {
         await SeedAsync(archived: false);

@@ -43,6 +43,7 @@ public class RateJobServiceBulkPriceTests : IDisposable
     private RateJobService CreateService() => new(
         _jobQueryRepositoryMock,
         _jobCommandRepositoryMock,
+        Substitute.For<IAccessorialChargeRepository>(),
         _httpClient,
         _tenantInfoServiceMock,
         _httpContextAccessorMock,

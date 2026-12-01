@@ -40,6 +40,9 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             DriverCalculatedAmount = jac.DriverCalculatedAmount,
             DriverOverrideAmount = jac.DriverOverrideAmount,
             CalculationOrder = jac.AccessorialCharge.CalculationOrder,
+            AppliedByRule = jac.AppliedByRule,
+            DistanceOverMiles = jac.AccessorialCharge.DistanceOverMiles,
+            DistanceUpToMiles = jac.AccessorialCharge.DistanceUpToMiles,
             Notes = jac.Notes,
             AddedAtStage = jac.AddedAtStage,
             CreatedBy = jac.CreatedBy,
@@ -147,9 +150,65 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
                     .SetProperty(jac => jac.LastModified, DateTime.UtcNow)
                     .SetProperty(jac => jac.LastModifiedBy, userName ?? "Unknown")));
 
-    public Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null) =>
-        WithReasonEntryAsync(reasonEntry, async () =>
-            await ChargeInScope(jobAccessorialChargeId).ExecuteDeleteAsync());
+    public async Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null,
+        string userName = null)
+    {
+        var ruleCharge = await ChargeInScope(jobAccessorialChargeId)
+            .Where(jac => jac.AppliedByRule)
+            .Select(jac => new { jac.JobId, jac.AccessorialChargeId })
+            .FirstOrDefaultAsync();
+
+        await WithReasonEntryAsync(reasonEntry, async () =>
+        {
+            var rowsDeleted = await ChargeInScope(jobAccessorialChargeId).ExecuteDeleteAsync();
+            if (rowsDeleted > 0 && ruleCharge is not null)
+            {
+                foreach (var stale in Context.ChangeTracker.Entries<JobAccessorialChargeSuppression>()
+                             .Where(e => e.State == EntityState.Added).ToList())
+                {
+                    stale.State = EntityState.Detached;
+                }
+
+                var alreadySuppressed = await Context.JobAccessorialChargeSuppressions.AnyAsync(s =>
+                    s.JobId == ruleCharge.JobId && s.AccessorialChargeId == ruleCharge.AccessorialChargeId);
+                if (!alreadySuppressed)
+                {
+                    Context.JobAccessorialChargeSuppressions.Add(new JobAccessorialChargeSuppression
+                    {
+                        JobId = ruleCharge.JobId,
+                        AccessorialChargeId = ruleCharge.AccessorialChargeId,
+                        SuppressedByUtc = DateTime.UtcNow,
+                        SuppressedBy = userName,
+                        Reason = reasonEntry?.Reason
+                    });
+                    await Context.SaveChangesAsync();
+                }
+            }
+
+            return rowsDeleted;
+        });
+    }
+
+    public async Task ApplyDistanceRulesAsync(int jobId, string userName, bool clearSuppressions = false)
+    {
+        if (Context.CurrentIsBranchScoped && !await Context.AllJobsVisibleAsync([jobId]))
+        {
+            throw new JobNotFoundException("Job not found.");
+        }
+
+        if (await Context.TucJobs.AnyAsync(j => j.UcjbId == jobId && j.RatedManually))
+        {
+            return;
+        }
+
+        if (clearSuppressions)
+        {
+            await Context.JobAccessorialChargeSuppressions.Where(s => s.JobId == jobId).ExecuteDeleteAsync();
+        }
+
+        await Context.Database.ExecuteSqlInterpolatedAsync(
+            $"EXEC dbo.DD_stpJob_ApplyDistanceAccessorials @JobId = {jobId}, @UserName = {userName ?? "System"}");
+    }
 
     private async Task WithReasonEntryAsync(AccessorialReasonEntry entry, Func<Task<int>> change)
     {

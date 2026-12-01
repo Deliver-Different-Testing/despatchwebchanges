@@ -112,7 +112,14 @@ public sealed class AccessorialChargeService(
                 Truncate($"{existing.Name}: {PricingJourney.FormatAmount(existing.OverrideAmount ?? existing.CalculatedAmount)}"),
                 "Removed", reason, tenantInfoService.GetStaffIdOrNull());
 
-        await repository.DeleteChargeAsync(jobAccessorialChargeId, reasonEntry);
+        var staffInfo = await tenantInfoService.GetStaffInfoAsync();
+        await repository.DeleteChargeAsync(jobAccessorialChargeId, reasonEntry, staffInfo?.Text ?? "Unknown");
+    }
+
+    public async Task ReapplyRulesAsync(int jobId)
+    {
+        var staffInfo = await tenantInfoService.GetStaffInfoAsync();
+        await repository.ApplyDistanceRulesAsync(jobId, staffInfo?.Text ?? "Unknown", clearSuppressions: true);
     }
 
     private static string Truncate(string value) => value.Length <= 200 ? value : value[..200];

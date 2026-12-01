@@ -571,11 +571,23 @@ public class AccessorialChargeServiceTests
         _repositoryMock.GetAppliedChargeWithDetailsAsync(1).Returns(new JobAccessorialChargeDto
             { JobId = 77, Name = "Fuel", CalculatedAmount = 10m, OverrideAmount = 12m });
         _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);
+        SetupStaffInfo("Test User");
 
         await CreateService().DeleteChargeAsync(1, "Charged in error");
 
         await _repositoryMock.Received(1).DeleteChargeAsync(1,
             Arg.Is<AccessorialReasonEntry?>(e => e != null && e.JobId == 77 && e.StaffId == 5
-                && e.OldValue == "Fuel: 12.00" && e.NewValue == "Removed" && e.Reason == "Charged in error"));
+                && e.OldValue == "Fuel: 12.00" && e.NewValue == "Removed" && e.Reason == "Charged in error"),
+            "Test User");
+    }
+
+    [Fact]
+    public async Task ReapplyRulesAsync_ClearsSuppressionsForTheJob()
+    {
+        SetupStaffInfo("Test User");
+
+        await CreateService().ReapplyRulesAsync(77);
+
+        await _repositoryMock.Received(1).ApplyDistanceRulesAsync(77, "Test User", true);
     }
 }

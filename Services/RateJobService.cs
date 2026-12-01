@@ -17,6 +17,7 @@ namespace DespatchWeb.Services;
 public sealed class RateJobService(
     IJobQueryRepository jobQueryRepository,
     IJobCommandRepository jobCommandRepository,
+    IAccessorialChargeRepository accessorialChargeRepository,
     HttpClient httpClient,
     ITenantInfoService infoService,
     IHttpContextAccessor contextAccessor,
@@ -49,6 +50,11 @@ public sealed class RateJobService(
                     jobDetails.JobId,
                     rateResult?.Rate ?? 0);
             }
+
+            if (jobDetails.JobType == JobType.Active)
+            {
+                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+            }
         }
         catch (Exception ex)
         {
@@ -72,6 +78,11 @@ public sealed class RateJobService(
 
             // Calculate final rate
             await jobCommandRepository.RateJobUsAsync(BuildRateJobUsDto(jobDetails, distanceResult));
+
+            if (jobDetails.IsPrebook != true)
+            {
+                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+            }
         }
         catch (Exception ex)
         {

@@ -9,7 +9,8 @@ public interface IAccessorialChargeRepository
     Task AddChargeAsync(int jobId, JobAccessorialChargeCreateRequest request, string userName);
     Task<JobAccessorialChargeDto> GetAppliedChargeWithDetailsAsync(int jobAccessorialChargeId);
     Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount, decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes, string userName, AccessorialReasonEntry reasonEntry = null);
-    Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null);
+    Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null, string userName = null);
+    Task ApplyDistanceRulesAsync(int jobId, string userName, bool clearSuppressions = false);
     Task<decimal> GetJobAmountAsync(int jobId);
     Task<IReadOnlyList<PortionJobInfoDto>> GetPortionJobsAsync(int parentJobId);
     Task<decimal> GetTotalAppliedChargesAsync(int jobId);
