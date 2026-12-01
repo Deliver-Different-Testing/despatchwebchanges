@@ -500,7 +500,7 @@ public sealed class RateJobService(
             Size = jobDetails.SizeId!.Value,
             DangerousGoods = jobDetails.DangerousGoods,
             TotalPallets = jobDetails.TotalPallets,
-            ExtraStopOffs = jobDetails.ExtraStopOffs,
+            ExtraStopOffs = distanceResult.IsFlight ? 0 : jobDetails.ExtraStopOffs,
             DryIceWeight = (int)jobDetails.DryIceWeight,
             PickupWaitTime = jobDetails.PickupWaitTime,
             DeliveryWaitTime = jobDetails.DeliveryWaitTime,
@@ -546,7 +546,8 @@ public sealed class RateJobService(
         {
             TotalMiles = 0,
             FromMiles = 0,
-            ToMiles = 0
+            ToMiles = 0,
+            IsFlight = isFlight
         };
 
         if (!isFlight)
