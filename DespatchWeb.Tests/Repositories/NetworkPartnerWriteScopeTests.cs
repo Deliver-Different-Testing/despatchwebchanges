@@ -232,6 +232,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
         { typeof(JobController), nameof(JobController.AddStopToJob), ScopedRecord.Job, "data.JobId" },
         { typeof(JobController), nameof(JobController.BulkUpdateReadStatus), ScopedRecord.Job, "data.JobIds" },
         { typeof(JobController), nameof(JobController.RepriceJobWithBaseAmount), ScopedRecord.Job, "data.JobId" },
+        { typeof(JobController), nameof(JobController.SetManualMiles), ScopedRecord.Job, "data.JobId" },
         { typeof(JobController), nameof(JobController.SendToPartner), ScopedRecord.Job, "request.JobId" },
         { typeof(JobController), nameof(JobController.GetPartnerRateForJob), ScopedRecord.Job, "request.JobId" },
         { typeof(JobController), nameof(JobController.AcceptPartnerRate), ScopedRecord.Job, "request.JobId" },

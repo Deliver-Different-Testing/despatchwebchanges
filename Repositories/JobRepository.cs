@@ -58,6 +58,7 @@ public partial class JobRepository(
     private readonly ITenantClock _clock = clock;
     private readonly IDbContextFactory<DespatchContext> _contextFactory = contextFactory;
     private readonly ITenantInfoService _infoService = infoService;
+    private const string BulkPriceUploadReason = "Bulk price upload";
 
     /// <summary>
     /// Updates pricing fields (amount, PPD, fuel, courier payment) for multiple jobs manually.
@@ -196,12 +197,16 @@ public partial class JobRepository(
 
                     if (priceChanged)
                     {
+                        var amountBeforeUpload = (decimal?)match.UcjbAmount;
                         match.UcjbAmount = Math.Round(d.Amount.Value, 4, MidpointRounding.AwayFromZero);
                         match.FuelSurchargeAmount = Math.Round(d.Fuel.Value, 4, MidpointRounding.AwayFromZero);
                         match.PpdexclusiveAmount = Math.Round(d.Ppd.Value, 4, MidpointRounding.AwayFromZero);
                         match.RawBaseAmount = match.UcjbAmount - match.FuelSurchargeAmount - match.PpdexclusiveAmount;
                         match.RatedManually = true;
                         jobsWithChangedPrices.Add(d.Id);
+                        StagePricingJourneyRow(d.Id, !dbDataDict.ContainsKey(d.Id), "PricingChangeReason",
+                            FormatAmountJourneyValue(amountBeforeUpload),
+                            FormatAmountJourneyValue((decimal?)match.UcjbAmount), BulkPriceUploadReason);
                         Log.Information("Job {DId} has price change - updating", d.Id);
                     }
                     else
@@ -276,6 +281,7 @@ public partial class JobRepository(
 
                 if (parentPriceChanged)
                 {
+                    var parentAmountBefore = (decimal?)parentJob.UcjbAmount;
                     parentJob.UcjbAmount = totalAmount;
                     parentJob.FuelSurchargeAmount = totalFuel;
                     parentJob.PpdexclusiveAmount = totalPpd;
@@ -284,6 +290,9 @@ public partial class JobRepository(
                     parentJob.RatedManually = true;
 
                     jobsWithChangedPrices.Add(x.Key);
+                    StagePricingJourneyRow(x.Key, !dbDataDict.ContainsKey(x.Key), "PricingChangeReason",
+                        FormatAmountJourneyValue(parentAmountBefore), FormatAmountJourneyValue(totalAmount),
+                        BulkPriceUploadReason);
                     Log.Information("Parent job {XKey} has price change - updating", x.Key);
                 }
                 else
@@ -1207,7 +1216,11 @@ public partial class JobRepository(
     /// <param name="viewModel">The charge details to add.</param>
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
-    public async Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false)
+    public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
+        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.ChildJobId, isArchived, viewModel.Reason,
+            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
+
+    private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
         try
         {
@@ -1371,7 +1384,11 @@ public partial class JobRepository(
         Context.PricingBreakdownArchives
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
-    public async Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false)
+    public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
+        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.JobId, isArchived, viewModel.Reason,
+            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
+
+    private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
         if (viewModel.JobId is null && viewModel.PrebookJobId is null)
         {
@@ -1445,7 +1462,12 @@ public partial class JobRepository(
     /// <param name="chargeId">The pricing breakdown ID to delete.</param>
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
-    public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false)
+    public Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
+        string reason = null) =>
+        WithPricingReasonAsync(jobId, isArchived, reason,
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived));
+
+    private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
     {
         if (isArchived)
         {
@@ -2515,26 +2537,7 @@ public partial class JobRepository(
             }
             else
             {
-                var rowsChanged = await Context.TucJobs
-                    .Where(j => j.UcjbId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcjbAmount, totalAmount));
-
-                if (rowsChanged == 0)
-                {
-                    rowsChanged = await Context.TucJobArchives
-                        .Where(j => j.UcjbId == data.JobId)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(j => j.RatedManually, true)
-                            .SetProperty(j => j.UcjbAmount, totalAmount));
-                }
-
-                if (rowsChanged == 0)
-                {
-                    throw new InvalidOperationException($"Job {data.JobId} not found");
-                }
-
+                await RepriceRegularOrArchivedWithReasonAsync(data, totalAmount);
                 await SyncBreakdownLinesToChildAmountAsync(data.JobId, totalAmount);
             }
 
@@ -2763,6 +2766,72 @@ public partial class JobRepository(
     /// </summary>
     public async Task UpdateSplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request)
     {
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var amountBefore = await GetLiveOrArchivedAmountAsync(request.JobId, request.IsArchived);
+            if (!await ApplySplitPricingBreakdownAsync(request))
+            {
+                return;
+            }
+
+            var amountAfter = await GetLiveOrArchivedAmountAsync(request.JobId, request.IsArchived);
+            StagePricingJourneyRow(request.JobId, request.IsArchived, "PricingChangeReason",
+                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), request.Reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+    }
+
+    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change)
+    {
+        if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
+        {
+            return await change();
+        }
+
+        T result = default;
+        var attempt = 0;
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            result = default;
+            if (attempt++ > 0)
+            {
+                foreach (var entry in Context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            result = await change();
+            var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
+            {
+                await transaction.CommitAsync();
+                return;
+            }
+
+            StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
+        return result;
+    }
+
+    private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>
+        archived
+            ? await Context.TucJobArchives.Where(j => j.UcjbId == jobId).Select(j => (decimal?)j.UcjbAmount).FirstOrDefaultAsync()
+            : await Context.TucJobs.Where(j => j.UcjbId == jobId).Select(j => (decimal?)j.UcjbAmount).FirstOrDefaultAsync();
+
+    private async Task<bool> ApplySplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request)
+    {
         var isArchived = request.IsArchived;
         if (!isArchived && !await IsLiveSplitParentAsync(request.JobId, isArchived: false))
         {
@@ -2778,7 +2847,7 @@ public partial class JobRepository(
 
         if (request.ItemRevenues.Count == 0 && request.Allocations.Count == 0)
         {
-            return;
+            return false;
         }
 
         var lockState = await GetSplitPricingLockStateAsync(request.JobId);
@@ -2985,6 +3054,7 @@ public partial class JobRepository(
         }
 
         await SetSplitParentAmountFromItemsAsync(request.JobId, isArchived);
+        return true;
     }
 
     public async Task<SwapPodJob> GetSwapPodJobAsync(string jobNumber) =>
@@ -5984,24 +6054,62 @@ public partial class JobRepository(
         return await suburbResolver.ResolveAsync(address.AddressLine5, address.AddressLine7);
     }
 
+    private async Task RepriceRegularOrArchivedWithReasonAsync(RepriceJobWithBaseAmountModel data, decimal totalAmount)
+    {
+        var rowsChanged = await RepriceRegularOrArchivedJobAsync(new SimpleRepriceJobModel
+        {
+            JobId = data.JobId, NewPrice = totalAmount, Reason = data.Reason
+        });
+
+        if (rowsChanged == 0)
+        {
+            throw new InvalidOperationException($"Job {data.JobId} not found");
+        }
+    }
+
     private async Task<int> RepriceRegularOrArchivedJobAsync(SimpleRepriceJobModel data)
     {
-        var rowsChanged = await Context.TucJobs
-            .Where(j => j.UcjbId == data.JobId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(j => j.RatedManually, true)
-                .SetProperty(j => j.UcjbAmount, data.NewPrice));
-
-        if (rowsChanged > 0)
+        var strategy = Context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            return rowsChanged;
-        }
+            await using var transaction = await Context.Database.BeginTransactionAsync();
 
-        return await Context.TucJobArchives
-            .Where(j => j.UcjbId == data.JobId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(j => j.RatedManually, true)
-                .SetProperty(j => j.UcjbAmount, data.NewPrice));
+            var live = await Context.TucJobs
+                .Where(j => j.UcjbId == data.JobId)
+                .Select(j => new { j.UcjbAmount })
+                .FirstOrDefaultAsync();
+            var archived = live is null
+                ? await Context.TucJobArchives
+                    .Where(j => j.UcjbId == data.JobId)
+                    .Select(j => new { j.UcjbAmount })
+                    .FirstOrDefaultAsync()
+                : null;
+
+            var current = live ?? archived;
+            if (current is null)
+            {
+                return 0;
+            }
+
+            var rowsChanged = live is not null
+                ? await Context.TucJobs
+                    .Where(j => j.UcjbId == data.JobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.RatedManually, true)
+                        .SetProperty(j => j.UcjbAmount, data.NewPrice))
+                : await Context.TucJobArchives
+                    .Where(j => j.UcjbId == data.JobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.RatedManually, true)
+                        .SetProperty(j => j.UcjbAmount, data.NewPrice));
+
+            StagePricingJourneyRow(data.JobId, live is null, "PricingChangeReason",
+                FormatAmountJourneyValue(current.UcjbAmount), FormatAmountJourneyValue(data.NewPrice), data.Reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return rowsChanged;
+        });
     }
 
     private async Task UpdateJobCouriersAsync(IReadOnlyList<JobManualPriceModel> data,

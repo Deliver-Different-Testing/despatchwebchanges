@@ -431,6 +431,10 @@ public partial class TucJob
 
     public decimal? TotalDistance { get; set; }
 
+    public string? TotalDistanceRouteKey { get; set; }
+
+    public bool TotalDistanceIsManual { get; set; }
+
     public int? DeliverByTimeZoneId { get; set; }
 
     public int? PickUpWindowMins { get; set; }

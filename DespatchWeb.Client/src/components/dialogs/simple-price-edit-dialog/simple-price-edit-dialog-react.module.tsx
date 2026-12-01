@@ -41,12 +41,12 @@ async function getJobGroup(jobId: number): Promise<IJobGroupDto> {
     return apiClient.get<IJobGroupDto>('job/Detail', { jobId });
 }
 
-async function repriceJobWithBaseAmount(jobId: number, isPrebook: boolean, baseAmount: number): Promise<number> {
-    return apiClient.post<number>('job/RepriceJobWithBaseAmount', { jobId, isPrebook, baseAmount });
+async function repriceJobWithBaseAmount(jobId: number, isPrebook: boolean, baseAmount: number, reason: string): Promise<number> {
+    return apiClient.post<number>('job/RepriceJobWithBaseAmount', { jobId, isPrebook, baseAmount, reason });
 }
 
-async function simpleRepriceJobManual(jobId: number, isPrebook: boolean, isBulk: boolean, newPrice: number): Promise<void> {
-    await apiClient.post('job/SimpleRepriceJobManual', { jobId, isPrebook, isBulk, newPrice });
+async function simpleRepriceJobManual(jobId: number, isPrebook: boolean, isBulk: boolean, newPrice: number, reason: string): Promise<void> {
+    await apiClient.post('job/SimpleRepriceJobManual', { jobId, isPrebook, isBulk, newPrice, reason });
 }
 
 async function loadChildJobs(jobId: number): Promise<ChildJobPrice[]> {
@@ -72,6 +72,7 @@ async function save(
     mode: PricingMode,
     amount: number,
     childUpdates: ChildPriceUpdate[],
+    reason: string,
 ): Promise<number> {
     const { jobId, isPrebook, isBulk } = payload;
     let savedAmount = 0;
@@ -79,9 +80,9 @@ async function save(
     if (mode === 'recalculate') {
         savedAmount = await applyRecalculatedJobRate(jobId, isPrebook);
     } else if (mode === 'base') {
-        savedAmount = await repriceJobWithBaseAmount(jobId, isPrebook, amount);
+        savedAmount = await repriceJobWithBaseAmount(jobId, isPrebook, amount, reason);
     } else if (mode === 'gross') {
-        await simpleRepriceJobManual(jobId, isPrebook, isBulk, amount);
+        await simpleRepriceJobManual(jobId, isPrebook, isBulk, amount, reason);
         savedAmount = amount;
     }
 
@@ -90,7 +91,7 @@ async function save(
     host.update(state => ({...state, saved: {mode, amount: savedAmount}}));
 
     await Promise.all(
-        childUpdates.map(c => simpleRepriceJobManual(c.jobId, c.isPrebook, c.isBulkJob, c.newPrice))
+        childUpdates.map(c => simpleRepriceJobManual(c.jobId, c.isPrebook, c.isBulkJob, c.newPrice, reason))
     );
 
     return savedAmount;
@@ -109,7 +110,7 @@ const host = createDialogHost<SimplePriceEditPayload, PriceEditResult | null>({
             childJobs={payload.childJobs}
             readOnly={payload.readOnly}
             onClose={() => close(payload.saved ?? null)}
-            onSubmit={(mode, amount, childUpdates) => save(payload, mode, amount, childUpdates)}
+            onSubmit={(mode, amount, childUpdates, reason) => save(payload, mode, amount, childUpdates, reason)}
             showToast={showToast}
         />
     ),

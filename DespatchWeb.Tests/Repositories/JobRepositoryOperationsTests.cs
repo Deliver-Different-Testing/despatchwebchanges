@@ -389,6 +389,32 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task UpdateManualPriceAsync_PriceChanged_RecordsBulkUploadReason()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(new TucJob
+            {
+                UcjbId = 100, UcjbNumber = "JOB100", UcjbAmount = 120m,
+                FuelSurchargeAmount = 0m, PpdexclusiveAmount = 0m, UcjbLocked = false
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().UpdateManualPriceAsync([
+            new JobManualPriceModel
+            {
+                Id = 100, Amount = 150m, Fuel = 0m, Ppd = 0m,
+                CourierPayment = 0m, CourierFuel = 0m, CourierBonus = 0m
+            }
+        ]);
+
+        await using var verifyContext = CreateContext();
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100 && j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Bulk price upload", entry.Comments);
+    }
+
+    [Fact]
     public async Task UpdateManualPriceAsync_JobNotFound_IsExcludedFromReturnedSet()
     {
         // A job that does not exist in either job table must NOT be reported as updated, so the
@@ -590,7 +616,7 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         }
 
         var repository = CreateRepository();
-        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 150m };
+        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 150m, Reason = " Customer agreed price " };
 
         // Act
         await repository.SimpleRepriceJobManualAsync(data);
@@ -600,6 +626,12 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         var job = await verifyContext.TucJobs.FindAsync([100], TestContext.Current.CancellationToken);
         Assert.Equal(150m, job!.UcjbAmount);
         Assert.True(job.RatedManually);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100));
+        Assert.Equal("PricingChangeReason", entry.FieldName);
+        Assert.Equal("50.00", entry.OldValue);
+        Assert.Equal("150.00", entry.NewValue);
+        Assert.Equal("Customer agreed price", entry.Comments);
     }
 
     [Fact]
@@ -619,7 +651,7 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         }
 
         var repository = CreateRepository();
-        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 200m };
+        var data = new SimpleRepriceJobModel { JobId = 100, NewPrice = 200m, Reason = "Rebilled after dispute" };
 
         // Act
         await repository.SimpleRepriceJobManualAsync(data);
@@ -629,6 +661,11 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         var job = await verifyContext.TucJobArchives.FindAsync([100], TestContext.Current.CancellationToken);
         Assert.Equal(200m, job!.UcjbAmount);
         Assert.True(job.RatedManually);
+
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneyArchives.Where(j => j.JobId == 100));
+        Assert.Equal("PricingChangeReason", entry.FieldName);
+        Assert.Equal("Rebilled after dispute", entry.Comments);
+        Assert.Empty(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100));
     }
 
     [Fact]

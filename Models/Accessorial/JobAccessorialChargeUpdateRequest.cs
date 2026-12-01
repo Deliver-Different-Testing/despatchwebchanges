@@ -7,4 +7,5 @@ public sealed class JobAccessorialChargeUpdateRequest
     public string Notes { get; init; }
     public decimal? OverrideAmount { get; init; }
     public decimal? DriverOverrideAmount { get; init; }
+    public string Reason { get; init; }
 }

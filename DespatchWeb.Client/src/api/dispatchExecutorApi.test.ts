@@ -225,10 +225,10 @@ describe('dispatchExecutorApi', () => {
         it('should call apiClient.post with pricing data in body', async () => {
             mockApiClient.post.mockResolvedValueOnce(undefined);
 
-            await simpleRepriceJobManual(60, true, false, 200);
+            await simpleRepriceJobManual(60, true, false, 200, 'Customer agreed price');
 
             expect(mockApiClient.post).toHaveBeenCalledWith('job/SimpleRepriceJobManual', {
-                jobId: 60, isPrebook: true, isBulk: false, newPrice: 200,
+                jobId: 60, isPrebook: true, isBulk: false, newPrice: 200, reason: 'Customer agreed price',
             });
         });
     });
@@ -237,10 +237,10 @@ describe('dispatchExecutorApi', () => {
         it('should call apiClient.post and return the new price', async () => {
             mockApiClient.post.mockResolvedValueOnce(175.25);
 
-            const result = await repriceJobWithBaseAmount(70, false, 100);
+            const result = await repriceJobWithBaseAmount(70, false, 100, 'Customer agreed price');
 
             expect(mockApiClient.post).toHaveBeenCalledWith('job/RepriceJobWithBaseAmount', {
-                jobId: 70, isPrebook: false, baseAmount: 100,
+                jobId: 70, isPrebook: false, baseAmount: 100, reason: 'Customer agreed price',
             });
             expect(result).toBe(175.25);
         });

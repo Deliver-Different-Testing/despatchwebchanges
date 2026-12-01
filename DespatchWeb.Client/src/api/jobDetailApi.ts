@@ -214,6 +214,17 @@ export function applyJobRate(jobId: number, isPrebook: boolean): Promise<void> {
     });
 }
 
+export interface SetManualMilesResult {
+    rate: number;
+    /** The price was set by hand, so it was not recalculated from the new miles. */
+    priceLocked: boolean;
+}
+
+/** Sets the miles a job is priced on (null reverts to the calculated route) and re-rates it. */
+export function setManualMiles(jobId: number, miles: number | null, reason: string): Promise<SetManualMilesResult> {
+    return apiClient.post<SetManualMilesResult>('job/SetManualMiles', {jobId, miles, reason});
+}
+
 // ── POD Operations ──────────────────────────────────────────────────
 
 export function updatePodDetails(data: UpdatePodDetailsRequest): Promise<void> {

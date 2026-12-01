@@ -38,6 +38,7 @@ import {MetricsGrid} from './components/MetricsGrid';
 import {RateAcceptanceBanner} from './components/RateAcceptanceBanner';
 import {AddressSection} from './components/AddressSection';
 import {TotalDistance} from './components/TotalDistance';
+import JobRelationshipType from '../../../types/enums/job-relationship-type.enum';
 import {FlightInformation} from './components/FlightInformation';
 import {AgentInformation} from './components/AgentInformation';
 import {JobFieldsSection} from './components/JobFieldsSection';
@@ -310,6 +311,16 @@ export function JobDetails({config}: JobDetailsProps) {
         onRelatedJobChange?.(targetJobId);
     }, [sortedRelatedJobs, onRelatedJobChange]);
 
+    // Miles are only corrected on a live US job that prices itself: not partner mirrors, prebooks, bulk
+    // parents or split legs (a leg's miles come from the split).
+    const canEditMiles = isUsCustomer
+        && !isNetworkPartnerSession()
+        && !job.isPartnerJob
+        && !job.preBook
+        && !job.isBulkJob
+        && !job.isArchived
+        && job.jobRelationshipTypeId !== JobRelationshipType.SplitChild;
+
     // All job action handlers
     const actions = useJobActions({
         job,
@@ -553,6 +564,8 @@ export function JobDetails({config}: JobDetailsProps) {
                         distance={job.distance}
                         isUsCustomer={isUsCustomer}
                         visible={isFieldVisible('totalMiles')}
+                        isManual={job.distanceIsManual}
+                        onEdit={canEditMiles ? actions.handleEditMilesClick : undefined}
                     />
 
                     {isEditMode && (

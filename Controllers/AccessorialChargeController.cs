@@ -73,6 +73,10 @@ public class AccessorialChargeController(IAccessorialChargeService accessorialCh
             var updated = await accessorialChargeService.UpdateChargeAsync(jobAccessorialChargeId, request);
             return Json(updated);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (Exception ex)
         {
             Log.Error(ex, "Error in {Controller}.{Action}", nameof(AccessorialChargeController), nameof(Update));
@@ -110,14 +114,39 @@ public class AccessorialChargeController(IAccessorialChargeService accessorialCh
         }
     }
 
-    [HttpDelete("Delete")]
+    [HttpPost("ReapplyRules")]
+    [RequireScope(ScopedRecord.Job, "jobId")]
     [NetworkPartnerCapability(NpCapability.AccessorialCharges)]
-    public async Task<IActionResult> Delete(int jobAccessorialChargeId)
+    public async Task<IActionResult> ReapplyRules(int jobId)
     {
         try
         {
-            await accessorialChargeService.DeleteChargeAsync(jobAccessorialChargeId);
+            await accessorialChargeService.ReapplyRulesAsync(jobId);
             return Json(new { success = true });
+        }
+        catch (JobNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error in {Controller}.{Action}", nameof(AccessorialChargeController), nameof(ReapplyRules));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
+    [HttpDelete("Delete")]
+    [NetworkPartnerCapability(NpCapability.AccessorialCharges)]
+    public async Task<IActionResult> Delete(int jobAccessorialChargeId, string reason)
+    {
+        try
+        {
+            await accessorialChargeService.DeleteChargeAsync(jobAccessorialChargeId, reason);
+            return Json(new { success = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
         }
         catch (Exception ex)
         {

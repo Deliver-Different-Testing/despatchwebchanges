@@ -144,11 +144,11 @@ describe('AccessorialChargesApiService', () => {
         it('should call apiClient.delete with correct params', async () => {
             mockApiClient.delete.mockResolvedValueOnce(undefined);
 
-            await accessorialChargesApi.deleteCharge(101);
+            await accessorialChargesApi.deleteCharge(101, 'Customer agreed');
 
             expect(mockApiClient.delete).toHaveBeenCalledWith(
                 'AccessorialCharge/Delete',
-                { params: { jobAccessorialChargeId: 101 } }
+                { params: { jobAccessorialChargeId: 101, reason: 'Customer agreed' } }
             );
         });
 
@@ -157,8 +157,22 @@ describe('AccessorialChargesApiService', () => {
             mockApiClient.delete.mockRejectedValueOnce(error);
 
             await expect(
-                accessorialChargesApi.deleteCharge(101)
+                accessorialChargesApi.deleteCharge(101, 'Customer agreed')
             ).rejects.toEqual(error);
+        });
+    });
+
+    describe('reapplyRules', () => {
+        it('should post the job id to the ReapplyRules endpoint', async () => {
+            mockApiClient.post.mockResolvedValueOnce(undefined);
+
+            await accessorialChargesApi.reapplyRules(123);
+
+            expect(mockApiClient.post).toHaveBeenCalledWith(
+                'AccessorialCharge/ReapplyRules',
+                {},
+                { params: { jobId: 123 } }
+            );
         });
     });
 

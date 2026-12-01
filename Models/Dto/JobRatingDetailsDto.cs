@@ -51,6 +51,10 @@ public record JobRatingDetailsDto
     public bool? IsPrebook { get; init; }
     
     public bool CalculateDimsOncePerJob { get; init; }
+
+    public decimal? StoredTotalDistance { get; init; }
+    public string? StoredTotalDistanceRouteKey { get; init; }
+    public bool TotalDistanceIsManual { get; init; }
     public decimal? PreviousRate { get; init; }
 
     /// <summary>

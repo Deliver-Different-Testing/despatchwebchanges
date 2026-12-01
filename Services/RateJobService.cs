@@ -17,6 +17,7 @@ namespace DespatchWeb.Services;
 public sealed class RateJobService(
     IJobQueryRepository jobQueryRepository,
     IJobCommandRepository jobCommandRepository,
+    IAccessorialChargeRepository accessorialChargeRepository,
     HttpClient httpClient,
     ITenantInfoService infoService,
     IHttpContextAccessor contextAccessor,
@@ -49,6 +50,11 @@ public sealed class RateJobService(
                     jobDetails.JobId,
                     rateResult?.Rate ?? 0);
             }
+
+            if (jobDetails.JobType == JobType.Active)
+            {
+                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+            }
         }
         catch (Exception ex)
         {
@@ -72,6 +78,11 @@ public sealed class RateJobService(
 
             // Calculate final rate
             await jobCommandRepository.RateJobUsAsync(BuildRateJobUsDto(jobDetails, distanceResult));
+
+            if (jobDetails.IsPrebook != true)
+            {
+                await accessorialChargeRepository.ApplyDistanceRulesAsync(jobDetails.JobId, "System");
+            }
         }
         catch (Exception ex)
         {
@@ -270,7 +281,8 @@ public sealed class RateJobService(
                                 {
                                     JobId = data.Id,
                                     IsPrebook = true,
-                                    BaseAmount = baseAmount
+                                    BaseAmount = baseAmount,
+                                    Reason = "Bulk price upload"
                                 });
                         }
                         catch (Exception ex)
@@ -456,7 +468,11 @@ public sealed class RateJobService(
                 PickupLong = jobDetails.PickupLong,
                 DeliveryLat = jobDetails.DeliveryLat,
                 DeliveryLong = jobDetails.DeliveryLong,
-                IsFlightSpeed = jobDetails.IsFlightSpeed
+                IsFlightSpeed = jobDetails.IsFlightSpeed,
+                StoredMiles = jobDetails.IsPrebook == true ? null : jobDetails.StoredTotalDistance,
+                StoredRouteKey = jobDetails.StoredTotalDistanceRouteKey,
+                StoredMilesAreManual = jobDetails.TotalDistanceIsManual,
+                CanStoreMiles = jobDetails.IsPrebook != true
             }
         );
     }
@@ -477,6 +493,8 @@ public sealed class RateJobService(
             TotalMiles = (decimal)distanceResult.TotalMiles,
             FromMiles = (decimal)distanceResult.FromMiles,
             ToMiles = (decimal)distanceResult.ToMiles,
+            MilesRouteKey = distanceResult.RouteKey,
+            MilesMeasured = distanceResult.Measured,
             Weight = jobDetails.Weight.HasValue ? (int)jobDetails.Weight : 0,
             Booked = jobDetails.BookedDate,
             Size = jobDetails.SizeId!.Value,
@@ -533,11 +551,7 @@ public sealed class RateJobService(
 
         if (!isFlight)
         {
-            result.TotalMiles = await CalculateRoadDistance(
-                request.PickupLat,
-                request.PickupLong,
-                request.DeliveryLat,
-                request.DeliveryLong);
+            await ApplyRoadDistanceAsync(request, result);
         }
         else
         {
@@ -573,6 +587,29 @@ public sealed class RateJobService(
         }
 
         return result;
+    }
+
+    private async Task ApplyRoadDistanceAsync(JobRateRequest request, JobRateResult result)
+    {
+        var routeKey = PricingMilesRouteKey.Compute(
+            request.PickupLat ?? 0, request.PickupLong ?? 0, request.DeliveryLat ?? 0, request.DeliveryLong ?? 0);
+
+        var canReuseStored = request.StoredMiles.HasValue &&
+                             (request.StoredMilesAreManual ||
+                              (request.StoredMiles > 0 && request.StoredRouteKey == routeKey));
+        if (canReuseStored)
+        {
+            result.TotalMiles = (double)request.StoredMiles!.Value;
+            return;
+        }
+
+        result.TotalMiles = await CalculateRoadDistance(
+            request.PickupLat, request.PickupLong, request.DeliveryLat, request.DeliveryLong);
+        if (request.CanStoreMiles && result.TotalMiles > 0)
+        {
+            result.RouteKey = routeKey;
+            result.Measured = true;
+        }
     }
 
     /// <inheritdoc />

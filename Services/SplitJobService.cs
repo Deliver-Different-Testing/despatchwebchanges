@@ -850,7 +850,8 @@ public class SplitJobService(
                 .Where(j => j.UcjbId == leg.Job.UcjbId)
                 .ExecuteUpdateAsync(j => j
                     .SetProperty(x => x.RatedManually, false)
-                    .SetProperty(x => x.TotalDistance, distance), ct);
+                    .SetProperty(x => x.TotalDistance, distance)
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
         }
 
         Log.Information(
@@ -1385,7 +1386,8 @@ public class SplitJobService(
                     .SetProperty(x => x.UcjbAmount, expected.Amount)
                     .SetProperty(x => x.FuelSurchargeAmount, expected.Fuel)
                     .SetProperty(x => x.CourierPayment, expected.Cost)
-                    .SetProperty(x => x.TotalDistance, expected.Distance), ct);
+                    .SetProperty(x => x.TotalDistance, expected.Distance)
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
         }
         catch (Exception ex)
         {

@@ -9,6 +9,7 @@ export function createAccessorialChargesApiMock() {
             addCharges: vi.fn(),
             updateCharge: vi.fn(),
             deleteCharge: vi.fn(),
+            reapplyRules: vi.fn(),
         },
     };
 }

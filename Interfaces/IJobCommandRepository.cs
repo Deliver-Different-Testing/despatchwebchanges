@@ -57,7 +57,7 @@ public interface IJobCommandRepository
     Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false);
 
     /// <returns>False when no charge with that id belongs to the job, so nothing was deleted.</returns>
-    Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false);
+    Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false, string reason = null);
     Task UpdateSplitPricingBreakdownAsync(UpdateSplitPricingBreakdownRequest request);
 
     Task UpdateJobWeightAsync(int jobId, decimal weight);
@@ -106,6 +106,12 @@ public interface IJobCommandRepository
     Task UpdateUrgentJobRateAsync(int jobId, decimal rate, JobType jobType, string? pricingBreakdown = null);
 
     Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually);
+
+    /// <summary>
+    /// Records staff-entered pricing miles on a job (or reverts to calculated miles when
+    /// <paramref name="miles"/> is null) and writes a journey entry carrying the reason. Does not re-rate.
+    /// </summary>
+    Task SetManualMilesAsync(int jobId, decimal? miles, string reason);
     Task SimpleRepriceJobManualAsync(SimpleRepriceJobModel data);
     Task<decimal> RepriceJobWithBaseAmountAsync(RepriceJobWithBaseAmountModel data);
     Task AssignCourierToJobAsync(IReadOnlyList<int> jobIds, int courierId);

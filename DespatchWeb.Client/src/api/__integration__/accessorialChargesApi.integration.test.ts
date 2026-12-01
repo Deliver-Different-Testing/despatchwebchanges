@@ -231,7 +231,7 @@ describe('accessorialChargesApi integration', () => {
                 })
             );
 
-            await accessorialChargesApi.deleteCharge(101);
+            await accessorialChargesApi.deleteCharge(101, 'Customer agreed');
 
             expect(capturedUrl).toContain('jobAccessorialChargeId=101');
         });
@@ -244,7 +244,7 @@ describe('accessorialChargesApi integration', () => {
             );
 
             await expect(
-                accessorialChargesApi.deleteCharge(999)
+                accessorialChargesApi.deleteCharge(999, 'Customer agreed')
             ).rejects.toMatchObject({ status: 404 });
         });
     });

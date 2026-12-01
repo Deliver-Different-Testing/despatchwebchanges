@@ -54,7 +54,10 @@ public static partial class JobMappings
             ClientDiscount = job.UcjbClient != null ? job.UcjbClient.Discount : 0,
             Cubic = job.TucJobItemJobs.Where(i => (i.ItemStatus ?? 0) == 0).Sum(i => i.Cubic),
             IsManuallyRated = job.RatedManually,
-            CalculateDimsOncePerJob = job.DimensionsType == 2
+            CalculateDimsOncePerJob = job.DimensionsType == 2,
+            StoredTotalDistance = job.TotalDistance,
+            StoredTotalDistanceRouteKey = job.TotalDistanceRouteKey,
+            TotalDistanceIsManual = job.TotalDistanceIsManual
         };
 
     /// <summary>
