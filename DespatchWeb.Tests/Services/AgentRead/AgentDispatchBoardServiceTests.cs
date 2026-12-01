@@ -6,15 +6,18 @@ using DespatchWeb.Models;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models.Response;
 using DespatchWeb.Services.AgentRead;
-using Microsoft.Extensions.Logging;
+using DespatchWeb.Tests.Infrastructure;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Services.AgentRead;
 
 // Parity with dfrntmcp prototype-ts/proposed/dispatch_board (dispatch_board.test.ts).
-public class AgentDispatchBoardServiceTests
+[Collection(SerilogGlobalLoggerCollection.Name)]
+public class AgentDispatchBoardServiceTests : IDisposable
 {
+    public void Dispose() => _logs.Dispose();
+
     private static readonly JsonObject Fixture = AgentFixture.Load("dispatch_board");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -22,13 +25,13 @@ public class AgentDispatchBoardServiceTests
     private readonly ICourierRepository _couriers = Substitute.For<ICourierRepository>();
     private readonly IDfrntViewsRepository _views = Substitute.For<IDfrntViewsRepository>();
     private readonly ITenantInfoService _tenant = Substitute.For<ITenantInfoService>();
-    private readonly ILogger<AgentDispatchBoardService> _logger = Substitute.For<ILogger<AgentDispatchBoardService>>();
+    private readonly LogCapture _logs = new();
     private readonly AgentDispatchBoardService _service;
     private const string Secret = "Server=prod-db;Password=hunter2";
 
     public AgentDispatchBoardServiceTests()
     {
-        _service = new AgentDispatchBoardService(_jobs, _couriers, _views, _tenant, _logger);
+        _service = new AgentDispatchBoardService(_jobs, _couriers, _views, _tenant);
         var index = Fixture["jobIndex"]!;
         _jobs.JobListAsync(default!, default, default, default, default!, default, default).ReturnsForAnyArgs(new JobSearchResult
         {
@@ -123,7 +126,7 @@ public class AgentDispatchBoardServiceTests
         var o = await _service.GetAsync(new DispatchBoardRequest(ViewIds: [12]));
 
         Assert.DoesNotContain("hunter2", o.ToJsonString());
-        Assert.Equal(4, _logger.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "Log"));
+        Assert.Equal(4, _logs.Events.Count);
     }
 
     [Fact]

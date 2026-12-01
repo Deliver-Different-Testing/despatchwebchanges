@@ -1,4 +1,5 @@
 #nullable enable
+using Serilog;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using DespatchWeb.Enums;
@@ -31,8 +32,7 @@ public interface IAgentDriverDayService
 public sealed class AgentDriverDayService(
     ICourierRepository couriers,
     IDfrntViewsRepository views,
-    ITenantInfoService tenant,
-    ILogger<AgentDriverDayService> logger) : IAgentDriverDayService
+    ITenantInfoService tenant) : IAgentDriverDayService
 {
     public const int DefaultMaxDrivers = 200;
     private const int PageSize = 100;
@@ -127,7 +127,7 @@ public sealed class AgentDriverDayService(
         }
         catch (InvalidListQueryException e)
         {
-            logger.LogWarning(e, "driver_day: a list query was rejected");
+            Log.Warning(e, "driver_day: a list query was rejected");
             throw new AgentReadException("One of the driver lists rejected the search or filter; simplify search and fleet and try again.");
         }
     }
@@ -164,7 +164,7 @@ public sealed class AgentDriverDayService(
         }
         catch (Exception e) when (e is not OperationCanceledException and not InvalidListQueryException)
         {
-            logger.LogError(e, "driver_day: the {List} read failed", label);
+            Log.Error(e, "driver_day: the {List} read failed", label);
             warnings.Add($"{label} failed (see the server log). {consequence}");
             return null;
         }
@@ -195,7 +195,7 @@ public sealed class AgentDriverDayService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "driver_day: the board read failed");
+            Log.Error(e, "driver_day: the board read failed");
             warnings.Add("board read failed (see the server log). What each driver is carrying is unknown, not zero.");
             return (false, null, "not read");
         }

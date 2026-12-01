@@ -7,7 +7,7 @@ using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Models.Response;
 using DespatchWeb.Services.AgentRead;
-using Microsoft.Extensions.Logging;
+using DespatchWeb.Tests.Infrastructure;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -15,8 +15,11 @@ namespace DespatchWeb.Tests.Services.AgentRead;
 
 // Parity with dfrntmcp prototype-ts/proposed/driver_day (driver_day.test.ts). The prototype read the wire JSON of the
 // three POST screens; the typed reads carry a courier id on every compliance row and name minutes as minutes.
-public partial class AgentDriverDayServiceTests
+[Collection(SerilogGlobalLoggerCollection.Name)]
+public partial class AgentDriverDayServiceTests : IDisposable
 {
+    public void Dispose() => _logs.Dispose();
+
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-08-27T14:20:00+12:00", CultureInfo.InvariantCulture);
     private static readonly JsonObject Fixture = AgentFixture.Load("driver_day");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -27,7 +30,7 @@ public partial class AgentDriverDayServiceTests
     private readonly ICourierRepository _couriers = Substitute.For<ICourierRepository>();
     private readonly IDfrntViewsRepository _views = Substitute.For<IDfrntViewsRepository>();
     private readonly ITenantInfoService _tenant = Substitute.For<ITenantInfoService>();
-    private readonly ILogger<AgentDriverDayService> _logger = Substitute.For<ILogger<AgentDriverDayService>>();
+    private readonly LogCapture _logs = new();
     private readonly AgentDriverDayService _service;
     private const string Secret = "Server=prod-db;Password=hunter2";
     private Func<int, TodayActiveDriversPaginatedResponse> _activePage;
@@ -35,7 +38,7 @@ public partial class AgentDriverDayServiceTests
 
     public AgentDriverDayServiceTests()
     {
-        _service = new AgentDriverDayService(_couriers, _views, _tenant, _logger);
+        _service = new AgentDriverDayService(_couriers, _views, _tenant);
         var pages = Fixture["activeDriverPages"]!.AsArray();
         _activePage = p => pages[p - 1].Deserialize<TodayActiveDriversPaginatedResponse>(Json)!;
         var idByCode = pages.SelectMany(pg => pg!["items"]!.AsArray()).ToDictionary(i => (string)i!["code"]!, i => (int)i!["courierId"]!);
@@ -168,7 +171,7 @@ public partial class AgentDriverDayServiceTests
         var o = await _service.GetAsync(new DriverDayRequest(Detail: "all", Now: Now));
 
         Assert.DoesNotContain("hunter2", o.ToJsonString());
-        Assert.Equal(3, _logger.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "Log"));
+        Assert.Equal(3, _logs.Events.Count);
     }
 
     [Fact]
