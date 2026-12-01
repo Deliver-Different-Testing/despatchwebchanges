@@ -33,7 +33,7 @@ public class AgentEndpointWalkTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["/Agent/Export/{entity}", "/Agent/Read/dispatch-board", "/Agent/Read/driver-day", "/Agent/Read/job-evidence", "/Agent/Read/job-story", "/Agent/Read/jobs", "/Agent/Read/partner-inbox", "/Agent/Read/price-explain", "/Agent/Read/recurring-check", "/api/context"], reachable);
+        Assert.Equal(["/Agent/Export/{entity}", "/Agent/Read/dispatch-board", "/Agent/Read/driver-day", "/Agent/Read/job-evidence", "/Agent/Read/job-story", "/Agent/Read/jobs", "/Agent/Read/partner-inbox", "/Agent/Read/price-explain", "/Agent/Read/price-upload-plan", "/Agent/Read/recurring-check", "/api/context"], reachable);
     }
 
     [Fact]

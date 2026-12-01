@@ -14,6 +14,7 @@ public static class AgentReadServiceCollectionExtensions
         services.AddScoped<IAgentDriverDayService, AgentDriverDayService>();
         services.AddScoped<IAgentJobEvidenceService, AgentJobEvidenceService>();
         services.AddScoped<IAgentPriceExplainService, AgentPriceExplainService>();
+        services.AddScoped<IAgentPriceUploadPlanService, AgentPriceUploadPlanService>();
         return services;
     }
 }
