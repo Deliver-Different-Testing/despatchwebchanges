@@ -30,16 +30,16 @@ public class AgentPriceUploadPlanServiceTests
         _permissions.ValidateJobsAccessAsync(default!).ReturnsForAnyArgs(ci =>
             Task.FromResult<IReadOnlyList<int>>([.. ci.Arg<IReadOnlyList<int>>().Where(outOfScope.Contains)]));
 
-        _jobs.GetJobCurrentAmountsAsync(default!).ReturnsForAnyArgs(ci =>
+        _jobs.GetBulkPriceTargetsAsync(default!).ReturnsForAnyArgs(ci =>
         {
             var current = Fixture["current"]!.AsObject();
             return Task.FromResult(ci.Arg<IReadOnlyList<int>>()
                 .Where(id => current.ContainsKey(id.ToString(CultureInfo.InvariantCulture)))
-                .ToDictionary(id => id, id => new JobCurrentAmountInfo
+                .ToDictionary(id => id, id =>
                 {
-                    JobId = id,
-                    JobNo = (string)current[id.ToString(CultureInfo.InvariantCulture)]!["number"]!,
-                    Amount = (decimal)current[id.ToString(CultureInfo.InvariantCulture)]!["amount"]!
+                    var job = current[id.ToString(CultureInfo.InvariantCulture)]!;
+                    return new BulkPriceTarget(id, (string)job["number"]!, (decimal)job["amount"]!,
+                        (bool?)job["archived"] ?? false, (bool?)job["refused"] ?? false);
                 }));
         });
     }
@@ -85,14 +85,15 @@ public class AgentPriceUploadPlanServiceTests
     {
         var summary = (await _service.PlanAsync(FixtureRequest(), TestContext.Current.CancellationToken))["summary"]!;
 
-        Assert.Equal(6, (int)summary["rows"]!);
-        Assert.Equal(1, (int)summary["amountsWouldChange"]!);
+        Assert.Equal(9, (int)summary["rows"]!);
+        Assert.Equal(2, (int)summary["amountsWouldChange"]!);
         Assert.Equal(1, (int)summary["amountsUnchanged"]!);
-        Assert.Equal(4, (int)summary["skipped"]!);
+        Assert.Equal(6, (int)summary["skipped"]!);
+        Assert.Equal(2, (int)summary["skippedLocked"]!);
         Assert.Equal(2, (int)summary["skippedNotFound"]!);
         Assert.Equal(1, (int)summary["skippedNoProposal"]!);
         Assert.Equal(1, (int)summary["skippedOutOfScope"]!);
-        Assert.Equal(25.5m, (decimal)summary["netAmountDifference"]!);
+        Assert.Equal(35.5m, (decimal)summary["netAmountDifference"]!);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public class AgentPriceUploadPlanServiceTests
     {
         await _service.PlanAsync(FixtureRequest(), TestContext.Current.CancellationToken);
 
-        await _jobs.Received(1).GetJobCurrentAmountsAsync(Arg.Is<IReadOnlyList<int>>(ids => !ids.Contains(704)));
+        await _jobs.Received(1).GetBulkPriceTargetsAsync(Arg.Is<IReadOnlyList<int>>(ids => !ids.Contains(704)));
     }
 
     [Theory]
@@ -170,7 +171,7 @@ public class AgentPriceUploadPlanServiceTests
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(["CanBulkUpdatePricesAsync", "CanUsePricingModeAsync", "GetJobCurrentAmountsAsync", "GetJobIdByNumberAsync", "ValidateJobsAccessAsync"], names);
+        Assert.Equal(["CanBulkUpdatePricesAsync", "CanUsePricingModeAsync", "GetBulkPriceTargetsAsync", "GetJobIdByNumberAsync", "ValidateJobsAccessAsync"], names);
     }
 
     private static readonly HashSet<string> NoCosts = [AgentCapabilities.ToolPriceUploadPlan];
@@ -190,8 +191,8 @@ public class AgentPriceUploadPlanServiceTests
             Assert.Null(r["amountDifference"]);
             Assert.Null(r["amountVerdict"]);
         });
-        Assert.Equal(["previewed", "previewed", "skipped:not_found", "skipped:no_amount", "skipped:out_of_scope", "skipped:not_found"], rows.Select(r => (string)r!["status"]!));
-        Assert.Equal(4, (int)shown["summary"]!["skipped"]!);
+        Assert.Equal(["previewed", "previewed", "skipped:not_found", "skipped:no_amount", "skipped:out_of_scope", "skipped:not_found", "previewed", "skipped:locked", "skipped:locked"], rows.Select(r => (string)r!["status"]!));
+        Assert.Equal(6, (int)shown["summary"]!["skipped"]!);
         Assert.Equal(1, (int)shown["summary"]!["skippedOutOfScope"]!);
         Assert.Null(shown["summary"]!["netAmountDifference"]);
         Assert.False((bool)shown["applied"]!);

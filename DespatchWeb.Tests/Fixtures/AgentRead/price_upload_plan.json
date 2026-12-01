@@ -1,10 +1,13 @@
 {
-  "ids": { "KT1": 701, "KT2": 702, "KT3": 703, "KT4": 704, "KT5": 705 },
+  "ids": { "KT1": 701, "KT2": 702, "KT3": 703, "KT4": 704, "KT5": 705, "KT6": 706, "KT7": 707, "KT8": 708 },
   "outOfScope": [704],
   "current": {
     "701": { "number": "KT1", "amount": 100.00 },
     "702": { "number": "KT2", "amount": 50.00 },
-    "703": { "number": "KT3", "amount": 80.00 }
+    "703": { "number": "KT3", "amount": 80.00 },
+    "706": { "number": "KT6", "amount": 200.00, "archived": true },
+    "707": { "number": "KT7", "amount": 60.00, "refused": true },
+    "708": { "number": "KT8", "amount": 70.00, "archived": true, "refused": true }
   },
   "rows": [
     { "jobNo": "KT1", "amount": 125.50 },
@@ -12,7 +15,10 @@
     { "jobNo": "KT9", "amount": 10.00 },
     { "jobNo": "KT3", "amount": null },
     { "jobNo": "KT4", "amount": 10.00 },
-    { "jobNo": "KT5", "amount": 10.00 }
+    { "jobNo": "KT5", "amount": 10.00 },
+    { "jobNo": "KT6", "amount": 210.00 },
+    { "jobNo": "KT7", "amount": 65.00 },
+    { "jobNo": "KT8", "amount": 75.00 }
   ],
   "expected": [
     { "row": 1, "status": "previewed", "amountVerdict": "would_change", "jobNumber": "KT1", "currentAmount": 100.00, "proposedAmount": 125.50, "amountDifference": 25.50 },
@@ -20,6 +26,9 @@
     { "row": 3, "status": "skipped:not_found" },
     { "row": 4, "status": "skipped:no_amount", "jobNumber": "KT3" },
     { "row": 5, "status": "skipped:out_of_scope" },
-    { "row": 6, "status": "skipped:not_found", "archived": true }
+    { "row": 6, "status": "skipped:not_found" },
+    { "row": 7, "status": "previewed", "amountVerdict": "would_change", "jobNumber": "KT6", "archived": true, "currentAmount": 200.00, "proposedAmount": 210.00, "amountDifference": 10.00 },
+    { "row": 8, "status": "skipped:locked", "jobNumber": "KT7" },
+    { "row": 9, "status": "skipped:locked", "jobNumber": "KT8", "archived": true }
   ]
 }

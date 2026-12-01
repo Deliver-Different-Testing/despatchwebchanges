@@ -164,6 +164,9 @@ public interface IJobQueryRepository
     Task<int?> GetJobParentIdAsync(int jobId);
     Task<Dictionary<int, JobCurrentAmountInfo>> GetJobCurrentAmountsAsync(IReadOnlyList<int> jobIds);
 
+    /// <summary>Live and archived jobs a gross bulk price upload would look at, with whether it would refuse each one. Read only.</summary>
+    Task<Dictionary<int, BulkPriceTarget>> GetBulkPriceTargetsAsync(IReadOnlyList<int> jobIds);
+
     Task<Dictionary<int, DateTime?>> GetJobCompletionTimesAsync(IReadOnlyList<int> jobIds);
 
     Task<IReadOnlyList<RestorePodDetail>> GetRestorePodDetailsAsync(IReadOnlyList<int> jobIds);

@@ -5197,6 +5197,37 @@ public partial class JobRepository(
     public new async Task<Dictionary<int, JobCurrentAmountInfo>> GetJobCurrentAmountsAsync(IReadOnlyList<int> jobIds)
         => await base.GetJobCurrentAmountsAsync(jobIds);
 
+    public async Task<Dictionary<int, BulkPriceTarget>> GetBulkPriceTargetsAsync(IReadOnlyList<int> jobIds)
+    {
+        if (jobIds is null or { Count: 0 })
+        {
+            return [];
+        }
+
+        var live = await Context.TucJobs
+            .Where(j => jobIds.Contains(j.UcjbId))
+            .Select(j => new BulkPriceTarget(j.UcjbId, j.UcjbNumber, j.UcjbAmount ?? 0, false, j.UcjbLocked == true))
+            .ToListAsync();
+        var result = live.ToDictionary(j => j.JobId);
+
+        var missing = jobIds.Where(id => !result.ContainsKey(id)).ToList();
+        if (missing.Count == 0)
+        {
+            return result;
+        }
+
+        var archived = await Context.TucJobArchives
+            .Where(j => missing.Contains(j.UcjbId))
+            .Select(j => new BulkPriceTarget(j.UcjbId, j.UcjbNumber, j.UcjbAmount ?? 0, true, j.UcjbLocked == 1 && j.UcjbInvoiceNo.HasValue))
+            .ToListAsync();
+        foreach (var job in archived)
+        {
+            result[job.JobId] = job;
+        }
+
+        return result;
+    }
+
     public async Task<Dictionary<int, DateTime?>> GetJobCompletionTimesAsync(IReadOnlyList<int> jobIds)
     {
         if (jobIds is null or { Count: 0 })
