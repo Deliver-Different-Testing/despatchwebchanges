@@ -21,6 +21,7 @@ public class ClientRepository(IDbContextFactory<DespatchContext> contextFactory)
                 Email = c.UcctEmail,
                 Internal = c.UcctClient != null && c.UcctClient.UcclInternal,
                 IsNetworkPartner = c.UcctClient != null && c.UcctClient.ClientTypeId == (int)ClientType.NetworkPartner,
+                IsClientDriver = c.UcctClient != null && c.UcctClient.ClientTypeId == (int)ClientType.ClientDriver,
                 StaffID = c.StaffId
             })
             .FirstOrDefaultAsync();

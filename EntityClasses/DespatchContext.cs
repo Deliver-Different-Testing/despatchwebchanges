@@ -4229,6 +4229,10 @@ public partial class DespatchContext : DbContext
 
             entity.Property(e => e.UcagId).HasColumnName("ucagID");
             entity.Property(e => e.AccountsId).HasMaxLength(100);
+            entity.Property(e => e.AgentKind)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Agent");
             entity.Property(e => e.AddressLine1).HasMaxLength(255);
             entity.Property(e => e.AddressLine2).HasMaxLength(255);
             entity.Property(e => e.AddressLine3).HasMaxLength(255);

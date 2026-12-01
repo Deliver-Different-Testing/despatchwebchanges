@@ -1353,6 +1353,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "data.JobIds")]
     [RequireScope(ScopedRecord.Courier, "data.CourierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("data.JobIds", "data.CourierId")]
     public async Task<IActionResult> Allocate([FromBody] AllocateJobsToCourierRequest data)
     {
         try
@@ -1377,6 +1378,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "data.JobIds")]
     [RequireScope(ScopedRecord.Courier, "data.CourierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("data.JobIds", "data.CourierId")]
     public async Task<IActionResult> ReAllocate([FromBody] AllocateJobsToCourierRequest data)
     {
         try
@@ -1453,6 +1455,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "jobId")]
     [RequireScope(ScopedRecord.Courier, "courierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("jobId", "courierId")]
     public async Task<IActionResult> SetFirstJob(int jobId, int courierId)
     {
         var partnerGuard = await RejectIfOutboundPartnerJobAsync(jobId);
@@ -1556,6 +1559,7 @@ public class JobController(
 
     [HttpPost]
     [NetworkPartnerCapability(NpCapability.ChangePaidCourier)]
+    [RequireAllocation("request.JobId", "request.CourierId", archived: true)]
     public async Task<IActionResult> ChangeArchivedJobCourier([FromBody] ChangeArchivedJobCourierRequest request)
     {
         var partnerGuard = await RejectIfOutboundPartnerJobAsync(request.JobId);
@@ -1832,6 +1836,7 @@ public class JobController(
     [HttpPost]
     [RequireScope(ScopedRecord.Job, "request.JobId")]
     [NetworkPartnerCapability(NpCapability.Split)]
+    [RequireAllocation("request.JobId", "request.CourierIdForLegB")]
     public async Task<IActionResult> SplitJob([FromBody] SplitJobRequest request)
     {
         try
@@ -2074,6 +2079,12 @@ public class JobController(
     {
         try
         {
+            if (field == JobProperty.CourierId && int.TryParse(value, out var courierId)
+                && await recurringJobRepository.CourierRefusalAsync(jobId, courierId) is { } refusal)
+            {
+                return Conflict(refusal);
+            }
+
             await recurringJobRepository.UpdateRecurringJobAsync(jobId, field, value);
 
             var shouldRecalculateRate = ShouldRecalculateRate(field);

@@ -23,7 +23,7 @@ import type {JobUpdateResponse} from '../../../../api/jobDetailApi';
 import {pendingChangeMessage} from '../../../../utils/pendingChangeMessage';
 import type {IJob, IAddressViewModel, UpdatePodDetailsRequest} from '../JobDetails.types';
 import {JobProperty} from '../../../../types/enums/job-property.enum';
-import {isNetworkPartnerSession} from '../../../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../../../dialogs/dispatch-dialog/dispatchSession';
 import {errorMessageOf} from '../../../../utils/errorMessage';
 
 const RERATE_FIELDS = new Set<string>([
@@ -154,7 +154,7 @@ export function useJobUpdate(
 
     const checkForRateChange = useCallback(async (job: IJob) => {
         // Network partners can't change prices, so there is no re-rate to offer (the server refuses it).
-        if (isNetworkPartnerSession()) return;
+        if (isAgentScopedSession()) return;
         try {
             const preview = await previewJobRate(job.id);
             if (ratesDiffer(preview.rate, job.charge)) {
@@ -179,7 +179,7 @@ export function useJobUpdate(
      * user simply never sees a price step.
      */
     const checkForRateChanges = useCallback(async (jobIds: number[]) => {
-        if (jobIds.length === 0 || isNetworkPartnerSession()) return;
+        if (jobIds.length === 0 || isAgentScopedSession()) return;
         try {
             const previews = await previewJobRates(jobIds);
             openRateChanges(

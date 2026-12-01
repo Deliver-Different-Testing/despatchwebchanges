@@ -47,7 +47,7 @@ import {ItemLinesSection} from './components/ItemLinesSection';
 import {TextInputDialog} from './components/TextInputDialog';
 import {DispatchDialog, type DispatchMode} from '../../dialogs/dispatch-dialog';
 import {useChangeCourierFlow} from '../../dialogs/change-courier-dialog';
-import {isNetworkPartnerSession, stopJobCountFor} from '../../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession, isNetworkPartnerSession, stopJobCountFor} from '../../dialogs/dispatch-dialog/dispatchSession';
 import {getActivePartnerOptions, getPartnerRateForJob} from '../../../api/jobListApi';
 import {StickyNotes} from '../sticky-notes/StickyNotes';
 import {JobChangeRequestsForJob} from '../../job-change-requests/JobChangeRequestsForJob';
@@ -314,7 +314,7 @@ export function JobDetails({config}: JobDetailsProps) {
     // Miles are only corrected on a live US job that prices itself: not partner mirrors, prebooks, bulk
     // parents or split legs (a leg's miles come from the split).
     const canEditMiles = isUsCustomer
-        && !isNetworkPartnerSession()
+        && !isAgentScopedSession()
         && !job.isPartnerJob
         && !job.preBook
         && !job.isBulkJob
@@ -825,7 +825,7 @@ export function JobDetails({config}: JobDetailsProps) {
                 existingDestination={job.assignedCourier}
                 stopJobCount={stopJobCountFor(job.jobNo, job.relatedJobs)}
                 existingConNote={job.conNote}
-                isNetworkPartner={isNetworkPartnerSession()}
+                isNetworkPartner={isAgentScopedSession()}
                 onClose={actions.closeDispatchDialog}
                 onDispatchCourier={actions.dispatchDialogConfirmCourier}
                 onUnassignCourier={actions.dispatchDialogUnassignCourier}

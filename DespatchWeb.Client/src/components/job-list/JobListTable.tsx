@@ -18,7 +18,7 @@ import {useDisclosure, useInterval} from '@mantine/hooks';
 import {Briefcase, CalendarX, ChevronUp, Info, TriangleAlert, UserPlus, UserSearch, Zap} from 'lucide-react';
 
 import {Icon} from '../common/icon/Icon';
-import {isNetworkPartnerSession} from '../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../dialogs/dispatch-dialog/dispatchSession';
 import {ActionButton, ACTION_BUTTON_COMPACT_GLYPH_SIZE, ACTION_BUTTON_COMPACT_HEIGHT} from '../common/action-button';
 import {SearchSelect} from '../common/search-select/SearchSelect';
 import type {DensityMode, DispatchJob, JobListSort} from '../../types/dispatchJob';
@@ -97,7 +97,7 @@ function hasAssignedCourier(job: DispatchJob): boolean {
 
 /** A signed-in network partner only sees its own jobs, so naming the partner on each is noise. */
 function getNetworkPartnerName(job: DispatchJob): string | null {
-    return isNetworkPartnerSession() ? null : (job.networkPartnerName || null);
+    return isAgentScopedSession() ? null : (job.networkPartnerName || null);
 }
 
 function PartnerSubLine({job}: {job: DispatchJob}) {
