@@ -3242,7 +3242,7 @@ public class JobController(
                 return BadRequest("Miles can't be changed on an archived job");
             }
 
-            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2) : (decimal?)null;
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
             await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));

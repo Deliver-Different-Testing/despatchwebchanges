@@ -8,27 +8,30 @@ using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models.Response;
 using DespatchWeb.Services.AgentRead;
 using DespatchWeb.Tests.Helpers;
-using Microsoft.Extensions.Logging;
+using DespatchWeb.Tests.Infrastructure;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Services.AgentRead;
 
 // Parity with dfrntmcp prototype-ts/proposed/recurring_check (recurring_check.test.ts).
-public class AgentRecurringCheckServiceTests
+[Collection(SerilogGlobalLoggerCollection.Name)]
+public class AgentRecurringCheckServiceTests : IDisposable
 {
+    public void Dispose() => _logs.Dispose();
+
     private static readonly JsonObject Fixture = AgentFixture.Load("recurring_check");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly DateOnly AsOf = DateOnly.Parse((string)Fixture["asOf"]!);
 
     private readonly IRecurringJobRepository _recurring = Substitute.For<IRecurringJobRepository>();
     private readonly IDeliveryJourneyService _journey = Substitute.For<IDeliveryJourneyService>();
-    private readonly ILogger<AgentRecurringCheckService> _logger = Substitute.For<ILogger<AgentRecurringCheckService>>();
+    private readonly LogCapture _logs = new();
     private readonly AgentRecurringCheckService _service;
 
     public AgentRecurringCheckServiceTests()
     {
-        _service = new AgentRecurringCheckService(_recurring, _journey, new FakeTenantClock(new DateTime(2026, 8, 27, 9, 0, 0)), _logger);
+        _service = new AgentRecurringCheckService(_recurring, _journey, new FakeTenantClock(new DateTime(2026, 8, 27, 9, 0, 0)));
         StubList();
         _journey.GetDeliveryJourneyForRecurringBookingAsync(default, default).ReturnsForAnyArgs(ci =>
             _readsFail ? throw new InvalidOperationException(Secret) : Fixture["journeys"]![ci.ArgAt<int>(0).ToString()].Deserialize<RecurringJourneyDto>(Json)!);
@@ -93,7 +96,7 @@ public class AgentRecurringCheckServiceTests
         var o = await _service.CheckAsync(new RecurringCheckRequest(Detail: "all", AsOf: AsOf));
 
         Assert.DoesNotContain("hunter2", o.ToJsonString());
-        Assert.NotEmpty(_logger.ReceivedCalls().Where(c => c.GetMethodInfo().Name == "Log"));
+        Assert.NotEmpty(_logs.Events);
     }
 
     [Fact]

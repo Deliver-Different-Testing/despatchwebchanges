@@ -133,6 +133,20 @@ public class JobControllerTests : IDisposable
     /// <summary>
     /// Creates a controller with HttpContext configured for split job tests.
     /// </summary>
+    [Theory]
+    [InlineData(0.125, 0.13)]
+    [InlineData(92.5, 92.5)]
+    public async Task SetManualMiles_RoundsHalfAwayFromZeroToTwoDecimals(double entered, double expected)
+    {
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(true);
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(7).Returns(false);
+
+        await CreateController().SetManualMiles(new SetManualMilesModel { JobId = 7, Miles = (decimal)entered, Reason = "Customer agreed route" });
+
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(7, (decimal)expected, "Customer agreed route");
+    }
+
     private JobController CreateControllerForSplitJob()
     {
         var controller = CreateController();
