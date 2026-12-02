@@ -218,6 +218,28 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
     }
 
     [Fact]
+    public async Task SetManualMilesAsync_ArchivedJob_RevertToCalculated_KeepsStoredDistanceAndClearsManualFlag()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobArchives.Add(new TucJobArchive
+            {
+                UcjbId = 316, UcjbNumber = "ARCH316", TotalDistance = 92m, TotalDistanceIsManual = true,
+                TotalDistanceRouteKey = "key-1"
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(316, null, "Entered in error");
+
+        await using var verifyContext = CreateContext();
+        var archived = await verifyContext.TucJobArchives.FindAsync([316], TestContext.Current.CancellationToken);
+        Assert.Equal(92m, archived!.TotalDistance);
+        Assert.False(archived.TotalDistanceIsManual);
+        Assert.Null(archived.TotalDistanceRouteKey);
+    }
+
+    [Fact]
     public async Task SetManualMilesAsync_UnknownJob_Throws()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(
