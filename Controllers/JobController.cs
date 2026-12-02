@@ -3238,16 +3238,18 @@ public class JobController(
                 return BadRequest(problem);
             }
 
+            var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
+
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {
-                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+                return StatusCode(StatusCodes.Status403Forbidden, $"You do not have permission to change job {distanceUnit}");
             }
 
             await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
 
             if (await jobQueryRepository.IsJobArchived(data.JobId))
             {
-                return BadRequest("Miles can't be changed on an archived job");
+                return BadRequest($"{char.ToUpper(distanceUnit[0])}{distanceUnit[1..]} can't be changed on an archived job");
             }
 
             var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;

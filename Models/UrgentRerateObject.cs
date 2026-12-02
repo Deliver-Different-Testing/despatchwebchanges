@@ -1,4 +1,4 @@
-namespace DespatchWeb.Models;
+﻿namespace DespatchWeb.Models;
 
 public sealed class UrgentRerateObject
 {

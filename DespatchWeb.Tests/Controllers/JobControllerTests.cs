@@ -5161,6 +5161,32 @@ public class JobControllerTests : IDisposable
         await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 
+    [Theory]
+    [InlineData(true, "You do not have permission to change job miles")]
+    [InlineData(false, "You do not have permission to change job km")]
+    public async Task SetManualMiles_Forbidden_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<ObjectResult>(result).Value);
+    }
+
+    [Theory]
+    [InlineData(true, "Miles can't be changed on an archived job")]
+    [InlineData(false, "Km can't be changed on an archived job")]
+    public async Task SetManualMiles_ArchivedJob_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(true);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
     [Fact]
     public async Task SetManualMiles_ArchivedJob_ReturnsBadRequestAndChangesNothing()
     {

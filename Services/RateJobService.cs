@@ -747,7 +747,8 @@ public sealed class RateJobService(
                 int.Parse(tenantId),
                 connectionString,
                 timeZone,
-                jobDetails.ClientId.Value);
+                jobDetails.ClientId.Value,
+                trustedDistance: true);
 
             var requestToken = new JwtSecurityTokenHandler().WriteToken(token);
 
