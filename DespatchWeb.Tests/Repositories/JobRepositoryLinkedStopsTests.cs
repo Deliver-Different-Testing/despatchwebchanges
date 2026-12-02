@@ -1,3 +1,4 @@
+﻿using DespatchWeb.Models.Dto;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 
@@ -63,10 +64,43 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
         Assert.Equal(2, stops[0].JobId);
     }
 
+    [Fact]
+    public async Task GetLinkedStopsAsync_CarriesEachStopsDeliveryCoordinates()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobs.AddRange(
+                Job(1),
+                Job(2, parentId: 1, relationship: StopRelationship, lat: -36.5m, lng: 174.5m));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var stops = await CreateRepository().GetLinkedStopsAsync(1);
+
+        Assert.Equal(-36.5m, stops.Single().DeliveryLatitude);
+        Assert.Equal(174.5m, stops.Single().DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task GetDeliveryCoordinatesAsync_ReturnsTheJobsDeliveryPosition()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobs.Add(Job(1, lat: -37m, lng: 175m));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var coordinates = await CreateRepository().GetDeliveryCoordinatesAsync(1);
+
+        Assert.Equal(new JobCoordinates(-37m, 175m), coordinates);
+    }
+
     private static TucJob Job(int id, int? parentId = null, int? relationship = null, bool voided = false,
-        string? address = null) =>
+        string? address = null, decimal? lat = null, decimal? lng = null) =>
         new()
         {
+            DeliveryLatitude = lat,
+            DeliveryLongitude = lng,
             UcjbId = id,
             UcjbNumber = $"JOB-{id:D3}",
             UcjbDate = TestDates.Now.Date,

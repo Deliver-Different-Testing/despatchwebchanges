@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Mail;
@@ -179,7 +179,14 @@ public class JobController(
     {
         try
         {
-            return Json(await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived));
+            var stops = await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived);
+            if (stops.Count > 0)
+            {
+                var parent = await jobQueryRepository.GetDeliveryCoordinatesAsync(jobId, isArchived);
+                await LinkedStopLegMiles.ApplyAsync(rateJobService, parent, stops);
+            }
+
+            return Json(stops);
         }
         catch (Exception ex)
         {

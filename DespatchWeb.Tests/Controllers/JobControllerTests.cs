@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Reflection;
 using DespatchWeb.Controllers;
 using DespatchWeb.Enums;
@@ -515,6 +515,22 @@ public class JobControllerTests : IDisposable
 
         var json = Assert.IsType<JsonResult>(result);
         Assert.Same(stops, json.Value);
+    }
+
+    [Fact]
+    public async Task GetLinkedStops_FillsMilesAddedFromTheLegsBetweenStops()
+    {
+        var stops = new List<LinkedStopDto>
+        {
+            new() { StopNumber = 1, JobId = 2, JobNumber = "J-2", DeliveryLatitude = 2m, DeliveryLongitude = 2m }
+        };
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns(stops);
+        _jobQueryRepositoryMock.GetDeliveryCoordinatesAsync(1, false).Returns(new JobCoordinates(1m, 1m));
+        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 2m, 2m).Returns(12.4);
+
+        await CreateController().GetLinkedStops(1);
+
+        Assert.Equal(12, stops[0].MilesAdded);
     }
 
     [Fact]
