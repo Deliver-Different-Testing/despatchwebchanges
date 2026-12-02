@@ -486,3 +486,31 @@ describe('PriceBreakdownDialog', () => {
         });
     });
 });
+
+describe('PriceBreakdownDialog linked stops', () => {
+    const getLinkedStops = () => Promise.resolve([
+        {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1},
+    ]);
+
+    it('lists the linked stops when the host provides them', async () => {
+        renderWithMantine(<PriceBreakdownDialog {...defaultProps} onGetLinkedStops={getLinkedStops}/>);
+
+        expect(await screen.findByText('J-100-S1')).toBeInTheDocument();
+    });
+
+    it('hides the panel for prebooks and for partner view', () => {
+        const {unmount} = renderWithMantine(
+            <PriceBreakdownDialog {...defaultProps} isPrebook onGetLinkedStops={getLinkedStops}/>);
+        expect(screen.queryByText('Linked stops')).not.toBeInTheDocument();
+        unmount();
+
+        renderWithMantine(<PriceBreakdownDialog {...defaultProps} partnerView onGetLinkedStops={getLinkedStops}/>);
+        expect(screen.queryByText('Linked stops')).not.toBeInTheDocument();
+    });
+
+    it('does not show the panel when no loader is provided', () => {
+        renderWithMantine(<PriceBreakdownDialog {...defaultProps}/>);
+
+        expect(screen.queryByText('Linked stops')).not.toBeInTheDocument();
+    });
+});
