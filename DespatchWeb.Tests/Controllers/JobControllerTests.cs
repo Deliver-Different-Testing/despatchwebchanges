@@ -506,6 +506,28 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GetLinkedStops_ReturnsTheStopsForTheJob()
+    {
+        var stops = new List<LinkedStopDto> { new() { StopNumber = 1, JobId = 2, JobNumber = "J-1" } };
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, true).Returns(stops);
+
+        var result = await CreateController().GetLinkedStops(1, isArchived: true);
+
+        var json = Assert.IsType<JsonResult>(result);
+        Assert.Same(stops, json.Value);
+    }
+
+    [Fact]
+    public async Task GetLinkedStops_WhenTheLookupFails_Returns500()
+    {
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns<IReadOnlyList<LinkedStopDto>>(_ => throw new InvalidOperationException("boom"));
+
+        var result = await CreateController().GetLinkedStops(1);
+
+        Assert.Equal(500, Assert.IsType<ObjectResult>(result).StatusCode);
+    }
+
+    [Fact]
     public async Task GetPricingBreakdown_PrebookJob_PassesPrebookFlag()
     {
         // Arrange

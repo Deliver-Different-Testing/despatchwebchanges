@@ -175,6 +175,19 @@ public class JobController(
         }
     }
 
+    public async Task<IActionResult> GetLinkedStops(int jobId, bool isArchived = false)
+    {
+        try
+        {
+            return Json(await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived));
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error getting linked stops for job {JobId}", jobId);
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
     public async Task<IActionResult> GetSplitPricingBreakdown(int jobId, bool isArchived = false)
     {
         try

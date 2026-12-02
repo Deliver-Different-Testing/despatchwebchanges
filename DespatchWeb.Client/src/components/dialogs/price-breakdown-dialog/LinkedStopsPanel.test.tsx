@@ -1,0 +1,43 @@
+import React from 'react';
+import {fireEvent, screen, waitFor} from '@testing-library/react';
+import {LinkedStopsPanel} from './LinkedStopsPanel';
+import {renderWithMantine} from '../../../test/utils';
+import type {LinkedStop} from '../../../types/linkedStop';
+
+const stops: LinkedStop[] = [
+    {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1},
+    {stopNumber: 2, jobId: 12, jobNumber: 'J-100-S2', address: null, status: 1},
+];
+
+describe('LinkedStopsPanel', () => {
+    it('shows a loading state, then the stops as an ordered list with a count', async () => {
+        renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve(stops)}/>);
+
+        expect(screen.getByRole('status', {name: 'Loading linked stops'})).toBeInTheDocument();
+        const list = await screen.findByRole('list', {name: '2 linked stops'});
+        expect(list.tagName).toBe('OL');
+        expect(screen.getByText('J-100-S1')).toBeInTheDocument();
+        expect(screen.getByText('1 First St')).toBeInTheDocument();
+        expect(screen.getByText('Address not recorded')).toBeInTheDocument();
+    });
+
+    it('says what is missing instead of rendering an empty list', async () => {
+        renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve([])}/>);
+
+        expect(await screen.findByText('No additional stops on this delivery.')).toBeInTheDocument();
+        expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+
+    it('shows an error with a retry that loads the stops', async () => {
+        const load = vi.fn()
+            .mockRejectedValueOnce(new Error('boom'))
+            .mockResolvedValueOnce(stops);
+        renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={load}/>);
+
+        expect(await screen.findByRole('alert')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+
+        await waitFor(() => expect(screen.getByRole('list', {name: '2 linked stops'})).toBeInTheDocument());
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+});
