@@ -1087,6 +1087,7 @@ export function useJobActions({
             miles: j.distance,
             isManual: !!j.distanceIsManual,
             readOnly: !!j.locked,
+            unit: isUsCustomer ? 'miles' : 'km',
         });
         if (!result) return;
         showToast(
@@ -1096,7 +1097,7 @@ export function useJobActions({
             result.priceLocked ? 'info' : 'success',
         );
         await refreshAndNotify();
-    }, [isNetworkPartner, showToast, refreshAndNotify]);
+    }, [isNetworkPartner, showToast, refreshAndNotify, isUsCustomer]);
 
     const handleStatusClick = useCallback(async () => {
         const j = jobRef.current;

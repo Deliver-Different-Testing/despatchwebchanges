@@ -1,4 +1,4 @@
-﻿namespace DespatchWeb.Models;
+namespace DespatchWeb.Models;
 
 public sealed class UrgentRerateObject
 {
@@ -21,4 +21,5 @@ public sealed class UrgentRerateObject
     public string ClientReferenceA { get; init; }
     public string ClientReferenceB { get; init; }
     public int? BulkScheduleId { get; init; }
+    public double? DistanceKm { get; init; }
 }

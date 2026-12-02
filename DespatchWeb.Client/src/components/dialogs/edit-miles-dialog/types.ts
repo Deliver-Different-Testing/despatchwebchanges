@@ -4,6 +4,8 @@
 
 import type {ShowToastFn} from '../../../services/toastService';
 
+export type DistanceUnit = 'miles' | 'km';
+
 export const MILES_MAX = 10000;
 
 /** What the server reports after a miles change has been saved and the job re-rated. */
@@ -23,6 +25,8 @@ export interface EditMilesDialogProps {
     /** True when `miles` was typed in by staff rather than measured. */
     isManual: boolean;
     readOnly?: boolean;
+    /** Distance unit shown to staff: miles for US tenants, km elsewhere. */
+    unit?: DistanceUnit;
     onClose: () => void;
     /** `miles` is null to revert to the calculated route. */
     onSubmit: (miles: number | null, reason: string) => void | Promise<void>;
@@ -35,4 +39,5 @@ export interface EditMilesDialogOptions {
     miles: number;
     isManual: boolean;
     readOnly?: boolean;
+    unit?: DistanceUnit;
 }

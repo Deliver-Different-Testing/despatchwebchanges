@@ -7,7 +7,7 @@
 import React from 'react';
 
 import {EditMilesDialog} from './EditMilesDialog';
-import type {EditMilesDialogOptions, EditMilesResult} from './types';
+import type {DistanceUnit, EditMilesDialogOptions, EditMilesResult} from './types';
 import type {ToastService} from '../../../services/toastService';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
@@ -19,6 +19,7 @@ interface EditMilesPayload {
     miles: number;
     isManual: boolean;
     readOnly: boolean;
+    unit: DistanceUnit;
 }
 
 const host = createDialogHost<EditMilesPayload, EditMilesResult | null>({
@@ -30,6 +31,7 @@ const host = createDialogHost<EditMilesPayload, EditMilesResult | null>({
             miles={payload.miles}
             isManual={payload.isManual}
             readOnly={payload.readOnly}
+            unit={payload.unit}
             onClose={() => close(null)}
             onSubmit={async (miles, reason) => {
                 const {rate, priceLocked} = await setManualMiles(payload.jobId, miles, reason);
@@ -47,6 +49,7 @@ export function openEditMilesDialog(options: EditMilesDialogOptions): Promise<Ed
         miles: options.miles,
         isManual: options.isManual,
         readOnly: options.readOnly ?? false,
+        unit: options.unit ?? 'miles',
     });
 }
 

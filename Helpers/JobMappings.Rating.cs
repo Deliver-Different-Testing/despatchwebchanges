@@ -92,6 +92,9 @@ public static partial class JobMappings
                 job.UcjbTime.HasValue ? job.UcjbTime.Value.Second : 0
             ),
 
+            StoredTotalDistance = job.TotalDistance,
+            TotalDistanceIsManual = job.TotalDistanceIsManual,
+
             PickupLat = job.PickUpLatitude ?? 0,
             PickupLong = job.PickUpLongitude ?? 0,
             DeliveryLat = job.DeliveryLatitude ?? 0,
@@ -191,6 +194,9 @@ public static partial class JobMappings
                     job.UcjbTime.HasValue ? job.UcjbTime.Value.Minute : 0,
                     job.UcjbTime.HasValue ? job.UcjbTime.Value.Second : 0)
                 : DateTime.MinValue,
+
+            StoredTotalDistance = job.TotalDistance,
+            TotalDistanceIsManual = job.TotalDistanceIsManual,
 
             PickupLat = job.PickUpLatitude ?? 0,
             PickupLong = job.PickUpLongitude ?? 0,

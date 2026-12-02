@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
@@ -78,6 +78,22 @@ public class RateJobServiceTests : IDisposable
             {
                 Content = new StringContent(content, Encoding.UTF8, "application/json")
             });
+    }
+
+    [Theory]
+    [InlineData(true, 42.5d, 42.5d)]
+    [InlineData(true, 0d, null)]
+    [InlineData(true, null, null)]
+    [InlineData(false, 42.5d, null)]
+    public void ResolveManualDistanceKm_IsSentOnlyWhenStaffSetTheDistance(bool isManual, double? stored, double? expected)
+    {
+        var dto = new JobRatingDetailsDtoNz
+        {
+            TotalDistanceIsManual = isManual,
+            StoredTotalDistance = stored.HasValue ? (decimal)stored.Value : null
+        };
+
+        Assert.Equal(expected, RateJobService.ResolveManualDistanceKm(dto));
     }
 
     [Theory]

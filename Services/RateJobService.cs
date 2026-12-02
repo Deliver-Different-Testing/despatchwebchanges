@@ -832,7 +832,8 @@ public sealed class RateJobService(
             OurReference = dto.OurRef,
             ClientReferenceA = dto.RefA,
             ClientReferenceB = dto.RefB,
-            BulkScheduleId = dto.BulkScheduleId
+            BulkScheduleId = dto.BulkScheduleId,
+            DistanceKm = ResolveManualDistanceKm(dto)
         };
     }
 
@@ -867,6 +868,9 @@ public sealed class RateJobService(
             TruckStartTime = dto.TruckStartTime,
             TruckHours = ResolveTruckHours(dto)
         };
+
+    internal static double? ResolveManualDistanceKm(JobRatingDetailsDtoNz dto) =>
+        dto is { TotalDistanceIsManual: true, StoredTotalDistance: > 0 } ? (double)dto.StoredTotalDistance.Value : null;
 
     internal static int? ResolveTruckHours(JobRatingDetailsDtoNz dto)
     {

@@ -22,6 +22,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     miles,
     isManual,
     readOnly = false,
+    unit = 'miles',
     onClose,
     onSubmit,
     showToast,
@@ -64,7 +65,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
         <DialogShell opened={open} onClose={onClose} label="Edit miles" trapFocus={false}>
             <DialogHeader
                 icon={<Icon lucide={readOnly ? Lock : Route}/>}
-                title="Miles"
+                title={unit === 'km' ? 'Distance' : 'Miles'}
                 subtitle={readOnly ? `View only — job ${jobNumber} is locked` : `Job ${jobNumber}`}
                 onClose={onClose}
                 closeDisabled={isSaving}
@@ -73,11 +74,11 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                 <Stack gap="lg">
                     <Paper {...sectionPaperProps}>
                         <Text {...sectionLabelProps}>Priced on</Text>
-                        <Text fw={600}>{miles.toFixed(1)} miles ({isManual ? 'entered manually' : 'calculated from the route'})</Text>
+                        <Text fw={600}>{miles.toFixed(1)} {unit} ({isManual ? 'entered manually' : 'calculated from the route'})</Text>
                     </Paper>
 
                     <NumberInput
-                        label="Miles"
+                        label={unit === 'km' ? 'Kilometres' : 'Miles'}
                         value={value}
                         onChange={setValue}
                         min={0}

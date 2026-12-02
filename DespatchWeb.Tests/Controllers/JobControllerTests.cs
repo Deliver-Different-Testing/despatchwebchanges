@@ -5144,14 +5144,20 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task SetManualMiles_NonUsTenant_ReturnsBadRequestAndChangesNothing()
+    public async Task SetManualMiles_NonUsTenant_SavesTheDistanceAndRatesThroughTheNzPath()
     {
+        var details = new JobRatingDetailsDtoNz();
         _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingNzAsync(42, false).Returns(details);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
 
         var result = await CreateController().SetManualMiles(ManualMiles());
 
-        Assert.IsType<BadRequestObjectResult>(result);
-        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _rateJobServiceMock.Received(1).RateJobNzAsync(details);
         await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
     }
 

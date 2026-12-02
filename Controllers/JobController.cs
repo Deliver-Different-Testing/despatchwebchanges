@@ -3245,11 +3245,6 @@ public class JobController(
 
             await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
 
-            if (!infoService.IsUsTenant())
-            {
-                return BadRequest("Pricing miles can only be set on US tenants");
-            }
-
             if (await jobQueryRepository.IsJobArchived(data.JobId))
             {
                 return BadRequest("Miles can't be changed on an archived job");
@@ -3258,7 +3253,14 @@ public class JobController(
             var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
-            await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            if (infoService.IsUsTenant())
+            {
+                await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            }
+            else
+            {
+                await rateJobService.RateJobNzAsync(await jobQueryRepository.GetJobDetailsForRatingNzAsync(data.JobId, false));
+            }
 
             var current = (await jobQueryRepository.GetJobCurrentAmountsAsync([data.JobId])).GetValueOrDefault(data.JobId);
             return Ok(new

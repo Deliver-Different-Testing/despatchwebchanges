@@ -28,6 +28,13 @@ async function enterMilesAndReason(user: ReturnType<typeof setupUser>, miles: st
 }
 
 describe('EditMilesDialog', () => {
+    it('shows kilometres for non-US tenants', () => {
+        renderDialog({miles: 92, isManual: true, unit: 'km'});
+
+        expect(screen.getByText(/92\.0 km \(entered manually\)/)).toBeInTheDocument();
+        expect(screen.getByRole('textbox', {name: 'Kilometres'})).toBeInTheDocument();
+    });
+
     it('shows how the current miles were produced', () => {
         renderDialog({miles: 92, isManual: true});
 
