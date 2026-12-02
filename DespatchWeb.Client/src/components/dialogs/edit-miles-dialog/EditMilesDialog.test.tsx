@@ -35,6 +35,13 @@ describe('EditMilesDialog', () => {
         expect(screen.getByRole('textbox', {name: 'Kilometres'})).toBeInTheDocument();
     });
 
+    it('words the labels as distance for non-US tenants', () => {
+        renderDialog({unit: 'km'});
+
+        expect(screen.getByRole('button', {name: 'Save distance'})).toBeInTheDocument();
+        expect(screen.getByText(/Rate is recalculated from this distance/)).toBeInTheDocument();
+    });
+
     it('shows how the current miles were produced', () => {
         renderDialog({miles: 92, isManual: true});
 

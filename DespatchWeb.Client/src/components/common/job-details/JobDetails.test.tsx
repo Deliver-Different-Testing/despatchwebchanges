@@ -82,8 +82,12 @@ vi.mock('./components/MetricsGrid', () => ({
 vi.mock('./components/AddressSection', () => ({
     AddressSection: () => <div data-testid="address-section" />,
 }));
+let capturedTotalDistanceProps: any = {};
 vi.mock('./components/TotalDistance', () => ({
-    TotalDistance: () => <div data-testid="total-distance" />,
+    TotalDistance: (props: any) => {
+        capturedTotalDistanceProps = props;
+        return <div data-testid="total-distance" />;
+    },
 }));
 vi.mock('./components/FlightInformation', () => ({
     FlightInformation: () => <div data-testid="flight-information" />,
@@ -427,6 +431,23 @@ describe('JobDetails', () => {
             expect(screen.getByTestId('job-fields-section')).toBeInTheDocument();
             expect(screen.getByTestId('toggle-properties')).toBeInTheDocument();
             expect(screen.getByTestId('text-input-dialog')).toBeInTheDocument();
+        });
+
+        it.each([true, false])('offers the distance edit on a live job when isUsCustomer is %s', (isUsCustomer) => {
+            const handleEditMilesClick = vi.fn();
+            setupDefaultMocks({job: createMockJob({isPartnerJob: false, preBook: false, isBulkJob: false, isArchived: false})});
+            mockUseJobActions.mockReturnValue({...defaultActions, handleEditMilesClick});
+            renderJobDetails({isUsCustomer});
+
+            expect(capturedTotalDistanceProps.onEdit).toBe(handleEditMilesClick);
+        });
+
+        it('does not offer the distance edit on an archived job', () => {
+            setupDefaultMocks({job: createMockJob({isArchived: true})});
+            mockUseJobActions.mockReturnValue({...defaultActions, handleEditMilesClick: vi.fn()});
+            renderJobDetails({isUsCustomer: false});
+
+            expect(capturedTotalDistanceProps.onEdit).toBeUndefined();
         });
 
         it('renders FlightInformation when flight is assigned', () => {

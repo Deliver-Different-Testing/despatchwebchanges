@@ -74,4 +74,14 @@ public class SetManualMilesModelTests
 
         Assert.NotNull(model.Validate());
     }
+
+    [Theory]
+    [InlineData("miles", "Miles must be between 0 and 10000")]
+    [InlineData("km", "Km must be between 0 and 10000")]
+    public void Validate_MilesOutOfRange_NamesTheUnit(string unit, string expected)
+    {
+        var model = new SetManualMilesModel { JobId = 1, Miles = 10001m, Reason = "Valid reason" };
+
+        Assert.Equal(expected, model.Validate(unit));
+    }
 }

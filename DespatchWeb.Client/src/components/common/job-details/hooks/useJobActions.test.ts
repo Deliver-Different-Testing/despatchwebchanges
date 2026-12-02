@@ -1272,7 +1272,7 @@ describe('useJobActions — handlePricingClick on a split parent', () => {
 
 describe('useJobActions — partner-job gating (no local save)', () => {
     /** Spin up a hook with onRequestPartnerChange wired in. */
-    function setupPartnerHook(job: ReturnType<typeof createMockJob>) {
+    function setupPartnerHook(job: ReturnType<typeof createMockJob>, isUsCustomer = false) {
         const mockShowToast = vi.fn();
         const mockUpdateField = vi.fn().mockResolvedValue(undefined);
         const mockUpdateAddress = vi.fn().mockResolvedValue(undefined);
@@ -1282,6 +1282,7 @@ describe('useJobActions — partner-job gating (no local save)', () => {
         const {result} = renderHook(() =>
             useJobActions({
                 ...jobActionsDefaults(),
+                isUsCustomer,
                 job,
                 showToast: mockShowToast,
                 updateField: mockUpdateField,
@@ -1469,10 +1470,22 @@ describe('useJobActions — partner-job gating (no local save)', () => {
         expect(mockOnRequestPartnerChange).not.toHaveBeenCalled();
     });
 
+    it('warns in kilometres after an address change on a non-US job priced on a manual distance', async () => {
+        testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
+        const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100'});
+        const {result, mockShowToast} = setupPartnerHook(job);
+
+        await act(async () => {
+            await result.current.handleEditDeliveryAddress();
+        });
+
+        expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('manual distance (92.0 km)'), 'warning');
+    });
+
     it('warns after an address change when the job is priced on manual miles', async () => {
         testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
         const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100'});
-        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job);
+        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job, true);
 
         await act(async () => {
             await result.current.handleEditDeliveryAddress();

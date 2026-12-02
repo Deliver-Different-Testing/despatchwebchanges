@@ -3232,13 +3232,13 @@ public class JobController(
     {
         try
         {
-            var problem = data.Validate();
+            var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
+
+            var problem = data.Validate(distanceUnit);
             if (problem is not null)
             {
                 return BadRequest(problem);
             }
-
-            var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
 
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {

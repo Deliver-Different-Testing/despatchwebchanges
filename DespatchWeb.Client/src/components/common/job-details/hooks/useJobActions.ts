@@ -583,7 +583,9 @@ export function useJobActions({
         await refreshAndNotify();
         if (j.distanceIsManual) {
             showToast(
-                `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`,
+                isUsCustomer
+                    ? `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`
+                    : `${j.jobNo} is priced on a manual distance (${j.distance.toFixed(1)} km), so the new address didn't change the price. Edit the distance to recalculate.`,
                 'warning',
             );
         }

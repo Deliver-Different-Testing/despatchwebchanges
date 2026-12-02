@@ -5188,6 +5188,16 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task SetManualMiles_NonUsTenantOutOfRange_NamesKmInTheMessage()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: 10001m));
+
+        Assert.Equal("Km must be between 0 and 10000", Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
+    [Fact]
     public async Task SetManualMiles_ArchivedJob_ReturnsBadRequestAndChangesNothing()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
