@@ -32,7 +32,7 @@ public class JobRepositoryLinkedStopCountTests : JobRepositoryTestBase
     }
 
     [Fact]
-    public async Task GetJobDetailsForRatingNzAsync_Live_CountsLinkedStops()
+    public async Task GetJobDetailsForRatingNzAsync_LeavesStopCountAtZeroBecauseTheNzRateApiDoesNotTakeIt()
     {
         await using (var context = _db.CreateContext())
         {
@@ -42,21 +42,7 @@ public class JobRepositoryLinkedStopCountTests : JobRepositoryTestBase
 
         var details = await CreateRepository().GetJobDetailsForRatingNzAsync(1, false);
 
-        Assert.Equal(1, details.ExtraStopOffs);
-    }
-
-    [Fact]
-    public async Task GetJobDetailsForRatingNzAsync_Archived_CountsLinkedStops()
-    {
-        await using (var context = _db.CreateContext())
-        {
-            context.TucJobArchives.AddRange(ArchivedJob(1), ArchivedJob(2, parentId: 1, relationship: StopRelationship));
-            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-
-        var details = await CreateRepository().GetJobDetailsForRatingNzAsync(1, true);
-
-        Assert.Equal(1, details.ExtraStopOffs);
+        Assert.Equal(0, details.ExtraStopOffs);
     }
 
     [Fact]
@@ -86,15 +72,5 @@ public class JobRepositoryLinkedStopCountTests : JobRepositoryTestBase
             JobRelationshipTypeId = relationship
         };
 
-    private static TucJobArchive ArchivedJob(int id, int? parentId = null, int? relationship = null) =>
-        new()
-        {
-            UcjbId = id,
-            UcjbNumber = $"JOB-{id:D3}",
-            UcjbDate = TestDates.Now.Date,
-            UcjbTime = TestDates.Now.Date.AddHours(9),
-            UcjbStatus = (int)JobStatus.New,
-            ParentId = parentId,
-            JobRelationshipTypeId = relationship
-        };
+
 }
