@@ -137,7 +137,8 @@ public partial class JobRepository
         var key = PricingMilesRouteKey.Compute(
             job.PickUpLatitude ?? 0, job.PickUpLongitude ?? 0, job.DeliveryLatitude ?? 0, job.DeliveryLongitude ?? 0);
         await Context.TucJobs
-            .Where(j => j.UcjbId == jobId && j.TotalDistanceRouteKey == null)
+            .Where(j => j.UcjbId == jobId && j.TotalDistance > 0 && j.TotalDistanceRouteKey == null
+                        && !j.TotalDistanceIsManual)
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.TotalDistanceRouteKey, key));
     }
 
@@ -278,7 +279,7 @@ public partial class JobRepository
                 await Context.TucJobs
                     .Where(j => j.UcjbId == jobId)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistance, miles)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
                         .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
             }
@@ -287,7 +288,7 @@ public partial class JobRepository
                 await Context.TucJobArchives
                     .Where(j => j.UcjbId == jobId)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistance, miles)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
                         .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
             }

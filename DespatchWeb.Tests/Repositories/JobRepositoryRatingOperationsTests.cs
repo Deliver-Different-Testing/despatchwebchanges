@@ -150,7 +150,7 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
         var job = await verifyContext.TucJobs.FindAsync([311], TestContext.Current.CancellationToken);
         Assert.False(job!.TotalDistanceIsManual);
         Assert.Null(job.TotalDistanceRouteKey);
-        Assert.Equal(92m, job.TotalDistance);
+        Assert.Null(job.TotalDistance);
 
         var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 311));
         Assert.Equal("92 (manual)", entry.OldValue);
