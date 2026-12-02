@@ -1090,10 +1090,11 @@ export function useJobActions({
             unit: isUsCustomer ? 'miles' : 'km',
         });
         if (!result) return;
+        const distanceLabel = isUsCustomer ? 'Miles' : 'Distance';
         showToast(
             result.priceLocked
-                ? `Miles saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
-                : `Miles saved and ${j.jobNo} re-rated`,
+                ? `${distanceLabel} saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
+                : `${distanceLabel} saved and ${j.jobNo} re-rated`,
             result.priceLocked ? 'info' : 'success',
         );
         await refreshAndNotify();
