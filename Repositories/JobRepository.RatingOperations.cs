@@ -122,6 +122,25 @@ public partial class JobRepository
         return jobDetails;
     }
 
+    internal async Task PinRouteKeyBeforePointChangeAsync(int jobId)
+    {
+        var job = await Context.TucJobs
+            .Where(j => j.UcjbId == jobId && j.TotalDistance > 0 && j.TotalDistanceRouteKey == null
+                        && !j.TotalDistanceIsManual)
+            .Select(j => new { j.PickUpLatitude, j.PickUpLongitude, j.DeliveryLatitude, j.DeliveryLongitude })
+            .FirstOrDefaultAsync();
+        if (job is null)
+        {
+            return;
+        }
+
+        var key = PricingMilesRouteKey.Compute(
+            job.PickUpLatitude ?? 0, job.PickUpLongitude ?? 0, job.DeliveryLatitude ?? 0, job.DeliveryLongitude ?? 0);
+        await Context.TucJobs
+            .Where(j => j.UcjbId == jobId && j.TotalDistanceRouteKey == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.TotalDistanceRouteKey, key));
+    }
+
     internal async Task StoreMeasuredMilesAsync(RateJobUsDto dto) =>
         await Context.TucJobs
             .Where(j => j.UcjbId == dto.JobId && !j.TotalDistanceIsManual

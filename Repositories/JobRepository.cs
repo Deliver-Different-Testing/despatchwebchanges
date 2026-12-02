@@ -1581,6 +1581,11 @@ public partial class JobRepository(
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
 
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
+
             if (isArchived)
             {
                 await Context.TucJobArchives
@@ -1647,6 +1652,11 @@ public partial class JobRepository(
 
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
+
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
 
             if (isArchived)
             {

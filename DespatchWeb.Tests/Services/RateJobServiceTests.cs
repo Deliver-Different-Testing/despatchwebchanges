@@ -309,14 +309,14 @@ public class RateJobServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RateJobUsAsync_StoredMilesWithoutRouteKey_MeasuresOnceAndReportsKeyToStore()
+    public async Task RateJobUsAsync_StoredMilesWithoutRouteKey_KeepsTheStoredMilesAndReportsKeyToStore()
     {
         var details = CreateValidUsJobDetails() with { StoredTotalDistance = 92m };
 
         var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
 
-        Assert.Equal(1, hereCalls);
-        Assert.Equal(10m, dto.TotalMiles);
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(92m, dto.TotalMiles);
         Assert.True(dto.MilesMeasured);
         Assert.Equal(CurrentRouteKey(details), dto.MilesRouteKey);
     }

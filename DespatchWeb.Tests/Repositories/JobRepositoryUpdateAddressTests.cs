@@ -64,6 +64,61 @@ public class JobRepositoryUpdateAddressTests : IAsyncDisposable
         Longitude = 174.7633m
     };
 
+    private static string KeyOf(decimal fromLat, decimal fromLong, decimal toLat, decimal toLong) =>
+        DespatchWeb.Helpers.PricingMilesRouteKey.Compute(fromLat, fromLong, toLat, toLong);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateAddress_JobWithMilesButNoRouteKey_PinsTheKeyOfTheOldPointsFirst(bool delivery)
+    {
+        const int jobId = 200;
+        _context.TucJobs.Add(new TucJob
+        {
+            UcjbId = jobId, UcjbNumber = "JOB-200", TotalDistance = 92m,
+            PickUpLatitude = 1m, PickUpLongitude = 2m, DeliveryLatitude = 3m, DeliveryLongitude = 4m
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var request = new UpdateAddressRequest { JobId = jobId, Address = BuildAddress("New Zealand") };
+
+        if (delivery) await CreateRepository().UpdateDeliveryAddressAsync(request);
+        else await CreateRepository().UpdatePickupAddressAsync(request);
+
+        var job = await _context.TucJobs.AsNoTracking().SingleAsync(j => j.UcjbId == jobId, TestContext.Current.CancellationToken);
+        Assert.Equal(KeyOf(1m, 2m, 3m, 4m), job.TotalDistanceRouteKey);
+        Assert.Equal(92m, job.TotalDistance);
+    }
+
+    [Fact]
+    public async Task UpdateDeliveryAddress_JobAlreadyHasARouteKey_LeavesItAlone()
+    {
+        const int jobId = 201;
+        _context.TucJobs.Add(new TucJob
+        {
+            UcjbId = jobId, UcjbNumber = "JOB-201", TotalDistance = 92m, TotalDistanceRouteKey = "existing",
+            PickUpLatitude = 1m, PickUpLongitude = 2m, DeliveryLatitude = 3m, DeliveryLongitude = 4m
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateDeliveryAddressAsync(new UpdateAddressRequest { JobId = jobId, Address = BuildAddress("New Zealand") });
+
+        var job = await _context.TucJobs.AsNoTracking().SingleAsync(j => j.UcjbId == jobId, TestContext.Current.CancellationToken);
+        Assert.Equal("existing", job.TotalDistanceRouteKey);
+    }
+
+    [Fact]
+    public async Task UpdateDeliveryAddress_JobWithNoMiles_DoesNotPinAKey()
+    {
+        const int jobId = 202;
+        _context.TucJobs.Add(new TucJob { UcjbId = jobId, UcjbNumber = "JOB-202", PickUpLatitude = 1m, PickUpLongitude = 2m, DeliveryLatitude = 3m, DeliveryLongitude = 4m });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().UpdateDeliveryAddressAsync(new UpdateAddressRequest { JobId = jobId, Address = BuildAddress("New Zealand") });
+
+        var job = await _context.TucJobs.AsNoTracking().SingleAsync(j => j.UcjbId == jobId, TestContext.Current.CancellationToken);
+        Assert.Null(job.TotalDistanceRouteKey);
+    }
+
     [Fact]
     public async Task UpdateDeliveryAddressAsync_ActiveJob_PersistsCountryToAddressLine8()
     {
