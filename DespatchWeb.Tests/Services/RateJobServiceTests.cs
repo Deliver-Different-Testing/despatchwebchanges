@@ -82,7 +82,7 @@ public class RateJobServiceTests : IDisposable
 
     [Theory]
     [InlineData(true, 42.5d, 42.5d)]
-    [InlineData(true, 0d, null)]
+    [InlineData(true, 0d, 0d)]
     [InlineData(true, null, null)]
     [InlineData(false, 42.5d, null)]
     public void ResolveManualDistanceKm_IsSentOnlyWhenStaffSetTheDistance(bool isManual, double? stored, double? expected)

@@ -871,7 +871,7 @@ public sealed class RateJobService(
         };
 
     internal static double? ResolveManualDistanceKm(JobRatingDetailsDtoNz dto) =>
-        dto is { TotalDistanceIsManual: true, StoredTotalDistance: > 0 } ? (double)dto.StoredTotalDistance.Value : null;
+        dto is { TotalDistanceIsManual: true, StoredTotalDistance: >= 0 } ? (double)dto.StoredTotalDistance.Value : null;
 
     internal static int? ResolveTruckHours(JobRatingDetailsDtoNz dto)
     {
