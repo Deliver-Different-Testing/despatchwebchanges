@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace DespatchWeb.Models.Dto;
 
 public sealed class LinkedStopDto
@@ -11,6 +9,6 @@ public sealed class LinkedStopDto
     public int? Status { get; init; }
     public int? MilesAdded { get; set; }
 
-    [JsonIgnore] public decimal? DeliveryLatitude { get; init; }
-    [JsonIgnore] public decimal? DeliveryLongitude { get; init; }
+    [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLatitude { get; init; }
+    [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLongitude { get; init; }
 }

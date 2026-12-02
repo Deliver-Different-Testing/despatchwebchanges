@@ -1,4 +1,4 @@
-﻿using DespatchWeb.Constants;
+using DespatchWeb.Constants;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
@@ -182,15 +182,11 @@ public sealed class AddStopJobService(
         }
     }
 
-    /// <summary>
-    /// Generates a unique job number for a stop job by appending a-z suffix to the base job number.
-    /// </summary>
-    /// <param name="baseJobNumber">The parent job number to use as a base.</param>
-    /// <returns>A unique job number with alphabetic suffix.</returns>
     private async Task<(decimal? Latitude, decimal? Longitude)> ResolveDeliveryCoordinatesAsync(
         EditAddressDialogViewModel address, TucJob parent)
     {
-        if (address?.Latitude is not null && address.Longitude is not null)
+        if (address?.Latitude is not null && address.Longitude is not null
+            && (address.Latitude != 0 || address.Longitude != 0))
         {
             return (address.Latitude, address.Longitude);
         }
@@ -215,6 +211,11 @@ public sealed class AddStopJobService(
         return (parent.DeliveryLatitude, parent.DeliveryLongitude);
     }
 
+    /// <summary>
+    /// Generates a unique job number for a stop job by appending a-z suffix to the base job number.
+    /// </summary>
+    /// <param name="baseJobNumber">The parent job number to use as a base.</param>
+    /// <returns>A unique job number with alphabetic suffix.</returns>
     private async Task<string> GenerateNewStopJobNumberAsync(string baseJobNumber)
     {
         var letter = 'a';

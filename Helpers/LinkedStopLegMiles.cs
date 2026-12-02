@@ -14,12 +14,19 @@ public static class LinkedStopLegMiles
         IRateJobService rateJobService, JobCoordinates parent, IReadOnlyList<LinkedStopDto> stops)
     {
         var previous = parent;
+        var legs = new List<Task<int?>>(stops.Count);
 
         foreach (var stop in stops)
         {
             var current = new JobCoordinates(stop.DeliveryLatitude, stop.DeliveryLongitude);
-            stop.MilesAdded = await MeasureLegAsync(rateJobService, previous, current);
+            legs.Add(MeasureLegAsync(rateJobService, previous, current));
             previous = HasCoordinates(current) ? current : null;
+        }
+
+        var miles = await Task.WhenAll(legs);
+        for (var i = 0; i < stops.Count; i++)
+        {
+            stops[i].MilesAdded = miles[i];
         }
     }
 

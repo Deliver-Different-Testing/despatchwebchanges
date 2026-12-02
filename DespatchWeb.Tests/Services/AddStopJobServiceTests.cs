@@ -600,6 +600,20 @@ public class AddStopJobServiceTests
     }
 
     [Fact]
+    public async Task AddStopInsertJobAsync_ZeroCoordinates_AreTreatedAsMissingAndGeocoded()
+    {
+        var request = CreateDeliveryRequest(lat: 0m, lng: 0m);
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync("5 Stop Rd, Auckland")
+            .Returns(new Position { Lat = -36.5, Lng = 174.5 });
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.5m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.5m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
     public async Task AddStopInsertJobAsync_NoCoordinates_GeocodesDeliveryAddress()
     {
         var request = CreateDeliveryRequest();

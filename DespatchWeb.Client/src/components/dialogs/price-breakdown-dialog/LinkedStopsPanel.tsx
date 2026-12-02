@@ -78,7 +78,7 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
                                         <Text size="sm" c="dimmed">{stop.address || 'Address not recorded'}</Text>
                                     </Box>
                                     <Text size="sm" ta="right" style={{whiteSpace: 'nowrap'}}
-                                          aria-label={stop.milesAdded == null ? 'Miles added not available' : `${stop.milesAdded} miles added`}>
+                                          aria-label={stop.milesAdded == null ? 'Miles added not available' : `${stop.milesAdded} ${stop.milesAdded === 1 ? 'mile' : 'miles'} added`}>
                                         {stop.milesAdded == null ? '—' : `${stop.milesAdded} mi`}
                                     </Text>
                                 </Group>
