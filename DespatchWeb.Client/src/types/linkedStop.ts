@@ -4,4 +4,5 @@ export interface LinkedStop {
     jobNumber: string;
     address: string | null;
     status: number | null;
+    milesAdded: number | null;
 }

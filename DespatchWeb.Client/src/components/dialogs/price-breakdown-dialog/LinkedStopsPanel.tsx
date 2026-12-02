@@ -72,8 +72,16 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
                     <List type="ordered" spacing="sm" aria-label={countLabel}>
                         {state.stops.map((stop) => (
                             <List.Item key={stop.jobId}>
-                                <Text fw={500} size="sm">{stop.jobNumber}</Text>
-                                <Text size="sm" c="dimmed">{stop.address || 'Address not recorded'}</Text>
+                                <Group justify="space-between" wrap="nowrap" align="flex-start">
+                                    <Box>
+                                        <Text fw={500} size="sm">{stop.jobNumber}</Text>
+                                        <Text size="sm" c="dimmed">{stop.address || 'Address not recorded'}</Text>
+                                    </Box>
+                                    <Text size="sm" ta="right" style={{whiteSpace: 'nowrap'}}
+                                          aria-label={stop.milesAdded == null ? 'Miles added not available' : `${stop.milesAdded} miles added`}>
+                                        {stop.milesAdded == null ? '—' : `${stop.milesAdded} mi`}
+                                    </Text>
+                                </Group>
                             </List.Item>
                         ))}
                     </List>

@@ -5,8 +5,8 @@ import {renderWithMantine} from '../../../test/utils';
 import type {LinkedStop} from '../../../types/linkedStop';
 
 const stops: LinkedStop[] = [
-    {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1},
-    {stopNumber: 2, jobId: 12, jobNumber: 'J-100-S2', address: null, status: 1},
+    {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1, milesAdded: 12},
+    {stopNumber: 2, jobId: 12, jobNumber: 'J-100-S2', address: null, status: 1, milesAdded: null},
 ];
 
 describe('LinkedStopsPanel', () => {
@@ -19,6 +19,13 @@ describe('LinkedStopsPanel', () => {
         expect(screen.getByText('J-100-S1')).toBeInTheDocument();
         expect(screen.getByText('1 First St')).toBeInTheDocument();
         expect(screen.getByText('Address not recorded')).toBeInTheDocument();
+    });
+
+    it('shows miles added for each stop, or a dash when they are not known', async () => {
+        renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve(stops)}/>);
+
+        expect(await screen.findByLabelText('12 miles added')).toHaveTextContent('12 mi');
+        expect(screen.getByLabelText('Miles added not available')).toHaveTextContent('—');
     });
 
     it('says what is missing instead of rendering an empty list', async () => {
