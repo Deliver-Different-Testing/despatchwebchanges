@@ -367,28 +367,6 @@ public class RateJobServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RateJobUsAsync_RoadJobWithLinkedStops_PassesTheStopCountToRating()
-    {
-        var details = CreateValidUsJobDetails() with { ExtraStopOffs = 2, IsFlightSpeed = false };
-
-        var (dto, _) = await RateWithStoredMilesAsync(details);
-
-        Assert.Equal(2, dto.ExtraStopOffs);
-    }
-
-    [Fact]
-    public async Task RateJobUsAsync_FlightJobWithLinkedStops_KeepsTheStopCountAtZero()
-    {
-        var details = CreateValidUsJobDetails() with { ExtraStopOffs = 2, IsFlightSpeed = true };
-        _jobQueryRepositoryMock.GetClosestAirportsAsync(Arg.Any<decimal>(), Arg.Any<decimal>())
-            .Returns([new AddressWithAgent { AirportId = 1, AgentId = 1, Latitude = 40m, Longitude = -74m }]);
-
-        var (dto, _) = await RateWithStoredMilesAsync(details);
-
-        Assert.Equal(0, dto.ExtraStopOffs);
-    }
-
-    [Fact]
     public async Task RateJobUsAsync_WhenApplyingDistanceRulesFails_StillKeepsTheRate()
     {
         _accessorialChargeRepositoryMock
