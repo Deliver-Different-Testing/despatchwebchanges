@@ -186,7 +186,7 @@ public sealed class AddStopJobService(
         EditAddressDialogViewModel address, TucJob parent)
     {
         if (address?.Latitude is not null && address.Longitude is not null
-            && (address.Latitude != 0 || address.Longitude != 0))
+            && address.Latitude != 0 && address.Longitude != 0)
         {
             return (address.Latitude, address.Longitude);
         }
