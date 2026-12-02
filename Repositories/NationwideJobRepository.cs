@@ -124,6 +124,7 @@ public class NationwideJobRepository(
 
                 // Update main job addresses
                 job.DeliverByTime = lastFlight.ArrivalTime.DateTime;
+                await PinRouteKeyBeforePointChangeAsync(job.UcjbId);
                 UpdateJobAddressWithAirportInfo(airports, job, departureAirportId.Value,
                     firstFlightDepartureTimeZoneId, false);
                 UpdateJobAddressWithAirportInfo(airports, job, arrivalAirportId.Value,
@@ -1452,6 +1453,7 @@ public class NationwideJobRepository(
         Log.Information("Updating pickup job {PickupJobNumber} for PrimaryFlight: {PrimaryFlightNumber}",
             pickupJob.UcjbNumber, primaryFlightNumber);
 
+        await PinRouteKeyBeforePointChangeAsync(pickupJob.UcjbId);
         var airportProcessingTime = await GetAirportProcessingTimeAsync(departureAirportId);
         pickupJob.DeliverByTime = primaryFlight.DepartureTime.AddMinutes(-airportProcessingTime).DateTime;
         pickupJob.DeliverByTimeZoneId = departureTimeZoneId;
@@ -1482,6 +1484,7 @@ public class NationwideJobRepository(
             "UpdateDeliveryJobAsync: Updating delivery job {DeliveryJobNumber} (ID: {DeliveryJobId}) for PrimaryFlight: {PrimaryFlightNumber}",
             deliveryJob.UcjbNumber, deliveryJob.UcjbId, primaryFlightNumber);
 
+        await PinRouteKeyBeforePointChangeAsync(deliveryJob.UcjbId);
         var airportProcessingTime = await GetAirportProcessingTimeAsync(arrivalAirportId);
 
         var packageReadyTime = requestData.PackageReadyTime ??
