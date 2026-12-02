@@ -1,4 +1,4 @@
-using DespatchWeb.Constants;
+﻿using DespatchWeb.Constants;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
@@ -16,7 +16,8 @@ public sealed class AddStopJobService(
     IJobQueryRepository queryRepository,
     IJobCommandRepository commandRepository,
     ITenantInfoService infoService,
-    ITenantClock clock) : IAddStopJobService
+    ITenantClock clock,
+    IAddressLookupService addressLookupService) : IAddStopJobService
 {
     private const decimal ExtraStopAmount = 20m;
     private const decimal ExtraStopCourierPayment = 10m;
@@ -139,8 +140,9 @@ public sealed class AddStopJobService(
             newStopJob.DeliveryAddressLine5 = request.DeliveryAddress?.AddressLine5 ?? job.DeliveryAddressLine5;
             newStopJob.DeliveryAddressLine6 = request.DeliveryAddress?.AddressLine6 ?? job.DeliveryAddressLine6;
             newStopJob.DeliveryAddressLine7 = request.DeliveryAddress?.AddressLine7 ?? job.DeliveryAddressLine7;
-            newStopJob.DeliveryLatitude = job.DeliveryLatitude;
-            newStopJob.DeliveryLongitude = job.DeliveryLongitude;
+            var (deliveryLatitude, deliveryLongitude) = await ResolveDeliveryCoordinatesAsync(request.DeliveryAddress, job);
+            newStopJob.DeliveryLatitude = deliveryLatitude;
+            newStopJob.DeliveryLongitude = deliveryLongitude;
 
             await commandRepository.SaveChangesAsync();
 
@@ -185,6 +187,34 @@ public sealed class AddStopJobService(
     /// </summary>
     /// <param name="baseJobNumber">The parent job number to use as a base.</param>
     /// <returns>A unique job number with alphabetic suffix.</returns>
+    private async Task<(decimal? Latitude, decimal? Longitude)> ResolveDeliveryCoordinatesAsync(
+        EditAddressDialogViewModel address, TucJob parent)
+    {
+        if (address?.Latitude is not null && address.Longitude is not null)
+        {
+            return (address.Latitude, address.Longitude);
+        }
+
+        var text = address?.FullAddress;
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            try
+            {
+                var position = await addressLookupService.GeocodeAddressAsync(text);
+                if (position is not null)
+                {
+                    return ((decimal)position.Lat, (decimal)position.Lng);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning(e, "AddStopGeocode failed for parent job {ParentJobId}; using the parent's delivery coordinates", parent.UcjbId);
+            }
+        }
+
+        return (parent.DeliveryLatitude, parent.DeliveryLongitude);
+    }
+
     private async Task<string> GenerateNewStopJobNumberAsync(string baseJobNumber)
     {
         var letter = 'a';

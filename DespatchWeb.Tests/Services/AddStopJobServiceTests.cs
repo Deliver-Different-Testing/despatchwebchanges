@@ -23,6 +23,7 @@ public class AddStopJobServiceTests
     private readonly IJobQueryRepository _jobQueryRepositoryMock = Substitute.For<IJobQueryRepository>();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
+    private readonly IAddressLookupService _addressLookupMock = Substitute.For<IAddressLookupService>();
     private readonly FakeTenantClock _clock = new(TestDates.Now);
     private TucJob _createdStopJob = new();
     private TucJobBooking _createdStopBooking = new();
@@ -31,7 +32,8 @@ public class AddStopJobServiceTests
         _jobQueryRepositoryMock,
         _jobCommandRepositoryMock,
         _tenantInfoServiceMock,
-        _clock
+        _clock,
+        _addressLookupMock
     );
 
     [Fact]
@@ -582,6 +584,95 @@ public class AddStopJobServiceTests
         await service.AddStopInsertJobAsync(request);
 
         Assert.Equal(42m, _createdStopJob.RawAmount);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_DeliveryAddressHasCoordinates_UsesThemWithoutGeocoding()
+    {
+        var request = CreateDeliveryRequest(lat: -36.9m, lng: 174.8m);
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.9m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.8m, _createdStopJob.DeliveryLongitude);
+        await _addressLookupMock.DidNotReceive().GeocodeAddressAsync(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoCoordinates_GeocodesDeliveryAddress()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync("5 Stop Rd, Auckland")
+            .Returns(new Position { Lat = -36.5, Lng = 174.5 });
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.5m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.5m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_GeocodeFindsNothing_KeepsParentCoordinates()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync(Arg.Any<string>()).Returns((Position?)null);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(175m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_GeocodeThrows_StillCreatesStopWithParentCoordinates()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync(Arg.Any<string>()).Returns<Position?>(_ => throw new HttpRequestException("HERE down"));
+
+        var id = await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(999, id);
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoDeliveryAddressText_DoesNotGeocode()
+    {
+        var request = CreateValidRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        await _addressLookupMock.DidNotReceive().GeocodeAddressAsync(Arg.Any<string>());
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+    }
+
+    private static AddStopRequest CreateDeliveryRequest(decimal? lat = null, decimal? lng = null) => new()
+    {
+        JobId = 1,
+        PickUpAddress = new EditAddressDialogViewModel
+        {
+            ShipmentDetails = new ShipmentDetails { Weight = 5.5, Quantity = 1, ContactName = "John Doe", ContactMobile = "0211234567" }
+        },
+        DeliveryAddress = new EditAddressDialogViewModel
+        {
+            AddressLine1 = "5 Stop Rd",
+            AddressLine2 = "Auckland",
+            Latitude = lat,
+            Longitude = lng
+        }
+    };
+
+    private static TucJob CreateParentJobWithDeliveryCoordinates()
+    {
+        var job = CreateParentJob();
+        job.DeliveryLatitude = -37m;
+        job.DeliveryLongitude = 175m;
+        return job;
     }
 
     private static AddStopRequest CreateValidRequest() => new()
