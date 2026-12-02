@@ -107,9 +107,9 @@ public static class LinkedStopDetourMiles
 
         try
         {
-            var miles = await rateJobService.GetRoadDistanceMilesAsync(
+            var miles = await rateJobService.GetRoadDistanceUnroundedMilesAsync(
                 from.Latitude, from.Longitude, to.Latitude, to.Longitude);
-            return miles > 0 ? (decimal?)miles : null;
+            return miles is null ? null : (decimal)miles.Value;
         }
         catch (Exception ex)
         {

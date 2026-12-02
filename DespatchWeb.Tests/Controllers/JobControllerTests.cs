@@ -527,9 +527,9 @@ public class JobControllerTests : IDisposable
         _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns(stops);
         _jobQueryRepositoryMock.GetRouteCoordinatesAsync(1, false)
             .Returns(new JobRouteCoordinates(new JobCoordinates(1m, 1m), new JobCoordinates(9m, 9m)));
-        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 2m, 2m).Returns(40.0);
-        _rateJobServiceMock.GetRoadDistanceMilesAsync(2m, 2m, 9m, 9m).Returns(32.4);
-        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 9m, 9m).Returns(60.0);
+        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 2m, 2m).Returns(40.0);
+        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(2m, 2m, 9m, 9m).Returns(32.4);
+        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 9m, 9m).Returns(60.0);
 
         await CreateController().GetLinkedStops(1);
 

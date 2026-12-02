@@ -621,6 +621,22 @@ public sealed class RateJobService(
         decimal? toLongitude) =>
         CalculateRoadDistance(fromLatitude, fromLongitude, toLatitude, toLongitude);
 
+    /// <inheritdoc />
+    public async Task<double?> GetRoadDistanceUnroundedMilesAsync(
+        decimal? fromLatitude,
+        decimal? fromLongitude,
+        decimal? toLatitude,
+        decimal? toLongitude)
+    {
+        if (!AreValidCoordinates(fromLatitude, fromLongitude, toLatitude, toLongitude))
+        {
+            return null;
+        }
+
+        var routeResponse = await GetHereMapRoute($"{fromLatitude},{fromLongitude}", $"{toLatitude},{toLongitude}");
+        return routeResponse?.Routes is { Count: > 0 } ? RouteMiles(routeResponse) : null;
+    }
+
     /// <summary>
     /// Calculates the road distance in miles between two coordinates using the HERE Maps API.
     /// </summary>
@@ -715,6 +731,11 @@ public sealed class RateJobService(
 
         return Math.Round(totalMeters / 1609.344, MidpointRounding.AwayFromZero);
     }
+
+    private static double RouteMiles(HereMapRouteResponseV8 routeResponse) =>
+        routeResponse.Routes[0].Sections
+            .Where(s => s.Transport.Mode == "car")
+            .Sum(s => s.Summary.Length) / 1609.344;
 
     /// <summary>
     /// Calls the DFRNT API to get a rate for an urgent (NZ) job.

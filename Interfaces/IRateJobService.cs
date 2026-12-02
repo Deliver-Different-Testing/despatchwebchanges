@@ -20,6 +20,16 @@ public interface IRateJobService
         decimal? toLongitude);
 
     /// <summary>
+    /// Road distance in unrounded miles between two coordinates, or null when a coordinate is missing or zero or no
+    /// route is found.
+    /// </summary>
+    Task<double?> GetRoadDistanceUnroundedMilesAsync(
+        decimal? fromLatitude,
+        decimal? fromLongitude,
+        decimal? toLatitude,
+        decimal? toLongitude);
+
+    /// <summary>
     /// Applies bulk price updates from an uploaded spreadsheet and returns the results.
     /// </summary>
     /// <param name="file">The uploaded spreadsheet file (xls, xlsx, or csv).</param>

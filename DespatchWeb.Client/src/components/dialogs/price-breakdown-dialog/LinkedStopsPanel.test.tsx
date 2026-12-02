@@ -21,11 +21,19 @@ describe('LinkedStopsPanel', () => {
         expect(screen.getByText('Address not recorded')).toBeInTheDocument();
     });
 
-    it('shows miles added for each stop, or a dash when they are not known', async () => {
+    it('labels the figure as the default miles added, with a dash only when it is not known', async () => {
         renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve(stops)}/>);
 
-        expect(await screen.findByLabelText('12 miles added')).toHaveTextContent('12 mi');
-        expect(screen.getByLabelText('Miles added not available')).toHaveTextContent('—');
+        expect(await screen.findByLabelText('Default miles added: 12')).toHaveTextContent('12 mi');
+        expect(screen.getByLabelText('Default miles added not available')).toHaveTextContent('—');
+        expect(screen.getAllByText('Default miles added')).toHaveLength(2);
+    });
+
+    it('shows a stop that adds nothing as 0 mi rather than a dash', async () => {
+        const onTheWay = [{...stops[0], milesAdded: 0}];
+        renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve(onTheWay)}/>);
+
+        expect(await screen.findByLabelText('Default miles added: 0')).toHaveTextContent('0 mi');
     });
 
     it('says what is missing instead of rendering an empty list', async () => {

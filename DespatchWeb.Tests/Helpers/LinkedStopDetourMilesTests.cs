@@ -17,7 +17,7 @@ public class LinkedStopDetourMilesTests
         new() { StopNumber = n, JobId = n, JobNumber = $"J-{n}", DeliveryLatitude = lat, DeliveryLongitude = lng };
 
     private void Road(decimal fromLat, decimal toLat, double miles) =>
-        _rateJobService.GetRoadDistanceMilesAsync(fromLat, fromLat, toLat, toLat).Returns(miles);
+        _rateJobService.GetRoadDistanceUnroundedMilesAsync(fromLat, fromLat, toLat, toLat).Returns(miles);
 
     [Fact]
     public async Task ApplyAsync_SingleStop_IsTheExtraDistanceItAddsToTheRoute()
@@ -30,6 +30,45 @@ public class LinkedStopDetourMilesTests
         await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
 
         Assert.Equal(11, stops[0].MilesAdded);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_RoundsOnceOnTheTrueDifference_NotOnEachLeg()
+    {
+        Road(1m, 2m, 20.5);
+        Road(2m, 9m, 20.5);
+        Road(1m, 9m, 40.4);
+        var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
+
+        await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
+
+        Assert.Equal(1, stops[0].MilesAdded);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_LegThatMeasuresZeroMiles_IsZeroNotUnknown()
+    {
+        Road(1m, 2m, 0.0);
+        Road(2m, 9m, 60.0);
+        Road(1m, 9m, 60.0);
+        var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
+
+        await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
+
+        Assert.Equal(0, stops[0].MilesAdded);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_NoRouteFound_IsUnknown()
+    {
+        _rateJobService.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 2m, 2m).Returns((double?)null);
+        Road(2m, 9m, 30.0);
+        Road(1m, 9m, 60.0);
+        var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
+
+        await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
+
+        Assert.Null(stops[0].MilesAdded);
     }
 
     [Fact]
@@ -107,13 +146,13 @@ public class LinkedStopDetourMilesTests
         await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
 
         Assert.Null(stops[0].MilesAdded);
-        await _rateJobService.DidNotReceiveWithAnyArgs().GetRoadDistanceMilesAsync(default, default, default, default);
+        await _rateJobService.DidNotReceiveWithAnyArgs().GetRoadDistanceUnroundedMilesAsync(default, default, default, default);
     }
 
     [Fact]
     public async Task ApplyAsync_RouteLookupFails_LeavesThatStopUnknown()
     {
-        _rateJobService.GetRoadDistanceMilesAsync(1m, 1m, 2m, 2m).Returns<double>(_ => throw new ApplicationException("HERE down"));
+        _rateJobService.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 2m, 2m).Returns<double?>(_ => throw new ApplicationException("HERE down"));
         Road(2m, 9m, 30.0);
         Road(1m, 9m, 60.0);
         var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
