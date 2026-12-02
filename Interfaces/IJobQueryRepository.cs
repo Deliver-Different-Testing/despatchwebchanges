@@ -143,6 +143,9 @@ public interface IJobQueryRepository
     Task<bool> IsMediaKeyVisibleAsync(string key);
     Task<bool> JobNumberExistsAsync(string jobNumber);
 
+    /// <summary>The parent job's extra charge set and distance-rate figures a linked stop is priced from; null when it can't be rated.</summary>
+    Task<DD_fncJob_StopChargeBasisResult?> GetStopChargeBasisAsync(int parentJobId);
+
     Task<decimal> GetNationwideServiceRawPriceAsync(int? clientId, int? fromSuburbId,
         int? toSuburbId, int? speed, int? size, float? weight, int? quantity, int? type);
 

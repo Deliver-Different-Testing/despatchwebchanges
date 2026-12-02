@@ -187,6 +187,83 @@ public class AddStopJobServiceTests
             p.ChargeName == "Extra Stop"));
     }
 
+    private static DD_fncJob_StopChargeBasisResult SetBasis(
+        decimal? extraStop = 37.5m, decimal? extraStopDp = 18m, bool fuel = false, bool courierFuel = false) => new()
+    {
+        HasSet = true,
+        ExtraChargeID = 25,
+        ExtraStop = extraStop,
+        ExtraStopDP = extraStopDp,
+        ApplyExtraStopFuel = fuel,
+        ApplyExtraStopCourierFuel = courierFuel,
+        Mfv = 0.2m,
+        CourierFuelPercentage = 0.1m
+    };
+
+    private async Task<List<PricingBreakdown>> AddStopWithBasisAsync(DD_fncJob_StopChargeBasisResult? basis)
+    {
+        var request = CreateValidRequest();
+        var parentJob = CreateParentJob();
+        SetupSuccessfulMocks(request, parentJob, 999);
+        _jobQueryRepositoryMock.GetStopChargeBasisAsync(parentJob.UcjbId).Returns(basis);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        return _jobCommandRepositoryMock.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IJobCommandRepository.AddEntityAsync))
+            .Select(c => c.GetArguments()[0])
+            .OfType<PricingBreakdown>()
+            .ToList();
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoExtraChargeSet_UsesTwentyAndTen()
+    {
+        var lines = await AddStopWithBasisAsync(new DD_fncJob_StopChargeBasisResult { HasSet = false, ExtraStop = 99m, ExtraStopDP = 99m });
+
+        var line = Assert.Single(lines);
+        Assert.Equal(("Extra Stop", 20m, 10m), (line.ChargeName, line.ChargeAmount, line.CostAmount));
+        Assert.Equal(10m, _createdStopJob.CourierPayment);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_ParentOnSet25_UsesTheSetsFigures()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis());
+
+        var line = Assert.Single(lines);
+        Assert.Equal(("Extra Stop", 37.5m, 18m), (line.ChargeName, line.ChargeAmount, line.CostAmount));
+        Assert.Equal(18m, _createdStopJob.CourierPayment);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_SetWithNullExtraStop_ChargesZeroNotTheFallback()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis(extraStop: null, extraStopDp: null));
+
+        var line = Assert.Single(lines);
+        Assert.Equal((0m, 0m), (line.ChargeAmount, line.CostAmount));
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_FuelFlagsOn_AddsExtraStopFuelLine()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis(fuel: true, courierFuel: true));
+
+        var fuel = Assert.Single(lines, l => l.ChargeName == "Extra Stop Fuel");
+        Assert.Equal((7.5m, 1.8m), (fuel.ChargeAmount, fuel.CostAmount));
+        Assert.Equal(1.8m, _createdStopJob.CourierFuel);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_FuelFlagsOff_AddsNoFuelLine()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis());
+
+        Assert.DoesNotContain(lines, l => l.ChargeName.Contains("Fuel"));
+        Assert.Equal(0m, _createdStopJob.CourierFuel);
+    }
+
     [Fact]
     public async Task AddStopInsertJobAsync_WithJobNotes_CreatesNote()
     {

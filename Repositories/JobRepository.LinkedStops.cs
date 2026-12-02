@@ -1,3 +1,4 @@
+using DespatchWeb.EntityClasses;
 using DespatchWeb.Models.Dto;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,6 +7,28 @@ namespace DespatchWeb.Repositories;
 public partial class JobRepository
 {
     private const int LinkedStopType = 13;
+
+    public async Task<DD_fncJob_StopChargeBasisResult?> GetStopChargeBasisAsync(int parentJobId)
+    {
+        var details = await GetJobDetailsForRatingAsync(parentJobId);
+        if (!details.ClientId.HasValue || !details.SpeedId.HasValue || !details.SizeId.HasValue)
+        {
+            return null;
+        }
+
+        var cubicList = await GetCubicListAsync(parentJobId);
+
+        return await Context.DD_fncJob_StopChargeBasis(
+                details.ClientId, int.TryParse(details.FromZip, out var fromZip) ? fromZip : null, null,
+                details.PickupLat, details.PickupLong,
+                int.TryParse(details.ToZip, out var toZip) ? toZip : null, null,
+                details.DeliveryLat, details.DeliveryLong,
+                details.StoredTotalDistance ?? 0, (decimal)(details.Weight ?? 0), details.Quantity, details.Cubic,
+                details.TotalPallets, 0, details.BookedDate, details.SizeId, details.DangerousGoods,
+                details.DryIceWeight, details.PickupWaitTime, details.DeliveryWaitTime, null, null, true, false,
+                cubicList, details.SpeedId)
+            .FirstOrDefaultAsync();
+    }
 
     public async Task<IReadOnlyList<LinkedStopDto>> GetLinkedStopsAsync(int jobId, bool isArchived = false)
     {
