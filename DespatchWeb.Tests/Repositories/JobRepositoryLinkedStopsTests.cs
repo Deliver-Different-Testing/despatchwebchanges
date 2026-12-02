@@ -82,17 +82,21 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
     }
 
     [Fact]
-    public async Task GetDeliveryCoordinatesAsync_ReturnsTheJobsDeliveryPosition()
+    public async Task GetRouteCoordinatesAsync_ReturnsTheJobsPickupAndDeliveryPositions()
     {
         await using (var context = _db.CreateContext())
         {
-            context.TucJobs.Add(Job(1, lat: -37m, lng: 175m));
+            var job = Job(1, lat: -37m, lng: 175m);
+            job.PickUpLatitude = -36m;
+            job.PickUpLongitude = 174m;
+            context.TucJobs.Add(job);
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var coordinates = await CreateRepository().GetDeliveryCoordinatesAsync(1);
+        var coordinates = await CreateRepository().GetRouteCoordinatesAsync(1);
 
-        Assert.Equal(new JobCoordinates(-37m, 175m), coordinates);
+        Assert.Equal(new JobCoordinates(-37m, 175m), coordinates.Delivery);
+        Assert.Equal(new JobCoordinates(-36m, 174m), coordinates.Pickup);
     }
 
     private static TucJob Job(int id, int? parentId = null, int? relationship = null, bool voided = false,

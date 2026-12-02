@@ -518,15 +518,18 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task GetLinkedStops_FillsMilesAddedFromTheLegsBetweenStops()
+    public async Task GetLinkedStops_FillsMilesAddedFromTheDetourEachStopAdds()
     {
         var stops = new List<LinkedStopDto>
         {
             new() { StopNumber = 1, JobId = 2, JobNumber = "J-2", DeliveryLatitude = 2m, DeliveryLongitude = 2m }
         };
         _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns(stops);
-        _jobQueryRepositoryMock.GetDeliveryCoordinatesAsync(1, false).Returns(new JobCoordinates(1m, 1m));
-        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 2m, 2m).Returns(12.4);
+        _jobQueryRepositoryMock.GetRouteCoordinatesAsync(1, false)
+            .Returns(new JobRouteCoordinates(new JobCoordinates(1m, 1m), new JobCoordinates(9m, 9m)));
+        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 2m, 2m).Returns(40.0);
+        _rateJobServiceMock.GetRoadDistanceMilesAsync(2m, 2m, 9m, 9m).Returns(32.4);
+        _rateJobServiceMock.GetRoadDistanceMilesAsync(1m, 1m, 9m, 9m).Returns(60.0);
 
         await CreateController().GetLinkedStops(1);
 

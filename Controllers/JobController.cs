@@ -182,8 +182,8 @@ public class JobController(
             var stops = await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived);
             if (stops.Count > 0)
             {
-                var parent = await jobQueryRepository.GetDeliveryCoordinatesAsync(jobId, isArchived);
-                await LinkedStopLegMiles.ApplyAsync(rateJobService, parent, stops);
+                var parent = await jobQueryRepository.GetRouteCoordinatesAsync(jobId, isArchived);
+                await LinkedStopDetourMiles.ApplyAsync(rateJobService, parent, stops);
             }
 
             return Json(stops);

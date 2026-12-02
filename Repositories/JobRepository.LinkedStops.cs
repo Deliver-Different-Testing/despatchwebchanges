@@ -40,14 +40,18 @@ public partial class JobRepository
             .ToList();
     }
 
-    public async Task<JobCoordinates> GetDeliveryCoordinatesAsync(int jobId, bool isArchived = false) =>
+    public async Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false) =>
         isArchived
             ? await Context.TucJobArchives
                 .Where(j => j.UcjbId == jobId)
-                .Select(j => new JobCoordinates(j.DeliveryLatitude, j.DeliveryLongitude))
+                .Select(j => new JobRouteCoordinates(
+                    new JobCoordinates(j.PickUpLatitude, j.PickUpLongitude),
+                    new JobCoordinates(j.DeliveryLatitude, j.DeliveryLongitude)))
                 .FirstOrDefaultAsync()
             : await Context.TucJobs
                 .Where(j => j.UcjbId == jobId)
-                .Select(j => new JobCoordinates(j.DeliveryLatitude, j.DeliveryLongitude))
+                .Select(j => new JobRouteCoordinates(
+                    new JobCoordinates(j.PickUpLatitude, j.PickUpLongitude),
+                    new JobCoordinates(j.DeliveryLatitude, j.DeliveryLongitude)))
                 .FirstOrDefaultAsync();
 }

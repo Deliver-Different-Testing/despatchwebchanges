@@ -90,7 +90,7 @@ public interface IJobQueryRepository
     Task<SplitPricingBreakdownDto?> GetSplitPricingBreakdownAsync(int jobId, bool isArchived = false);
 
     Task<IReadOnlyList<LinkedStopDto>> GetLinkedStopsAsync(int jobId, bool isArchived = false);
-    Task<JobCoordinates> GetDeliveryCoordinatesAsync(int jobId, bool isArchived = false);
+    Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false);
 
     Task<SuggestedFuelChargeViewModel> GetSuggestedFuelChargeAsync(int jobId, decimal chargeAmount, bool isPrebook,
         bool isArchived = false);
