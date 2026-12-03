@@ -49,7 +49,8 @@ public class JobController(
     IArrivalWaitRerateService arrivalWaitRerateService,
     IAccessorialChargeRepository accessorialChargeRepository,
     ISwapPodService swapPodService,
-    IScopeProvider scopeProvider
+    IScopeProvider scopeProvider,
+    ILinkedStopMilesService linkedStopMilesService
 ) : Controller
 {
     private const string JobNotFound = "Job not found. Refresh the list and try again.";
@@ -171,6 +172,19 @@ public class JobController(
         {
             Log.Error(ex, "Error getting price breakdown for job {JobId}",
                 jobId);
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
+    public async Task<IActionResult> GetLinkedStops(int jobId, bool isArchived = false)
+    {
+        try
+        {
+            return Json(await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived));
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error getting linked stops for job {JobId}", jobId);
             return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
         }
     }
@@ -857,17 +871,34 @@ public class JobController(
 
     public async Task<IActionResult> PriceDetailReportDownload([FromQuery] PriceDetailReportRequest request)
     {
-        if (!await pricingPermissionService.CanExportPricingAsync())
+        if (!await pricingPermissionService.CanExportPricingAsync()
+            || !await pricingPermissionService.CanReportOnClientsAsync(request.ClientIds))
         {
             return Forbid();
         }
 
         try
         {
+            if (IsDailyChargeLayout(request))
+            {
+                if (string.Equals(request.Copy, "Internal", StringComparison.OrdinalIgnoreCase)
+                    && !await pricingPermissionService.CanExportInternalPricingAsync())
+                {
+                    return Forbid();
+                }
+
+                var daily = await priceReportService.GenerateDailyChargeReportAsync(request);
+                return File(daily.FileBytes, daily.ContentType, daily.FileName);
+            }
+
             var (fileBytes, fileName) = await priceReportService.GeneratePriceDetailReportAsync(request);
             return File(fileBytes,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 fileName);
+        }
+        catch (ArgumentException ex) when (IsDailyChargeLayout(request))
+        {
+            return BadRequest(ex.Message);
         }
         catch (Exception ex)
         {
@@ -877,6 +908,9 @@ public class JobController(
             return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
         }
     }
+
+    private static bool IsDailyChargeLayout(PriceDetailReportRequest request) =>
+        string.Equals(request.Layout, "DailyCharge", StringComparison.OrdinalIgnoreCase);
 
     public async Task<IActionResult> ClientJobsReportDownload([FromQuery] ClientJobsReportRequest request)
     {
@@ -1353,6 +1387,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "data.JobIds")]
     [RequireScope(ScopedRecord.Courier, "data.CourierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("data.JobIds", "data.CourierId")]
     public async Task<IActionResult> Allocate([FromBody] AllocateJobsToCourierRequest data)
     {
         try
@@ -1377,6 +1412,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "data.JobIds")]
     [RequireScope(ScopedRecord.Courier, "data.CourierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("data.JobIds", "data.CourierId")]
     public async Task<IActionResult> ReAllocate([FromBody] AllocateJobsToCourierRequest data)
     {
         try
@@ -1453,6 +1489,7 @@ public class JobController(
     [RequireScope(ScopedRecord.Job, "jobId")]
     [RequireScope(ScopedRecord.Courier, "courierId")]
     [NetworkPartnerCapability(NpCapability.Dispatch)]
+    [RequireAllocation("jobId", "courierId")]
     public async Task<IActionResult> SetFirstJob(int jobId, int courierId)
     {
         var partnerGuard = await RejectIfOutboundPartnerJobAsync(jobId);
@@ -1511,6 +1548,16 @@ public class JobController(
 
             try
             {
+                await linkedStopMilesService.RecalculateAsync(parentId.Value);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Linked stop miles were not recalculated for job {ParentId} after voiding {JobId}",
+                    parentId.Value, request.JobId);
+            }
+
+            try
+            {
                 var isUsTenant = infoService.IsUsTenant();
                 if (isUsTenant)
                 {
@@ -1556,6 +1603,7 @@ public class JobController(
 
     [HttpPost]
     [NetworkPartnerCapability(NpCapability.ChangePaidCourier)]
+    [RequireAllocation("request.JobId", "request.CourierId", archived: true)]
     public async Task<IActionResult> ChangeArchivedJobCourier([FromBody] ChangeArchivedJobCourierRequest request)
     {
         var partnerGuard = await RejectIfOutboundPartnerJobAsync(request.JobId);
@@ -1832,6 +1880,7 @@ public class JobController(
     [HttpPost]
     [RequireScope(ScopedRecord.Job, "request.JobId")]
     [NetworkPartnerCapability(NpCapability.Split)]
+    [RequireAllocation("request.JobId", "request.CourierIdForLegB")]
     public async Task<IActionResult> SplitJob([FromBody] SplitJobRequest request)
     {
         try
@@ -2074,6 +2123,12 @@ public class JobController(
     {
         try
         {
+            if (field == JobProperty.CourierId && int.TryParse(value, out var courierId)
+                && await recurringJobRepository.CourierRefusalAsync(jobId, courierId) is { } refusal)
+            {
+                return Conflict(refusal);
+            }
+
             await recurringJobRepository.UpdateRecurringJobAsync(jobId, field, value);
 
             var shouldRecalculateRate = ShouldRecalculateRate(field);
@@ -3208,7 +3263,9 @@ public class JobController(
     {
         try
         {
-            var problem = data.Validate();
+            var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
+
+            var problem = data.Validate(distanceUnit);
             if (problem is not null)
             {
                 return BadRequest(problem);
@@ -3216,25 +3273,27 @@ public class JobController(
 
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {
-                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+                return StatusCode(StatusCodes.Status403Forbidden, $"You do not have permission to change job {distanceUnit}");
             }
 
             await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
 
-            if (!infoService.IsUsTenant())
-            {
-                return BadRequest("Pricing miles can only be set on US tenants");
-            }
-
             if (await jobQueryRepository.IsJobArchived(data.JobId))
             {
-                return BadRequest("Miles can't be changed on an archived job");
+                return BadRequest($"{char.ToUpper(distanceUnit[0])}{distanceUnit[1..]} can't be changed on an archived job");
             }
 
-            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2) : (decimal?)null;
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
-            await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            if (infoService.IsUsTenant())
+            {
+                await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            }
+            else
+            {
+                await rateJobService.RateJobNzAsync(await jobQueryRepository.GetJobDetailsForRatingNzAsync(data.JobId, false));
+            }
 
             var current = (await jobQueryRepository.GetJobCurrentAmountsAsync([data.JobId])).GetValueOrDefault(data.JobId);
             return Ok(new
@@ -3256,6 +3315,62 @@ public class JobController(
         {
             Log.Error(e, "{Message}",
                 ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetManualMiles)));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
+        }
+    }
+
+    [HttpPost]
+    [RequireScope(ScopedRecord.Job, "data.JobId")]
+    public async Task<IActionResult> SetStopMiles([FromBody] SetStopMilesModel data)
+    {
+        try
+        {
+            var problem = data.Validate();
+            if (problem is not null)
+            {
+                return BadRequest(problem);
+            }
+
+            if (!await pricingPermissionService.CanModifyPricesAsync())
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+            }
+
+            await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
+
+            if (await jobQueryRepository.IsJobArchived(data.JobId))
+            {
+                return BadRequest("Miles can't be changed on an archived job");
+            }
+
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+            var parentId = await jobCommandRepository.SetStopMilesAsync(
+                data.JobId, miles, data.ForDriverPay, data.Reason!.Trim());
+
+            if (miles is null && !data.ForDriverPay)
+            {
+                await linkedStopMilesService.RecalculateAsync(parentId);
+            }
+            else
+            {
+                await linkedStopMilesService.RepriceStopAsync(parentId, data.JobId);
+            }
+
+            return Ok(new { parentJobId = parentId });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Log.Warning(ex, "Unauthorized access to set stop miles {JobId}", data.JobId);
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "{Message}",
+                ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetStopMiles)));
             return StatusCode(500, ErrorMessageStringFormatter.Format(e));
         }
     }

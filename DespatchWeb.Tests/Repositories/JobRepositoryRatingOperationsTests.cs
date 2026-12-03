@@ -150,7 +150,7 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
         var job = await verifyContext.TucJobs.FindAsync([311], TestContext.Current.CancellationToken);
         Assert.False(job!.TotalDistanceIsManual);
         Assert.Null(job.TotalDistanceRouteKey);
-        Assert.Equal(92m, job.TotalDistance);
+        Assert.Null(job.TotalDistance);
 
         var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 311));
         Assert.Equal("92 (manual)", entry.OldValue);
@@ -215,6 +215,28 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
         Assert.Equal(45m, archived!.TotalDistance);
         Assert.True(archived.TotalDistanceIsManual);
         Assert.Single(verifyContext.JobDeliveryJourneyArchives.Where(j => j.JobId == 315));
+    }
+
+    [Fact]
+    public async Task SetManualMilesAsync_ArchivedJob_RevertToCalculated_KeepsStoredDistanceAndClearsManualFlag()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobArchives.Add(new TucJobArchive
+            {
+                UcjbId = 316, UcjbNumber = "ARCH316", TotalDistance = 92m, TotalDistanceIsManual = true,
+                TotalDistanceRouteKey = "key-1"
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetManualMilesAsync(316, null, "Entered in error");
+
+        await using var verifyContext = CreateContext();
+        var archived = await verifyContext.TucJobArchives.FindAsync([316], TestContext.Current.CancellationToken);
+        Assert.Equal(92m, archived!.TotalDistance);
+        Assert.False(archived.TotalDistanceIsManual);
+        Assert.Null(archived.TotalDistanceRouteKey);
     }
 
     [Fact]

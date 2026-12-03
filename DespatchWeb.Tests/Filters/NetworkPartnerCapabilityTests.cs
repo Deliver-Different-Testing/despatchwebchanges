@@ -123,6 +123,28 @@ public class NetworkPartnerCapabilityTests
     }
 
     [Fact]
+    public async Task Filter_RefusesTheSameCapabilitiesToAClientDriver()
+    {
+        var context = await RunAsync(ClientType.ClientDriver, NpCapability.Split);
+
+        var result = Assert.IsType<ObjectResult>(context.Result);
+        Assert.Equal(StatusCodes.Status403Forbidden, result.StatusCode);
+        Assert.Equal("Client driver accounts can't split jobs. Ask the dispatch team to do it.", result.Value);
+        Assert.Null((await RunAsync(ClientType.ClientDriver, NpCapability.Dispatch)).Result);
+    }
+
+    [Theory]
+    [InlineData(nameof(JobController.Allocate))]
+    [InlineData(nameof(JobController.ReAllocate))]
+    [InlineData(nameof(JobController.SetFirstJob))]
+    [InlineData(nameof(JobController.ChangeArchivedJobCourier))]
+    [InlineData(nameof(JobController.SplitJob))]
+    public void CourierAllocatingAction_DeclaresTheClientDriverAllocationGuard(string action)
+    {
+        Assert.NotNull(typeof(JobController).GetMethod(action)!.GetCustomAttribute<RequireAllocationAttribute>());
+    }
+
+    [Fact]
     public async Task Filter_LetsANetworkPartnerUseAnAllowedCapability()
     {
         Assert.Null((await RunAsync(ClientType.NetworkPartner, NpCapability.Dispatch)).Result);

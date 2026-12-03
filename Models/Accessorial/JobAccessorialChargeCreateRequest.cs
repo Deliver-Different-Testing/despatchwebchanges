@@ -6,4 +6,5 @@ public sealed class JobAccessorialChargeCreateRequest
     public decimal? InputValue { get; init; }
     public int ItemCount { get; init; } = 1;
     public string Notes { get; init; }
+    public string Reason { get; init; }
 }

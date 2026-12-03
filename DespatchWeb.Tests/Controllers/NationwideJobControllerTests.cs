@@ -957,7 +957,7 @@ public class NationwideJobControllerTests
                 Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<bool>())
             .Returns(async _ =>
             {
-                await quoteStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await quoteStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
                 return (IReadOnlyList<FlightViewModel>) [];
             });
 

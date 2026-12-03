@@ -1391,6 +1391,11 @@ public partial class JobRepository
             throw new ArchivedCourierChangeException($"Job {jobId} was not found in the archive.");
         }
 
+        if (await AllocationRules.RefusalAsync(Context, [jobId], newCourierId, archived: true) is { } refusal)
+        {
+            throw new ArchivedCourierChangeException(refusal);
+        }
+
         if (await IsArchivedJobInvoicedAsync(jobId))
         {
             throw new ArchivedCourierChangeException(

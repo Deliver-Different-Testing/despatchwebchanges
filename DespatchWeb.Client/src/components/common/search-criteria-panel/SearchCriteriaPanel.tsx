@@ -14,17 +14,18 @@
 
 import React, {useState, useCallback, useEffect} from 'react';
 import {
-    ActionIcon, Box, Button, Collapse, Group, Stack, Text, TextInput, Tooltip, UnstyledButton,
+    ActionIcon, Box, Button, Collapse, Group, Menu, Stack, Text, TextInput, Tooltip, UnstyledButton,
 } from '@mantine/core';
-import {ChevronDown, Download, FileText, ReceiptText, Upload} from 'lucide-react';
+import {ChevronDown, Download, FileSpreadsheet, FileText, ReceiptText, Upload} from 'lucide-react';
 import {Icon} from '../icon/Icon';
 import {criteriaFieldProps, groupLabelProps} from '../filter-fields';
 import classes from './SearchCriteriaPanel.module.css';
 import {Dayjs} from 'dayjs';
 import {DateRangePicker} from '../date-range-picker/DateRangePicker';
 import {ChipsAutocomplete} from './ChipsAutocomplete';
-import {isNetworkPartnerSession} from '../../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../../dialogs/dispatch-dialog/dispatchSession';
 import {ISuggestion} from '../../../types/interfaces/job.interface';
+import type {DailyChargeReportOptions} from '../../../pages/job-search/lib/priceDetailExport';
 
 /**
  * The dates a date-driven action was fired with. Handed to the action directly
@@ -50,6 +51,7 @@ export interface SearchCriteriaPanelProps {
     onDownload: (dates?: SearchActionDates) => void;
     onClientReport: (dates?: SearchActionDates) => void;
     onPriceDetailReport: (dates?: SearchActionDates) => void;
+    onDailyChargeReport: (options: DailyChargeReportOptions, dates?: SearchActionDates) => void;
     onUpload: (event: React.MouseEvent) => void;
     onClientSearch: (searchText: string) => Promise<ISuggestion[]>;
     onCourierSearch: (searchText: string) => Promise<ISuggestion[]>;
@@ -77,6 +79,7 @@ export const SearchCriteriaPanel: React.FC<SearchCriteriaPanelProps> = ({
     onDownload,
     onClientReport,
     onPriceDetailReport,
+    onDailyChargeReport,
     onUpload,
     onClientSearch,
     onCourierSearch,
@@ -127,6 +130,10 @@ export const SearchCriteriaPanel: React.FC<SearchCriteriaPanelProps> = ({
     const flushAndPriceDetailReport = useCallback(() => {
         onPriceDetailReport(flushDates());
     }, [flushDates, onPriceDetailReport]);
+
+    const flushAndDailyChargeReport = useCallback((options: DailyChargeReportOptions) => {
+        onDailyChargeReport(options, flushDates());
+    }, [flushDates, onDailyChargeReport]);
 
     // Chip change handlers — update local state + sync to AngularJS
     const handleClientsChange = useCallback((items: ISuggestion[]) => {
@@ -316,7 +323,7 @@ export const SearchCriteriaPanel: React.FC<SearchCriteriaPanelProps> = ({
                         </ActionIcon>
                     </Tooltip>
                     {/* Report exports carry tenant revenue — not the partner's business to pull. */}
-                    {!isNetworkPartnerSession() && (
+                    {!isAgentScopedSession() && (
                         <>
                             {/* The <span> keeps the tooltip reachable while the button is
                                 disabled — a disabled button fires no pointer events. */}
@@ -337,6 +344,24 @@ export const SearchCriteriaPanel: React.FC<SearchCriteriaPanelProps> = ({
                                     <Icon lucide={ReceiptText} size={20} />
                                 </ActionIcon>
                             </Tooltip>
+                            <Menu position="bottom-end" withinPortal>
+                                <Menu.Target>
+                                    <Tooltip label="Daily charge report">
+                                        <ActionIcon {...actionProps} aria-label="Daily charge report">
+                                            <Icon lucide={FileSpreadsheet} size={20} />
+                                        </ActionIcon>
+                                    </Tooltip>
+                                </Menu.Target>
+                                <Menu.Dropdown>
+                                    <Menu.Label>Customer copy</Menu.Label>
+                                    <Menu.Item onClick={() => flushAndDailyChargeReport({copy: 'Customer', format: 'xlsx'})}>Customer copy, Excel</Menu.Item>
+                                    <Menu.Item onClick={() => flushAndDailyChargeReport({copy: 'Customer', format: 'pdf'})}>Customer copy, PDF</Menu.Item>
+                                    <Menu.Divider />
+                                    <Menu.Label>Internal copy (change log and reasons)</Menu.Label>
+                                    <Menu.Item onClick={() => flushAndDailyChargeReport({copy: 'Internal', format: 'xlsx'})}>Internal copy, Excel</Menu.Item>
+                                    <Menu.Item onClick={() => flushAndDailyChargeReport({copy: 'Internal', format: 'pdf'})}>Internal copy, PDF</Menu.Item>
+                                </Menu.Dropdown>
+                            </Menu>
                         </>
                     )}
                     <Tooltip label="Upload prices">

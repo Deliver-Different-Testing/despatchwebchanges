@@ -5,6 +5,7 @@ export interface Session {
     dispatcher: string;
     timeZone: string;
     isNetworkPartner: boolean;
+    isClientDriver: boolean;
     clientInternal: boolean;
     /** Granted dashboard keys, or null when the session is ungated. */
     visibleFeatures: string[] | null;
@@ -31,6 +32,7 @@ export interface SessionContextDto {
     currencyCode: string;
     clientInternal: boolean;
     isNetworkPartner: boolean;
+    isClientDriver?: boolean;
     visibleFeatures: string[] | null;
     npMapCenter: {lat: number; lng: number} | null;
     tenantMapCenter?: {lat: number; lng: number} | null;
@@ -57,6 +59,7 @@ const fromContext = (c: SessionContextDto): Session => ({
     dispatcher: c.dispatcher ?? '',
     timeZone: c.timeZone ?? '',
     isNetworkPartner: c.isNetworkPartner,
+    isClientDriver: c.isClientDriver === true,
     clientInternal: c.clientInternal,
     visibleFeatures: c.visibleFeatures ?? null,
     isUsCustomer: c.isUsTenant,
@@ -73,6 +76,7 @@ const UNSET: Session = {
     dispatcher: '',
     timeZone: '',
     isNetworkPartner: false,
+    isClientDriver: false,
     clientInternal: false,
     visibleFeatures: null,
     isUsCustomer: undefined,

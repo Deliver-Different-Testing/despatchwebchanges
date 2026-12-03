@@ -124,6 +124,7 @@ public class NationwideJobRepository(
 
                 // Update main job addresses
                 job.DeliverByTime = lastFlight.ArrivalTime.DateTime;
+                await PinRouteKeyBeforePointChangeAsync(job.UcjbId);
                 UpdateJobAddressWithAirportInfo(airports, job, departureAirportId.Value,
                     firstFlightDepartureTimeZoneId, false);
                 UpdateJobAddressWithAirportInfo(airports, job, arrivalAirportId.Value,
@@ -724,11 +725,16 @@ public class NationwideJobRepository(
     public async Task RestoreNationwideJobAsync(int jobId)
     {
         // First, verify the job exists
-        var jobExists = await Context.TucJobs.AnyAsync(j => j.UcjbId == jobId);
-        if (!jobExists)
+        var job = await Context.TucJobs
+            .Where(j => j.UcjbId == jobId)
+            .Select(j => new { OnClientDriverAgent = j.NpAgent != null && j.NpAgent.AgentKind == AgentKinds.ClientDriver })
+            .FirstOrDefaultAsync();
+        if (job is null)
         {
             throw new ArgumentException($"Job with ID {jobId} not found", nameof(jobId));
         }
+
+        var keepNetworkPartner = Context.CurrentIsAgentScoped || job.OnClientDriverAgent;
 
         await Context.TucJobs
             .Where(j => j.UcjbId == jobId)
@@ -751,7 +757,7 @@ public class NationwideJobRepository(
                 .SetProperty(j => j.FdcourierId, (int?)null)
                 .SetProperty(j => j.FirstJob, false)
                 .SetProperty(j => j.UcjbFlightDetails, string.Empty)
-                .ClearAgentAssignments(keepNetworkPartner: Context.CurrentIsNetworkPartner));
+                .ClearAgentAssignments(keepNetworkPartner));
 
         // Get flight IDs for cascade deletion
         var flightIds = await Context.TucJobNationwides
@@ -1447,6 +1453,7 @@ public class NationwideJobRepository(
         Log.Information("Updating pickup job {PickupJobNumber} for PrimaryFlight: {PrimaryFlightNumber}",
             pickupJob.UcjbNumber, primaryFlightNumber);
 
+        await PinRouteKeyBeforePointChangeAsync(pickupJob.UcjbId);
         var airportProcessingTime = await GetAirportProcessingTimeAsync(departureAirportId);
         pickupJob.DeliverByTime = primaryFlight.DepartureTime.AddMinutes(-airportProcessingTime).DateTime;
         pickupJob.DeliverByTimeZoneId = departureTimeZoneId;
@@ -1477,6 +1484,7 @@ public class NationwideJobRepository(
             "UpdateDeliveryJobAsync: Updating delivery job {DeliveryJobNumber} (ID: {DeliveryJobId}) for PrimaryFlight: {PrimaryFlightNumber}",
             deliveryJob.UcjbNumber, deliveryJob.UcjbId, primaryFlightNumber);
 
+        await PinRouteKeyBeforePointChangeAsync(deliveryJob.UcjbId);
         var airportProcessingTime = await GetAirportProcessingTimeAsync(arrivalAirportId);
 
         var packageReadyTime = requestData.PackageReadyTime ??

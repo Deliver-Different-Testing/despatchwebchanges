@@ -622,6 +622,11 @@ public partial class JobRepository(
     {
         await EnsureJobsVisibleAsync([jobId]);
         await EnsureCourierVisibleAsync(courierId);
+        if (await AllocationRules.RefusalAsync(Context, [jobId], courierId) is { } refusal)
+        {
+            throw new AllocationRefusedException(refusal);
+        }
+
         await Context.Procedures.DES_stpJob_AutoDespatchSelectedJobs_FSCourierIDAsync(jobId, courierId);
     }
 
@@ -1576,6 +1581,11 @@ public partial class JobRepository(
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
 
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
+
             if (isArchived)
             {
                 await Context.TucJobArchives
@@ -1642,6 +1652,11 @@ public partial class JobRepository(
 
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
+
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
 
             if (isArchived)
             {
@@ -2841,9 +2856,15 @@ public partial class JobRepository(
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
-            var amountBefore = await GetPricingAmountAsync(jobId.Value, archived, prebook);
+            var targetId = prebook ? await Context.GetEffectiveJobBookingIdAsync(jobId.Value) : jobId.Value;
+            if (targetId == 0)
+            {
+                targetId = jobId.Value;
+            }
+
+            var amountBefore = await GetPricingAmountAsync(targetId, archived, prebook);
             result = await change();
-            var amountAfter = await GetPricingAmountAsync(jobId.Value, archived, prebook);
+            var amountAfter = await GetPricingAmountAsync(targetId, archived, prebook);
             if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
@@ -2852,12 +2873,12 @@ public partial class JobRepository(
 
             if (prebook)
             {
-                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), jobId.Value, "PricingChangeReason",
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), targetId, "PricingChangeReason",
                     FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
             }
             else
             {
-                StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
+                StagePricingJourneyRow(targetId, archived, "PricingChangeReason",
                     FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
             }
 
@@ -5601,7 +5622,8 @@ public partial class JobRepository(
                 j.UcjbJobDone,
                 j.UcjbVoid,
                 AgentName = j.Agent != null ? j.Agent.UcagName : null,
-                NetworkPartnerName = j.NpAgent != null ? j.NpAgent.UcagName : null
+                NetworkPartnerName = j.NpAgent != null ? j.NpAgent.UcagName : null,
+                OnClientDriverAgent = j.NpAgent != null && j.NpAgent.AgentKind == AgentKinds.ClientDriver
             })
             .ToListAsync();
 
@@ -5616,10 +5638,13 @@ public partial class JobRepository(
         Log.Information("RestoreJobsCore loaded {FoundCount} job(s) from TucJobs to evaluate for restore",
             jobs.Count);
 
-        var keepNetworkPartner = Context.CurrentIsNetworkPartner;
+        var callerIsAgentScoped = Context.CurrentIsAgentScoped;
 
         foreach (var job in jobs)
         {
+            // A client driver job keeps its agent whoever restores it, or it drops off the customer's own board.
+            var keepNetworkPartner = callerIsAgentScoped || job.OnClientDriverAgent;
+
             Log.Information(
                 "RestoreJobsCore evaluating job {JobId}: JobDone={JobDone}, Void={Void}, CourierId={CourierId}, DispId={DispId}, ParentId={ParentId}",
                 job.UcjbId, job.UcjbJobDone, job.UcjbVoid, job.UcjbCourierId, job.UcjbDispId, job.ParentId);
@@ -6224,6 +6249,14 @@ public partial class JobRepository(
             var trimmedCode = d.CourierCode.Trim();
             if (courierLookup.TryGetValue(trimmedCode, out var courierId))
             {
+                bool isArchived = match is TucJobArchive;
+                var refusal = await AllocationRules.RefusalAsync(Context, [d.Id], courierId, isArchived);
+                if (refusal is not null)
+                {
+                    Log.Warning("Courier {CourierCode} not set on job {DId}: {Refusal}", trimmedCode, d.Id, refusal);
+                    continue;
+                }
+
                 match.UcjbCourierId = courierId;
                 Log.Information("Job {DId} courier updated to {CourierCode} (ID: {CourierId})",
                     d.Id, trimmedCode, courierId);
@@ -7131,8 +7164,13 @@ public partial class JobRepository(
         }
     }
 
-    private async Task<int> AssignCourierToJobsAsync(IEnumerable<int> jobIds, int courierId)
+    private async Task<int> AssignCourierToJobsAsync(IReadOnlyCollection<int> jobIds, int courierId)
     {
+        if (await AllocationRules.RefusalAsync(Context, jobIds, courierId) is { } refusal)
+        {
+            throw new AllocationRefusedException(refusal);
+        }
+
         var tenantTime = _clock.TenantNow;
         var dispatcherStaffId = _infoService.GetStaffId();
 

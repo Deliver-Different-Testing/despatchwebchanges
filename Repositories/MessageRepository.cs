@@ -550,7 +550,7 @@ public class MessageRepository(
             })
             .ToListAsync();
 
-        var staff = Context.CurrentIsNetworkPartner ? [] : await Context.TucStaffs
+        var staff = Context.CurrentIsAgentScoped ? [] : await Context.TucStaffs
             .Where(s => s.UcstActive == true
                         && EF.Functions.Like(s.UcstFirstName + " " + s.UcstLastName, $"%{searchTerm}%"))
             .OrderBy(s => s.UcstFirstName)
@@ -638,10 +638,10 @@ public class MessageRepository(
         }
     }
 
-    // Network partners can't browse the tenant's staff, so they may only answer staff who wrote to them.
+    // Network partners and client drivers can't browse the tenant's staff, so they may only answer staff who wrote to them.
     private async Task ThrowUnlessNetworkPartnerIsReplyingAsync(int toStaffId, int fromStaffId)
     {
-        if (Context.CurrentIsNetworkPartner
+        if (Context.CurrentIsAgentScoped
             && !await Context.TucManualMessages.AnyAsync(m =>
                 m.UcmmSendFromStaffId == toStaffId && m.UcmmSendToStaffId == fromStaffId))
         {

@@ -34,6 +34,7 @@ import {
     getOverlayDocumentUrl,
     getJobOverlayDocuments,
     saveRecurringFlight,
+    setManualMiles,
 } from '../../../../api/jobDetailApi';
 import type {OverlayDocument} from '../../../../api/jobDetailApi';
 import {
@@ -579,14 +580,22 @@ export function useJobActions({
             onRequestPartnerChange(changeField, serialisePartnerAddress(result as IAddressViewModel), true);
             return;
         }
+        const lookUpMilesAgain = j.distanceIsManual
+            && await (await loadDialog('ManualMilesAddress')).open({
+                jobNumber: j.jobNo,
+                miles: j.distance,
+                unit: isUsCustomer ? 'miles' : 'km',
+            }) === 'lookup';
         await updateAddress({job: j, address: result as any, isDelivery});
-        await refreshAndNotify();
-        if (j.distanceIsManual) {
-            showToast(
-                `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`,
-                'warning',
-            );
+        if (lookUpMilesAgain) {
+            try {
+                await setManualMiles(j.id, null, 'Address changed, miles looked up again');
+                showToast(`${j.jobNo} miles looked up again and re-rated`, 'success');
+            } catch (e) {
+                showToast(`${j.jobNo} address saved, but the miles could not be looked up again: ${errorMessageOf(e, 'Try again from the miles dialog.')}`, 'error');
+            }
         }
+        await refreshAndNotify();
     }, [isUsCustomer, updateAddress, refreshAndNotify, onRequestPartnerChange, showToast]);
 
     const handleEditPickupAddress = useCallback(() => handleEditAddress(false), [handleEditAddress]);
@@ -1087,16 +1096,18 @@ export function useJobActions({
             miles: j.distance,
             isManual: !!j.distanceIsManual,
             readOnly: !!j.locked,
+            unit: isUsCustomer ? 'miles' : 'km',
         });
         if (!result) return;
+        const distanceLabel = isUsCustomer ? 'Miles' : 'Distance';
         showToast(
             result.priceLocked
-                ? `Miles saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
-                : `Miles saved and ${j.jobNo} re-rated`,
+                ? `${distanceLabel} saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
+                : `${distanceLabel} saved and ${j.jobNo} re-rated`,
             result.priceLocked ? 'info' : 'success',
         );
         await refreshAndNotify();
-    }, [isNetworkPartner, showToast, refreshAndNotify]);
+    }, [isNetworkPartner, showToast, refreshAndNotify, isUsCustomer]);
 
     const handleStatusClick = useCallback(async () => {
         const j = jobRef.current;

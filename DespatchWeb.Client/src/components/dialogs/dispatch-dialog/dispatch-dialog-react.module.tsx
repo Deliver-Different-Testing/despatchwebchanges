@@ -15,7 +15,7 @@ import React from 'react';
 
 import {DispatchDialog} from './DispatchDialog';
 import {executeDispatchConfirmation} from './executeDispatch';
-import {isNetworkPartnerSession} from './dispatchSession';
+import {isAgentScopedSession} from './dispatchSession';
 import type {DispatchJobFlags, DispatchType} from './types';
 import {getActivePartnerOptions, getPartnerRateForJob, sendToPartner} from '../../../api/jobListApi';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
@@ -62,7 +62,7 @@ const host = createDialogHost<OpenDispatchDialogOptions, DispatchDialogOutcome |
                 existingDestination={existingCourier}
                 stopJobCount={stopJobCount}
                 existingConNote={existingConNote}
-                isNetworkPartner={isNetworkPartnerSession()}
+                isNetworkPartner={isAgentScopedSession()}
                 onClose={() => close(null)}
                 onDispatchCourier={async (confirmation) => {
                     const {message} = await executeDispatchConfirmation(

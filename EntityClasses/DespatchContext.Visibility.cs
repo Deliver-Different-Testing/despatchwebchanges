@@ -35,15 +35,19 @@ public partial class DespatchContext
         || await TucJobs.AnyAsync(j => j.UcjbClientId == clientId)
         || await TucJobArchives.AnyAsync(j => j.UcjbClientId == clientId);
 
-    // A network partner may book (quick-create) for any active client of the tenant; everyone else
-    // books only for the clients they can see.
+    // A network partner may book (quick-create) for any active client of the tenant; a client driver only for its
+    // own account; everyone else only for the clients they can see.
     public async Task<bool> IsClientBookableAsync(int clientId) =>
-        CurrentIsNetworkPartner
-            ? await TucClients.AnyAsync(c => c.UcclId == clientId && c.UcclActive == true)
-            : await IsClientVisibleAsync(clientId);
+        CurrentIsClientDriver
+            ? CurrentClientId != null && clientId == CurrentClientId
+            : CurrentIsNetworkPartner
+                ? await TucClients.AnyAsync(c => c.UcclId == clientId && c.UcclActive == true)
+                : await IsClientVisibleAsync(clientId);
 
     public IQueryable<TucClient> BookableClients(IQueryable<TucClient> clients) =>
-        CurrentIsNetworkPartner ? clients : VisibleClients(clients);
+        CurrentIsClientDriver ? clients.Where(c => CurrentClientId != null && c.UcclId == CurrentClientId)
+        : CurrentIsNetworkPartner ? clients
+        : VisibleClients(clients);
 
     public IQueryable<TucClient> VisibleClients(IQueryable<TucClient> clients) =>
         CurrentBypassFilters

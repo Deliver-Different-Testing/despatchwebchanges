@@ -250,4 +250,24 @@ public class AuthenticationExtensionsTests : IDisposable
         Assert.NotEqual(tokenString1, tokenString2);
     }
 
+
+    [Theory]
+    [InlineData(true, "true")]
+    [InlineData(false, null)]
+    public void CreateApiToken_TrustedDistanceClaimIsPresentOnlyWhenRequested(bool trusted, string? expected)
+    {
+        Environment.SetEnvironmentVariable("JWTSecretKey", new string('a', 32));
+        var key = Convert.FromBase64String(Environment.GetEnvironmentVariable("ClaimsKey")!);
+
+        var token = AuthenticationExtensions.CreateApiToken("User", 1, "Conn", "UTC", 5, trustedDistance: trusted);
+
+        var cipher = Convert.FromBase64String(token.Claims.Single(c => c.Type == "SC").Value);
+        using var aes = System.Security.Cryptography.Aes.Create();
+        aes.Key = key;
+        aes.IV = cipher[..16];
+        var json = System.Text.Encoding.UTF8.GetString(aes.DecryptCbc(cipher[16..], aes.IV));
+        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json)!;
+
+        Assert.Equal(expected, claims.GetValueOrDefault("TrustedDistance"));
+    }
 }

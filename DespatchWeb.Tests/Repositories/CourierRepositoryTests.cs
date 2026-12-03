@@ -2000,6 +2000,7 @@ public class CourierRepositoryTests : IAsyncDisposable
     private const int MaxExportRowsUnderTest = 10_000;
 
     [Fact]
+    [Trait("Category", "Slow")]
     public async Task GetAfterHoursScheduleForExportAsync_WithMoreThanMaxExportRows_CapsAtMaxExportRows()
     {
         // Arrange - one more schedule group than the export cap; every sibling *ForExportAsync

@@ -2,7 +2,10 @@ import React from 'react';
 import {PriceBreakdownDialog, PriceBreakdown} from './PriceBreakdownDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {pricingBreakdownApi} from '../../../api/pricingBreakdownApi';
+import {linkedStopsApi} from '../../../api/linkedStopsApi';
+import type {LinkedStop, StopMilesTarget} from '../../../types/linkedStop';
 import type {ToastService} from '../../../services/toastService';
+import {openEditMilesDialog} from '../edit-miles-dialog/edit-miles-dialog-react.module';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 
 // API interface for making requests
@@ -10,6 +13,7 @@ interface ApiService {
     addPriceBreakdown: (breakdown: Omit<PriceBreakdown, 'chargeId'>) => Promise<number>;
     updatePriceBreakdown: (breakdown: PriceBreakdown) => Promise<void>;
     deletePriceBreakdown: (chargeId: number, jobId: number, isArchived: boolean, reason: string) => Promise<void>;
+    getLinkedStops?: (jobId: number, isArchived: boolean) => Promise<LinkedStop[]>;
     getSuggestedFuelCharge: (jobId: number, chargeAmount: number, isPrebook: boolean, isArchived: boolean) => Promise<{ fuelChargeAmount: number; fuelCostAmount: number }>;
 }
 
@@ -47,6 +51,22 @@ const host = createDialogHost<PriceBreakdownPayload, number | null>({
             onGetSuggestedFuelCharge={(chargeAmount) => payload.apiService.getSuggestedFuelCharge(
                 payload.jobId, chargeAmount, payload.isPrebook, payload.isArchived
             )}
+            onGetLinkedStops={payload.apiService.getLinkedStops
+                ? () => payload.apiService.getLinkedStops!(payload.jobId, payload.isArchived)
+                : undefined}
+            onEditStopMiles={async (stop, target) => {
+                const driverPay = target === 'driverPay';
+                const billed = stop.milesAdded ?? 0;
+                const result = await openEditMilesDialog({
+                    jobId: stop.jobId,
+                    jobNumber: stop.jobNumber,
+                    miles: driverPay ? stop.driverPayDistance ?? billed : billed,
+                    isManual: driverPay ? stop.driverPayDistance != null : stop.milesAreManual ?? false,
+                    variant: driverPay ? 'stopDriverPay' : 'stopBilled',
+                    unitLabel: payload.isUsCustomer ? 'miles' : 'km',
+                });
+                return result !== null;
+            }}
             showToast={showToast}
         />
     ),
@@ -65,6 +85,7 @@ function createDefaultApiService(): ApiService {
         updatePriceBreakdown: (breakdown) => pricingBreakdownApi.updatePriceBreakdown(breakdown),
         deletePriceBreakdown: (chargeId, jobId, isArchived, reason) =>
             pricingBreakdownApi.deletePriceBreakdown({chargeId, jobId, isArchived, reason}),
+        getLinkedStops: (jobId, isArchived) => linkedStopsApi.getLinkedStops(jobId, isArchived),
         getSuggestedFuelCharge: (jobId, chargeAmount, isPrebook, isArchived) =>
             pricingBreakdownApi.getSuggestedFuelCharge(jobId, chargeAmount, isPrebook, isArchived),
     };

@@ -87,6 +87,8 @@ public partial class TucAgent
 
     public bool IsNetworkPartner { get; set; }
 
+    public string AgentKind { get; set; }
+
     public bool NpPortalEnabled { get; set; }
 
     public byte NpTier { get; set; }

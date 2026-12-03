@@ -19,8 +19,9 @@ public class DfrntViewsRepository(
         {
             var pageInt = (int)page;
             
-            var audienceClientTypeId = scopeProvider.Scope?.IsNetworkPartner == true
-                ? (int?)ClientType.NetworkPartner
+            var scope = scopeProvider.Scope;
+            var audienceClientTypeId = scope?.IsNetworkPartner == true ? (int?)ClientType.NetworkPartner
+                : scope?.IsClientDriver == true ? (int?)ClientType.ClientDriver
                 : null;
 
             var views = await Context.DfrntpageViews

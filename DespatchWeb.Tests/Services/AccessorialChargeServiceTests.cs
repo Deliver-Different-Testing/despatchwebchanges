@@ -488,17 +488,18 @@ public class AccessorialChargeServiceTests
 
         var charges = new List<JobAccessorialChargeCreateRequest>
         {
-            new() { AccessorialChargeId = 1, ItemCount = 1 },
-            new() { AccessorialChargeId = 2, ItemCount = 1 }
+            new() { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" },
+            new() { AccessorialChargeId = 2, ItemCount = 1, Reason = "Customer agreed price" }
         };
 
         await CreateService().AddChargesAsync(500, charges);
 
         await _repositoryMock
             .Received(2)
-            .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith");
+            .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith", Arg.Any<int?>());
     }
 
+[Theory]    [InlineData(null)]    [InlineData("ab")]    public async Task AddChargesAsync_MissingOrShortReason_ThrowsAndAddsNothing(string? reason)    {        var charges = new List<JobAccessorialChargeCreateRequest>        {            new() { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" },            new() { AccessorialChargeId = 2, ItemCount = 1, Reason = reason }        };        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().AddChargesAsync(500, charges));        await _repositoryMock.DidNotReceiveWithAnyArgs().AddChargeAsync(default, default!, default!, default);    }    [Fact]    public async Task AddChargesAsync_PassesStaffIdForTheJourneyRow()    {        SetupStaffInfo("Jane Smith");        _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);        await CreateService().AddChargesAsync(500,            [new JobAccessorialChargeCreateRequest { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" }]);        await _repositoryMock.Received(1).AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith", 5);    }
     [Fact]
     public async Task AddChargesAsync_UsesUnknownWhenStaffInfoIsNull()
     {
@@ -509,11 +510,11 @@ public class AccessorialChargeServiceTests
             .Returns(Task.CompletedTask);
 
         await CreateService().AddChargesAsync(500,
-            [new JobAccessorialChargeCreateRequest { AccessorialChargeId = 1, ItemCount = 1 }]);
+            [new JobAccessorialChargeCreateRequest { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" }]);
 
         await _repositoryMock
             .Received(1)
-            .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Unknown");
+            .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Unknown", Arg.Any<int?>());
     }
 
     [Fact]

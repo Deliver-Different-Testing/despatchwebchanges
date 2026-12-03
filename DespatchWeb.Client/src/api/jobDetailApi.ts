@@ -225,6 +225,16 @@ export function setManualMiles(jobId: number, miles: number | null, reason: stri
     return apiClient.post<SetManualMilesResult>('job/SetManualMiles', {jobId, miles, reason});
 }
 
+/**
+ * Sets a linked stop's billed miles, or the miles its driver pay uses when `forDriverPay`. A null `miles` reverts
+ * (billed to the calculated detour, driver pay to the billed miles) and the stop is re-priced.
+ */
+export function setStopMiles(
+    jobId: number, miles: number | null, forDriverPay: boolean, reason: string
+): Promise<{parentJobId: number}> {
+    return apiClient.post<{parentJobId: number}>('job/SetStopMiles', {jobId, miles, forDriverPay, reason});
+}
+
 // ── POD Operations ──────────────────────────────────────────────────
 
 export function updatePodDetails(data: UpdatePodDetailsRequest): Promise<void> {

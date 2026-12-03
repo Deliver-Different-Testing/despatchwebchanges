@@ -16,7 +16,7 @@ import {AppPage} from '../../types/dispatchJob';
 import dayjs from 'dayjs';
 import {searchActiveCouriersExtended} from '../../api/courierApi';
 import {createMockDispatchJob, STALE_ADDRESS_DEVICE, STALE_ADDRESS_LINES} from '../../test/utils/mockData';
-import {isNetworkPartnerSession} from '../dialogs/dispatch-dialog/dispatchSession';
+import {isAgentScopedSession} from '../dialogs/dispatch-dialog/dispatchSession';
 
 vi.mock('../../api/courierApi', () => ({
     searchActiveCouriersExtended: vi.fn(),
@@ -42,11 +42,11 @@ vi.mock('../../utils/dateUtils', async () =>
 
 vi.mock('../dialogs/dispatch-dialog/dispatchSession', async () => ({
     ...(await vi.importActual<typeof import('../dialogs/dispatch-dialog/dispatchSession')>('../dialogs/dispatch-dialog/dispatchSession')),
-    isNetworkPartnerSession: vi.fn(() => false),
+    isAgentScopedSession: vi.fn(() => false),
 }));
 
 const mockedSearch = searchActiveCouriersExtended as Mock;
-const mockedIsNetworkPartnerSession = isNetworkPartnerSession as Mock;
+const mockedIsAgentScopedSession = isAgentScopedSession as Mock;
 
 function createDefaultProps(overrides?: Partial<React.ComponentProps<typeof JobListTable>>) {
     const resolved = {isUsCustomer: false, isJobSearchPage: false, ...overrides};
@@ -423,7 +423,7 @@ describe('JobListTable', () => {
         });
 
         it('leaves the partner label off for a signed-in network partner, whose jobs are all theirs', () => {
-            mockedIsNetworkPartnerSession.mockReturnValue(true);
+            mockedIsAgentScopedSession.mockReturnValue(true);
             try {
                 const job = createMockDispatchJob({networkPartnerName: 'Proline Cabs'});
                 renderWithMantine(<JobListTable {...createDefaultProps({jobs: [job]})}/>);
@@ -431,7 +431,7 @@ describe('JobListTable', () => {
                 expect(screen.queryByText('NP · Proline Cabs')).not.toBeInTheDocument();
                 expect(screen.getByText('Assign')).toBeInTheDocument();
             } finally {
-                mockedIsNetworkPartnerSession.mockReturnValue(false);
+                mockedIsAgentScopedSession.mockReturnValue(false);
             }
         });
     });

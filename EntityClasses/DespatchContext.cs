@@ -1581,7 +1581,9 @@ public partial class DespatchContext : DbContext
 
             entity.HasIndex(e => new { e.StaffId, e.Page }, "IX_StaffDispatchLayout_StaffId_Page");
 
-            entity.HasIndex(e => new { e.StaffId, e.Page, e.Name }, "UQ_StaffDispatchLayout_Staff_Page_Name").IsUnique();
+            entity.HasIndex(e => new { e.ContactId, e.Page }, "IX_StaffDispatchLayout_ContactId_Page");
+
+            entity.HasIndex(e => new { e.StaffId, e.ContactId, e.Page, e.Name }, "UQ_StaffDispatchLayout_Owner_Page_Name").IsUnique();
 
             entity.Property(e => e.Id).HasDefaultValueSql("(newsequentialid())", "DF_StaffDispatchLayout_Id");
             entity.Property(e => e.CreatedUtc).HasDefaultValueSql("(sysutcdatetime())", "DF_StaffDispatchLayout_CreatedUtc");
@@ -4229,6 +4231,10 @@ public partial class DespatchContext : DbContext
 
             entity.Property(e => e.UcagId).HasColumnName("ucagID");
             entity.Property(e => e.AccountsId).HasMaxLength(100);
+            entity.Property(e => e.AgentKind)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Agent");
             entity.Property(e => e.AddressLine1).HasMaxLength(255);
             entity.Property(e => e.AddressLine2).HasMaxLength(255);
             entity.Property(e => e.AddressLine3).HasMaxLength(255);
@@ -4633,6 +4639,9 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.UcclMobile)
                 .HasMaxLength(50)
                 .HasColumnName("ucclMobile");
+            entity.Property(e => e.DailyChargeReferenceHeading)
+                .HasMaxLength(50)
+                .HasColumnName("DailyChargeReferenceHeading");
             entity.Property(e => e.UcclName)
                 .IsRequired()
                 .HasMaxLength(75)
@@ -5959,6 +5968,7 @@ public partial class DespatchContext : DbContext
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
+            entity.Property(e => e.DriverPayDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);
             entity.Property(e => e.TruckStartTime).HasColumnType("datetime");
@@ -6524,6 +6534,7 @@ public partial class DespatchContext : DbContext
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
+            entity.Property(e => e.DriverPayDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);
             entity.Property(e => e.TruckStartTime).HasColumnType("datetime");

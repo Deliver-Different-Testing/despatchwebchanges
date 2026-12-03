@@ -500,7 +500,7 @@ public sealed class RateJobService(
             Size = jobDetails.SizeId!.Value,
             DangerousGoods = jobDetails.DangerousGoods,
             TotalPallets = jobDetails.TotalPallets,
-            ExtraStopOffs = jobDetails.ExtraStopOffs,
+            ExtraStopOffs = distanceResult.IsFlight ? 0 : jobDetails.ExtraStopOffs,
             DryIceWeight = (int)jobDetails.DryIceWeight,
             PickupWaitTime = jobDetails.PickupWaitTime,
             DeliveryWaitTime = jobDetails.DeliveryWaitTime,
@@ -546,7 +546,8 @@ public sealed class RateJobService(
         {
             TotalMiles = 0,
             FromMiles = 0,
-            ToMiles = 0
+            ToMiles = 0,
+            IsFlight = isFlight
         };
 
         if (!isFlight)
@@ -594,12 +595,19 @@ public sealed class RateJobService(
         var routeKey = PricingMilesRouteKey.Compute(
             request.PickupLat ?? 0, request.PickupLong ?? 0, request.DeliveryLat ?? 0, request.DeliveryLong ?? 0);
 
+        var storedKeyUnknown = request.StoredMiles > 0 && request.StoredRouteKey is null;
         var canReuseStored = request.StoredMiles.HasValue &&
-                             (request.StoredMilesAreManual ||
+                             (request.StoredMilesAreManual || storedKeyUnknown ||
                               (request.StoredMiles > 0 && request.StoredRouteKey == routeKey));
         if (canReuseStored)
         {
             result.TotalMiles = (double)request.StoredMiles!.Value;
+            if (storedKeyUnknown && !request.StoredMilesAreManual && request.CanStoreMiles)
+            {
+                result.RouteKey = routeKey;
+                result.Measured = true;
+            }
+
             return;
         }
 
@@ -619,6 +627,22 @@ public sealed class RateJobService(
         decimal? toLatitude,
         decimal? toLongitude) =>
         CalculateRoadDistance(fromLatitude, fromLongitude, toLatitude, toLongitude);
+
+    /// <inheritdoc />
+    public async Task<double?> GetRoadDistanceUnroundedMilesAsync(
+        decimal? fromLatitude,
+        decimal? fromLongitude,
+        decimal? toLatitude,
+        decimal? toLongitude)
+    {
+        if (!AreValidCoordinates(fromLatitude, fromLongitude, toLatitude, toLongitude))
+        {
+            return null;
+        }
+
+        var routeResponse = await GetHereMapRoute($"{fromLatitude},{fromLongitude}", $"{toLatitude},{toLongitude}");
+        return routeResponse?.Routes is { Count: > 0 } ? RouteMiles(routeResponse) : null;
+    }
 
     /// <summary>
     /// Calculates the road distance in miles between two coordinates using the HERE Maps API.
@@ -715,6 +739,11 @@ public sealed class RateJobService(
         return Math.Round(totalMeters / 1609.344, MidpointRounding.AwayFromZero);
     }
 
+    private static double RouteMiles(HereMapRouteResponseV8 routeResponse) =>
+        routeResponse.Routes[0].Sections
+            .Where(s => s.Transport.Mode == "car")
+            .Sum(s => s.Summary.Length) / 1609.344;
+
     /// <summary>
     /// Calls the DFRNT API to get a rate for an urgent (NZ) job.
     /// </summary>
@@ -746,7 +775,8 @@ public sealed class RateJobService(
                 int.Parse(tenantId),
                 connectionString,
                 timeZone,
-                jobDetails.ClientId.Value);
+                jobDetails.ClientId.Value,
+                trustedDistance: true);
 
             var requestToken = new JwtSecurityTokenHandler().WriteToken(token);
 
@@ -831,7 +861,8 @@ public sealed class RateJobService(
             OurReference = dto.OurRef,
             ClientReferenceA = dto.RefA,
             ClientReferenceB = dto.RefB,
-            BulkScheduleId = dto.BulkScheduleId
+            BulkScheduleId = dto.BulkScheduleId,
+            DistanceKm = ResolveManualDistanceKm(dto)
         };
     }
 
@@ -866,6 +897,9 @@ public sealed class RateJobService(
             TruckStartTime = dto.TruckStartTime,
             TruckHours = ResolveTruckHours(dto)
         };
+
+    internal static double? ResolveManualDistanceKm(JobRatingDetailsDtoNz dto) =>
+        dto is { TotalDistanceIsManual: true, StoredTotalDistance: >= 0 } ? (double)dto.StoredTotalDistance.Value : null;
 
     internal static int? ResolveTruckHours(JobRatingDetailsDtoNz dto)
     {

@@ -9,7 +9,9 @@ public partial class StaffDispatchLayout
 {
     public Guid Id { get; set; }
 
-    public int StaffId { get; set; }
+    public int? StaffId { get; set; }
+
+    public int? ContactId { get; set; }
 
     public string Page { get; set; }
 

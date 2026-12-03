@@ -372,6 +372,24 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddJobPriceBreakdownAsync_SplitChildPrebookWithReason_RecordsTheReasonAgainstTheParentBooking()
+    {
+        var parent = CreatePrebookJob(200, "PREBOOK001");
+        var child = CreatePrebookJob(201, "PREBOOK001A");
+        child.BookingParentId = 200;
+        _context.TucJobBookings.AddRange(parent, child);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 201, Reason = "Overnight stay" });
+
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal(200, row.PrebookJobId);
+        Assert.Equal(await _context.TucJobBookings.Where(b => b.UcbkId == 200).Select(b => b.UcbkAmount).SingleAsync(
+            TestContext.Current.CancellationToken), decimal.Parse(row.NewValue!, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public async Task DeleteJobPriceBreakdownAsync_PrebookChargeWithReason_RecordsThePrebookReason()
     {
         _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));

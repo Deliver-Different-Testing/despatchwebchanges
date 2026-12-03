@@ -94,6 +94,9 @@ public class RecurringJobRepository(
         };
     }
 
+    public Task<string> CourierRefusalAsync(int bookingId, int courierId) =>
+        AllocationRules.BookingRefusalAsync(Context, bookingId, courierId);
+
     public async Task UpdateRecurringJobAsync(int jobId, JobProperty property, string value)
     {
         try

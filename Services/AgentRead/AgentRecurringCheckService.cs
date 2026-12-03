@@ -1,4 +1,5 @@
 #nullable enable
+using Serilog;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using DespatchWeb.Enums;
@@ -27,8 +28,7 @@ public sealed record RecurringClassification(string Status, IReadOnlyList<string
 public sealed class AgentRecurringCheckService(
     IRecurringJobRepository recurring,
     IDeliveryJourneyService journey,
-    ITenantClock clock,
-    ILogger<AgentRecurringCheckService> logger) : IAgentRecurringCheckService
+    ITenantClock clock) : IAgentRecurringCheckService
 {
     public const int DefaultMaxBookings = 150;
     private const int PageSize = 100;
@@ -161,7 +161,7 @@ public sealed class AgentRecurringCheckService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "recurring_check: the journey read failed for booking {BookingId}", item.Id);
+            Log.Error(e, "recurring_check: the journey read failed for booking {BookingId}", item.Id);
             warnings.Add($"booking {item.Id}: journey read failed (see the server log)");
         }
 
@@ -171,7 +171,7 @@ public sealed class AgentRecurringCheckService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "recurring_check: the detail read failed for booking {BookingId}", item.Id);
+            Log.Error(e, "recurring_check: the detail read failed for booking {BookingId}", item.Id);
             warnings.Add($"booking {item.Id}: detail read failed (see the server log)");
         }
 
