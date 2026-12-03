@@ -41,7 +41,7 @@ import {errorMessageOf} from '../../../utils/errorMessage';
 import type {ShowToastFn} from '../../../services/toastService';
 import {Icon} from '../../common/icon/Icon';
 import {LinkedStopsPanel} from './LinkedStopsPanel';
-import type {LinkedStop} from '../../../types/linkedStop';
+import type {LinkedStop, StopMilesTarget} from '../../../types/linkedStop';
 import {
     DialogShell,
     DialogHeader,
@@ -98,6 +98,7 @@ export interface PriceBreakdownDialogProps {
     onDeleteItem: (chargeId: number, jobId: number, isArchived: boolean, reason: string) => Promise<void>;
     onGetSuggestedFuelCharge?: (chargeAmount: number) => Promise<SuggestedFuelCharge>;
     onGetLinkedStops?: () => Promise<LinkedStop[]>;
+    onEditStopMiles?: (stop: LinkedStop, target: StopMilesTarget) => Promise<boolean>;
     showToast?: ShowToastFn;
 }
 
@@ -131,6 +132,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
     onDeleteItem,
     onGetSuggestedFuelCharge,
     onGetLinkedStops,
+    onEditStopMiles,
     showToast,
 }) => {
     const readOnly = readOnlyProp || partnerView;
@@ -514,7 +516,10 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                             </Paper>
                         )}
                         {onGetLinkedStops && !partnerView && !isPrebook && (
-                            <LinkedStopsPanel jobId={jobId} onGetLinkedStops={onGetLinkedStops}/>
+                            <LinkedStopsPanel
+                                jobId={jobId}
+                                onGetLinkedStops={onGetLinkedStops}
+                                onEditStopMiles={readOnly || isArchived ? undefined : onEditStopMiles}/>
                         )}
                     </Box>
                 )}

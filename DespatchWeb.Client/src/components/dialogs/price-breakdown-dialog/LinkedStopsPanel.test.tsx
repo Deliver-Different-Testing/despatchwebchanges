@@ -55,4 +55,55 @@ describe('LinkedStopsPanel', () => {
         await waitFor(() => expect(screen.getByRole('list', {name: '2 linked stops'})).toBeInTheDocument());
         expect(load).toHaveBeenCalledTimes(2);
     });
+
+    describe('rating figures', () => {
+        const rated: LinkedStop = {
+            ...stops[0], milesAreManual: true, milesAdded: 7.25, driverPayDistance: 4,
+            baseAmount: 37.5, milesAmount: 14.14, fuelAmount: 5, totalAmount: 56.64,
+        };
+
+        it('shows miles with a manual badge, and base, stop miles, fuel and total from the stored breakdown', async () => {
+            renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve([rated, stops[1]])}/>);
+
+            expect(await screen.findByLabelText('Miles: 7.25')).toHaveTextContent('7.25 mi');
+            expect(screen.getByText('Manual')).toBeInTheDocument();
+            expect(screen.getByText('$37.50')).toBeInTheDocument();
+            expect(screen.getByText('$14.14')).toBeInTheDocument();
+            expect(screen.getByText('$5.00')).toBeInTheDocument();
+            expect(screen.getByText('$56.64')).toBeInTheDocument();
+            expect(screen.getByLabelText('Driver pay miles: 4')).toBeInTheDocument();
+            expect(screen.getAllByText('Base')).toHaveLength(1);
+        });
+
+        it('offers no edit buttons without an edit handler', async () => {
+            renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve([rated])}/>);
+
+            await screen.findByText('J-100-S1');
+            expect(screen.queryByRole('button', {name: /Edit/})).not.toBeInTheDocument();
+        });
+
+        it('opens the editor for the billed or driver pay miles of a stop and reloads after a saved change', async () => {
+            const load = vi.fn().mockResolvedValue([rated]);
+            const edit = vi.fn().mockResolvedValue(true);
+            renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={load} onEditStopMiles={edit}/>);
+
+            fireEvent.click(await screen.findByRole('button', {name: 'Edit miles for J-100-S1'}));
+            await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+            expect(edit).toHaveBeenCalledWith(rated, 'billed');
+
+            fireEvent.click(await screen.findByRole('button', {name: 'Edit driver pay miles for J-100-S1'}));
+            await waitFor(() => expect(edit).toHaveBeenCalledWith(rated, 'driverPay'));
+        });
+
+        it('does not reload when the editor is cancelled', async () => {
+            const load = vi.fn().mockResolvedValue([rated]);
+            const edit = vi.fn().mockResolvedValue(false);
+            renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={load} onEditStopMiles={edit}/>);
+
+            fireEvent.click(await screen.findByRole('button', {name: 'Edit miles for J-100-S1'}));
+
+            await waitFor(() => expect(edit).toHaveBeenCalled());
+            expect(load).toHaveBeenCalledTimes(1);
+        });
+    });
 });

@@ -3,8 +3,9 @@ import {PriceBreakdownDialog, PriceBreakdown} from './PriceBreakdownDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {pricingBreakdownApi} from '../../../api/pricingBreakdownApi';
 import {linkedStopsApi} from '../../../api/linkedStopsApi';
-import type {LinkedStop} from '../../../types/linkedStop';
+import type {LinkedStop, StopMilesTarget} from '../../../types/linkedStop';
 import type {ToastService} from '../../../services/toastService';
+import {openEditMilesDialog} from '../edit-miles-dialog/edit-miles-dialog-react.module';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 
 // API interface for making requests
@@ -53,6 +54,18 @@ const host = createDialogHost<PriceBreakdownPayload, number | null>({
             onGetLinkedStops={payload.apiService.getLinkedStops
                 ? () => payload.apiService.getLinkedStops!(payload.jobId, payload.isArchived)
                 : undefined}
+            onEditStopMiles={async (stop, target) => {
+                const driverPay = target === 'driverPay';
+                const billed = stop.milesAdded ?? 0;
+                const result = await openEditMilesDialog({
+                    jobId: stop.jobId,
+                    jobNumber: stop.jobNumber,
+                    miles: driverPay ? stop.driverPayDistance ?? billed : billed,
+                    isManual: driverPay ? stop.driverPayDistance != null : stop.milesAreManual ?? false,
+                    variant: driverPay ? 'stopDriverPay' : 'stopBilled',
+                });
+                return result !== null;
+            }}
             showToast={showToast}
         />
     ),

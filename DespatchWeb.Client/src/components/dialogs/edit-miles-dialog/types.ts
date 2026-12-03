@@ -6,25 +6,32 @@ import type {ShowToastFn} from '../../../services/toastService';
 
 export const MILES_MAX = 10000;
 
-/** What the server reports after a miles change has been saved and the job re-rated. */
+/** What is being corrected: a job's pricing miles, or a linked stop's billed or driver-pay miles. */
+export type EditMilesVariant = 'job' | 'stopBilled' | 'stopDriverPay';
+
+/** What the server reports after a miles change has been saved. */
 export interface EditMilesResult {
-    /** The miles now held on the job, or null when the job was reverted to calculated miles. */
+    /** The miles now held, or null when reverted to the default. */
     miles: number | null;
-    rate: number;
-    /** The price was set by hand, so the new miles did not change it. */
-    priceLocked: boolean;
+    /** The re-rated job price (job variant only). */
+    rate?: number;
+    /** The price was set by hand, so the new miles did not change it (job variant only). */
+    priceLocked?: boolean;
 }
 
 export interface EditMilesDialogProps {
     open: boolean;
     jobNumber: string;
-    /** The miles the job is currently priced on. */
+    /** The miles currently in use. */
     miles: number;
-    /** True when `miles` was typed in by staff rather than measured. */
+    /** True when `miles` was typed in by staff rather than measured (or, for driver pay, differs from billed). */
     isManual: boolean;
+    variant?: EditMilesVariant;
+    /** Unit shown after the current figure; defaults to "miles". */
+    unitLabel?: string;
     readOnly?: boolean;
     onClose: () => void;
-    /** `miles` is null to revert to the calculated route. */
+    /** `miles` is null to revert to the default. */
     onSubmit: (miles: number | null, reason: string) => void | Promise<void>;
     showToast: ShowToastFn;
 }
@@ -34,5 +41,7 @@ export interface EditMilesDialogOptions {
     jobNumber: string;
     miles: number;
     isManual: boolean;
+    variant?: EditMilesVariant;
+    unitLabel?: string;
     readOnly?: boolean;
 }

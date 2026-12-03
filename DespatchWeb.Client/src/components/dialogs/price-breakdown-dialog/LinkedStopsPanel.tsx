@@ -1,11 +1,14 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Alert, Badge, Box, Button, Group, List, Paper, Skeleton, Stack, Text} from '@mantine/core';
 import {errorMessageOf} from '../../../utils/errorMessage';
-import type {LinkedStop} from '../../../types/linkedStop';
+import {formatCurrencyOrDash} from '../../../utils/currencyUtils';
+import type {LinkedStop, StopMilesTarget} from '../../../types/linkedStop';
 
 export interface LinkedStopsPanelProps {
     jobId: number;
     onGetLinkedStops: () => Promise<LinkedStop[]>;
+    /** Opens the miles editor for a stop and resolves true when a change was saved; omit to hide the edit buttons. */
+    onEditStopMiles?: (stop: LinkedStop, target: StopMilesTarget) => Promise<boolean>;
 }
 
 type LoadState =
@@ -13,7 +16,7 @@ type LoadState =
     | {status: 'error'; message: string}
     | {status: 'ready'; stops: LinkedStop[]};
 
-export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetLinkedStops}) => {
+export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetLinkedStops, onEditStopMiles}) => {
     const [state, setState] = useState<LoadState>({status: 'loading'});
     const fetchRef = useRef(onGetLinkedStops);
     fetchRef.current = onGetLinkedStops;
@@ -34,6 +37,10 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
     }, []);
 
     useEffect(() => load(), [load, jobId]);
+
+    const editMiles = useCallback(async (stop: LinkedStop, target: StopMilesTarget) => {
+        if (onEditStopMiles && await onEditStopMiles(stop, target)) load();
+    }, [onEditStopMiles, load]);
 
     const count = state.status === 'ready' ? state.stops.length : 0;
     const countLabel = `${count} ${count === 1 ? 'linked stop' : 'linked stops'}`;
@@ -76,14 +83,48 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
                                     <Box>
                                         <Text fw={500} size="sm">{stop.jobNumber}</Text>
                                         <Text size="sm" c="dimmed">{stop.address || 'Address not recorded'}</Text>
+                                        {stop.driverPayDistance != null && (
+                                            <Text size="xs" c="dimmed" aria-label={`Driver pay miles: ${stop.driverPayDistance}`}>
+                                                Driver pay: {stop.driverPayDistance} mi
+                                            </Text>
+                                        )}
                                     </Box>
-                                    <Box ta="right" style={{whiteSpace: 'nowrap'}}>
-                                        <Text size="xs" c="dimmed">Default miles added</Text>
-                                        <Text size="sm"
-                                              aria-label={stop.milesAdded == null ? 'Default miles added not available' : `Default miles added: ${stop.milesAdded}`}>
-                                            {stop.milesAdded == null ? '—' : `${stop.milesAdded} mi`}
-                                        </Text>
-                                    </Box>
+                                    <Group gap="lg" wrap="nowrap" align="flex-start" style={{whiteSpace: 'nowrap'}}>
+                                        <Box ta="right">
+                                            <Text size="xs" c="dimmed">{stop.milesAreManual ? 'Miles' : 'Default miles added'}</Text>
+                                            <Group gap={6} justify="flex-end" wrap="nowrap">
+                                                {stop.milesAreManual && <Badge size="xs" color="orange" variant="light">Manual</Badge>}
+                                                <Text size="sm"
+                                                      aria-label={stop.milesAdded == null
+                                                          ? 'Default miles added not available'
+                                                          : `${stop.milesAreManual ? 'Miles' : 'Default miles added'}: ${stop.milesAdded}`}>
+                                                    {stop.milesAdded == null ? '—' : `${stop.milesAdded} mi`}
+                                                </Text>
+                                            </Group>
+                                        </Box>
+                                        {stop.totalAmount != null && (
+                                            <>
+                                                <Amount label="Base" value={stop.baseAmount}/>
+                                                <Amount label="Stop miles" value={stop.milesAmount}/>
+                                                <Amount label="Fuel" value={stop.fuelAmount}/>
+                                                <Amount label="Total" value={stop.totalAmount} bold/>
+                                            </>
+                                        )}
+                                        {onEditStopMiles && (
+                                            <Stack gap={4}>
+                                                <Button size="compact-xs" variant="light"
+                                                        aria-label={`Edit miles for ${stop.jobNumber}`}
+                                                        onClick={() => void editMiles(stop, 'billed')}>
+                                                    Edit miles
+                                                </Button>
+                                                <Button size="compact-xs" variant="subtle"
+                                                        aria-label={`Edit driver pay miles for ${stop.jobNumber}`}
+                                                        onClick={() => void editMiles(stop, 'driverPay')}>
+                                                    Driver pay miles
+                                                </Button>
+                                            </Stack>
+                                        )}
+                                    </Group>
                                 </Group>
                             </List.Item>
                         ))}
@@ -93,3 +134,10 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
         </Box>
     );
 };
+
+const Amount: React.FC<{label: string; value: number | null | undefined; bold?: boolean}> = ({label, value, bold}) => (
+    <Box ta="right">
+        <Text size="xs" c="dimmed">{label}</Text>
+        <Text size="sm" fw={bold ? 600 : undefined}>{formatCurrencyOrDash(value)}</Text>
+    </Box>
+);

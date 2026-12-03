@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {Alert, Box, Button, NumberInput, Paper, Stack, Text} from '@mantine/core';
 import {Info, Lock, Route} from 'lucide-react';
 
-import {EditMilesDialogProps, MILES_MAX} from './types';
+import {EditMilesDialogProps, EditMilesVariant, MILES_MAX} from './types';
 import {Icon} from '../../common/icon/Icon';
 import {
     DialogFooter,
@@ -16,11 +16,45 @@ import {
 } from '../shared/mantine';
 import {errorMessageOf} from '../../../utils/errorMessage';
 
+const COPY: Record<EditMilesVariant, {
+    title: string;
+    current: string;
+    calculated: string;
+    revert: string;
+    note: string;
+}> = {
+    job: {
+        title: 'Miles',
+        current: 'Priced on',
+        calculated: 'calculated from the route',
+        revert: 'Revert to calculated',
+        note: "Rate is recalculated from these miles. A price you've set by hand is left as it is. Changing an address won't replace manual miles.",
+    },
+    stopBilled: {
+        title: 'Stop miles',
+        current: 'Billed on',
+        calculated: 'calculated detour',
+        revert: 'Revert to calculated',
+        note: "The stop's charge is recalculated from these miles. Driver pay miles are not changed.",
+    },
+    stopDriverPay: {
+        title: 'Driver pay miles',
+        current: 'Driver pay on',
+        calculated: 'same as billed miles',
+        revert: 'Revert to billed miles',
+        note: "Driver pay for the stop is worked from these miles. The billed miles are not changed.",
+    },
+};
+
+const formatMiles = (miles: number): string => miles.toFixed(Math.abs(miles * 10 - Math.round(miles * 10)) < 1e-9 ? 1 : 2);
+
 export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     open,
     jobNumber,
     miles,
     isManual,
+    variant = 'job',
+    unitLabel = 'miles',
     readOnly = false,
     onClose,
     onSubmit,
@@ -59,12 +93,13 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     }, [submit, value]);
 
     const disabled = isSaving || readOnly;
+    const copy = COPY[variant];
 
     return (
         <DialogShell opened={open} onClose={onClose} label="Edit miles" trapFocus={false}>
             <DialogHeader
                 icon={<Icon lucide={readOnly ? Lock : Route}/>}
-                title="Miles"
+                title={copy.title}
                 subtitle={readOnly ? `View only — job ${jobNumber} is locked` : `Job ${jobNumber}`}
                 onClose={onClose}
                 closeDisabled={isSaving}
@@ -72,8 +107,8 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
             <Box p="lg" bg={dialogContentBg}>
                 <Stack gap="lg">
                     <Paper {...sectionPaperProps}>
-                        <Text {...sectionLabelProps}>Priced on</Text>
-                        <Text fw={600}>{miles.toFixed(1)} miles ({isManual ? 'entered manually' : 'calculated from the route'})</Text>
+                        <Text {...sectionLabelProps}>{copy.current}</Text>
+                        <Text fw={600}>{formatMiles(miles)} {unitLabel} ({isManual ? 'entered manually' : copy.calculated})</Text>
                     </Paper>
 
                     <NumberInput
@@ -92,8 +127,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                     <ReasonField value={reason} onChange={setReason} disabled={disabled}/>
 
                     <Alert variant="light" color="blue" icon={<Icon lucide={Info}/>}>
-                        Rate is recalculated from these miles. A price you've set by hand is left as it is.
-                        Changing an address won't replace manual miles.
+                        {copy.note}
                     </Alert>
                 </Stack>
             </Box>
@@ -107,7 +141,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                 submitting={isSaving}
                 secondaryAction={!readOnly && isManual ? (
                     <Button variant="outline" onClick={() => void submit(null)} disabled={isSaving || !reasonValid}>
-                        Revert to calculated
+                        {copy.revert}
                     </Button>
                 ) : undefined}
             />
