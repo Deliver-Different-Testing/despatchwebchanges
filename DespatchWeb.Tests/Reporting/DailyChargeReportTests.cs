@@ -114,6 +114,43 @@ public class DailyChargeReportTests
     }
 
     [Fact]
+    public void Workbook_total_row_is_the_sum_of_the_job_rows_in_every_money_column()
+    {
+        using var wb = Open(new DailyChargeSpreadsheet(Build(), new ReportBranding(), false));
+        var ws = wb.Worksheet("Daily Charges");
+        var totalRow = ws.LastRowUsed()!.RowNumber();
+        var compared = 0;
+
+        for (var col = 2; col <= ws.LastColumnUsed()!.ColumnNumber(); col++)
+        {
+            var total = ws.Cell(totalRow, col);
+            if (total.IsEmpty() || !total.TryGetValue<decimal>(out var expected))
+            {
+                continue;
+            }
+
+            var sum = Enumerable.Range(2, totalRow - 2)
+                .Sum(r => ws.Cell(r, col).TryGetValue<decimal>(out var v) ? v : 0m);
+            Assert.True(expected == sum, $"Column {ws.Cell(1, col).GetString()}: total {expected} but rows add to {sum}");
+            compared++;
+        }
+
+        Assert.True(compared >= 3, "Expected base, fuel and total columns to be compared");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Workbook_never_shows_driver_pay_on_the_daily_sheet(bool internalCopy)
+    {
+        using var wb = Open(new DailyChargeSpreadsheet(Build(), new ReportBranding(), internalCopy));
+        var ws = wb.Worksheet("Daily Charges");
+
+        var headers = ws.Row(1).CellsUsed().Select(c => c.GetString());
+        Assert.DoesNotContain(headers, h => h.Contains("driver", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Workbook_total_row_matches_the_grand_total()
     {
         var data = Build();
