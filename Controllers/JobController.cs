@@ -871,7 +871,8 @@ public class JobController(
 
     public async Task<IActionResult> PriceDetailReportDownload([FromQuery] PriceDetailReportRequest request)
     {
-        if (!await pricingPermissionService.CanExportPricingAsync())
+        if (!await pricingPermissionService.CanExportPricingAsync()
+            || !await pricingPermissionService.CanReportOnClientsAsync(request.ClientIds))
         {
             return Forbid();
         }

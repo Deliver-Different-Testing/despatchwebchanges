@@ -27,6 +27,11 @@ public class DailyChargeReportTests
     [InlineData("Hold and ship", DailyChargeColumn.HoldAndShip)]
     [InlineData("Extra airway bill", DailyChargeColumn.ExtraAirwayBill)]
     [InlineData("Dangerous Goods", DailyChargeColumn.Other)]
+    [InlineData("Stop wait time", DailyChargeColumn.WaitTime)]
+    [InlineData("Stop after hours", DailyChargeColumn.AfterHours)]
+    [InlineData("Stop tolls", DailyChargeColumn.Tolls)]
+    [InlineData("Stop congestion", DailyChargeColumn.Congestion)]
+    [InlineData("Stop miles after hours", DailyChargeColumn.StopMiles)]
     public void Classify_maps_charge_names_to_report_columns(string name, DailyChargeColumn expected)
     {
         Assert.Equal(expected, DailyChargeReportData.Classify(name));
@@ -174,6 +179,27 @@ public class DailyChargeReportTests
         Assert.Equal(23.40m, row.Charges[DailyChargeColumn.StopMiles]);
     }
 
+    [Theory]
+    [InlineData("Weight Charge")]
+    [InlineData("Cubic")]
+    [InlineData("Dangerous Goods")]
+    [InlineData("Remote Area Surcharge")]
+    public void Zone_job_keeps_the_lane_as_base_when_a_weight_cubic_hazmat_or_surcharge_line_comes_first(string first)
+    {
+        var raw = new PriceDetailReportRaw
+        {
+            Headers = [Header(1, "KT100", "HB-1", null)],
+            CurrentLines = [Line(1, first, 12m), Line(1, "ATL to CLT", 90m)],
+            History = []
+        };
+
+        var row = DailyChargeReportData.From(PriceDetailReportData.From(raw, Info()), "TForce", null, Day, Day)
+            .Rows.Single();
+
+        Assert.Equal("ATL to CLT", row.RatingBasis);
+        Assert.Equal(90m, row.Base);
+        Assert.Equal(12m, row.Charges[DailyChargeColumn.Other]);
+    }
     private static DailyChargeReportData Build(string heading = null)
     {
         var raw = new PriceDetailReportRaw

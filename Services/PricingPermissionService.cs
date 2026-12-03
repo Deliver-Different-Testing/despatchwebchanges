@@ -64,6 +64,23 @@ public sealed class PricingPermissionService(
         Task.FromResult(scopeProvider.Scope is { } s && (s.IsTenant || s.IsDfAdmin));
 
     /// <inheritdoc />
+    public async Task<bool> CanReportOnClientsAsync(IReadOnlyCollection<int> clientIds)
+    {
+        if (CallerIsStaff || clientIds is not { Count: > 0 })
+        {
+            return true;
+        }
+
+        var contactId = tenantInfoService.GetContactId();
+        if (contactId == 0)
+        {
+            return false;
+        }
+
+        var accessibleClientIds = await GetAccessibleClientIdsAsync(contactId);
+        return clientIds.All(accessibleClientIds.Contains);
+    }
+    /// <inheritdoc />
     public async Task ValidateJobAccessAsync(int jobId)
     {
         // Staff members have access to all jobs
