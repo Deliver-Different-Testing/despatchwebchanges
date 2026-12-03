@@ -41,12 +41,12 @@ public partial class JobRepository
             ? await Context.TucJobArchives
                 .Where(j => j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopType && !j.UcjbVoid)
                 .OrderBy(j => j.UcjbId)
-                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude })
+                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual })
                 .ToListAsync()
             : await Context.TucJobs
                 .Where(j => j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopType && !j.UcjbVoid)
                 .OrderBy(j => j.UcjbId)
-                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude })
+                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual })
                 .ToListAsync();
 
         return stops
@@ -58,10 +58,19 @@ public partial class JobRepository
                 Address = s.UcjbToAddr,
                 Status = s.UcjbStatus,
                 DeliveryLatitude = s.DeliveryLatitude,
-                DeliveryLongitude = s.DeliveryLongitude
+                DeliveryLongitude = s.DeliveryLongitude,
+                MilesAdded = s.TotalDistance.HasValue ? (int)Math.Round(s.TotalDistance.Value, MidpointRounding.AwayFromZero) : null,
+                MilesAreManual = s.TotalDistanceIsManual
             })
             .ToList();
     }
+
+    public async Task SetLinkedStopDefaultMilesAsync(int stopJobId, int miles, string routeKey) =>
+        await Context.TucJobs
+            .Where(j => j.UcjbId == stopJobId && j.JobRelationshipTypeId == LinkedStopType && !j.TotalDistanceIsManual)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(j => j.TotalDistance, (decimal?)miles)
+                .SetProperty(j => j.TotalDistanceRouteKey, routeKey));
 
     public async Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false) =>
         isArchived

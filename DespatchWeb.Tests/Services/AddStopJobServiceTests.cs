@@ -24,6 +24,7 @@ public class AddStopJobServiceTests
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
     private readonly IAddressLookupService _addressLookupMock = Substitute.For<IAddressLookupService>();
+    private readonly ILinkedStopMilesService _linkedStopMilesMock = Substitute.For<ILinkedStopMilesService>();
     private readonly FakeTenantClock _clock = new(TestDates.Now);
     private TucJob _createdStopJob = new();
     private TucJobBooking _createdStopBooking = new();
@@ -33,7 +34,8 @@ public class AddStopJobServiceTests
         _jobCommandRepositoryMock,
         _tenantInfoServiceMock,
         _clock,
-        _addressLookupMock
+        _addressLookupMock,
+        _linkedStopMilesMock
     );
 
     [Fact]
@@ -214,6 +216,24 @@ public class AddStopJobServiceTests
             .Select(c => c.GetArguments()[0])
             .OfType<PricingBreakdown>()
             .ToList();
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_RecalculatesTheFamilysStopMiles()
+    {
+        await AddStopWithBasisAsync(null);
+
+        await _linkedStopMilesMock.Received(1).RecalculateAsync(1);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_WhenMilesCannotBeStored_StillAddsTheStop()
+    {
+        _linkedStopMilesMock.RecalculateAsync(Arg.Any<int>()).Returns<Task>(_ => throw new InvalidOperationException("HERE down"));
+
+        var lines = await AddStopWithBasisAsync(null);
+
+        Assert.Single(lines);
     }
 
     [Fact]

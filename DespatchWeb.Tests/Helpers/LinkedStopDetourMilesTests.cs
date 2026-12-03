@@ -46,6 +46,32 @@ public class LinkedStopDetourMilesTests
     }
 
     [Fact]
+    public async Task ApplyAsync_WithADistanceFactor_ConvertsTheUnroundedDetourBeforeRoundingOnce()
+    {
+        Road(1m, 2m, 40.0);
+        Road(2m, 9m, 32.4);
+        Road(1m, 9m, 60.0);
+        var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
+
+        await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops, 1.609344m);
+
+        Assert.Equal(20, stops[0].MilesAdded);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_KeysEachStopByItsPreviousStopAndNextPoints()
+    {
+        Road(1m, 2m, 40.0);
+        Road(2m, 9m, 32.4);
+        Road(1m, 9m, 60.0);
+        var stops = new List<LinkedStopDto> { Stop(1, 2m, 2m) };
+
+        await LinkedStopDetourMiles.ApplyAsync(_rateJobService, Parent, stops);
+
+        Assert.Equal(LinkedStopRouteKey.Compute(Pickup, new JobCoordinates(2m, 2m), Delivery), stops[0].RouteKey);
+    }
+
+    [Fact]
     public async Task ApplyAsync_LegThatMeasuresZeroMiles_IsZeroNotUnknown()
     {
         Road(1m, 2m, 0.0);

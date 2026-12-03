@@ -82,6 +82,50 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
     }
 
     [Fact]
+    public async Task GetLinkedStopsAsync_ReadsTheStoredMilesAndWhetherTheyAreManual()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var defaultStop = Job(2, parentId: 1, relationship: StopRelationship);
+            defaultStop.TotalDistance = 12m;
+            var manualStop = Job(3, parentId: 1, relationship: StopRelationship);
+            manualStop.TotalDistance = 7m;
+            manualStop.TotalDistanceIsManual = true;
+            context.TucJobs.AddRange(Job(1), defaultStop, manualStop, Job(4, parentId: 1, relationship: StopRelationship));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var stops = await CreateRepository().GetLinkedStopsAsync(1);
+
+        Assert.Equal((12, false), (stops[0].MilesAdded, stops[0].MilesAreManual));
+        Assert.Equal((7, true), (stops[1].MilesAdded, stops[1].MilesAreManual));
+        Assert.Null(stops[2].MilesAdded);
+    }
+
+    [Fact]
+    public async Task SetLinkedStopDefaultMilesAsync_StoresMilesAndRouteKeyButNeverOverwritesManualMiles()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var manualStop = Job(3, parentId: 1, relationship: StopRelationship);
+            manualStop.TotalDistance = 7m;
+            manualStop.TotalDistanceIsManual = true;
+            context.TucJobs.AddRange(Job(1), Job(2, parentId: 1, relationship: StopRelationship), manualStop);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var repository = CreateRepository();
+        await repository.SetLinkedStopDefaultMilesAsync(2, 12, "key-2");
+        await repository.SetLinkedStopDefaultMilesAsync(3, 12, "key-3");
+
+        await using var check = _db.CreateContext();
+        var stored = check.TucJobs.Single(j => j.UcjbId == 2);
+        Assert.Equal((12m, "key-2", false), (stored.TotalDistance, stored.TotalDistanceRouteKey, stored.TotalDistanceIsManual));
+        var manual = check.TucJobs.Single(j => j.UcjbId == 3);
+        Assert.Equal((7m, null), (manual.TotalDistance, manual.TotalDistanceRouteKey));
+    }
+
+    [Fact]
     public async Task GetRouteCoordinatesAsync_ReturnsTheJobsPickupAndDeliveryPositions()
     {
         await using (var context = _db.CreateContext())

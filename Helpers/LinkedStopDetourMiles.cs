@@ -7,12 +7,13 @@ namespace DespatchWeb.Helpers;
 /// <summary>
 /// Fills in each linked stop's miles added: the extra distance the stop adds to the route, that is
 /// (previous point to stop to next point) less (previous point to next point), never below zero, rounded to
-/// whole miles. The route runs from the parent's pickup through the stops in order to the parent's delivery.
+/// whole miles (or kilometres, through the distance factor). The route runs from the parent's pickup through the stops in order to the parent's delivery.
 /// </summary>
 public static class LinkedStopDetourMiles
 {
     public static async Task ApplyAsync(
-        IRateJobService rateJobService, JobRouteCoordinates parent, IReadOnlyList<LinkedStopDto> stops)
+        IRateJobService rateJobService, JobRouteCoordinates parent, IReadOnlyList<LinkedStopDto> stops,
+        decimal distanceFactor = 1m)
     {
         var points = new List<JobCoordinates>(stops.Count);
         foreach (var stop in stops)
@@ -39,13 +40,16 @@ public static class LinkedStopDetourMiles
         {
             detours[i] = points[i] is null
                 ? Task.FromResult<int?>(null)
-                : DetourAsync(Distance, Previous(points, i, parent), points[i], Next(points, i, parent));
+                : DetourAsync(Distance, Previous(points, i, parent), points[i], Next(points, i, parent), distanceFactor);
         }
 
         var miles = await Task.WhenAll(detours);
         for (var i = 0; i < stops.Count; i++)
         {
             stops[i].MilesAdded = miles[i];
+            stops[i].RouteKey = points[i] is null
+                ? null
+                : LinkedStopRouteKey.Compute(Previous(points, i, parent), points[i], Next(points, i, parent));
         }
     }
 
@@ -77,7 +81,7 @@ public static class LinkedStopDetourMiles
 
     private static async Task<int?> DetourAsync(
         Func<JobCoordinates, JobCoordinates, Task<decimal?>> distance,
-        JobCoordinates previous, JobCoordinates stop, JobCoordinates next)
+        JobCoordinates previous, JobCoordinates stop, JobCoordinates next, decimal distanceFactor)
     {
         if (!HasCoordinates(previous) || !HasCoordinates(next))
         {
@@ -94,7 +98,7 @@ public static class LinkedStopDetourMiles
             return null;
         }
 
-        var added = Math.Max(0m, toStop.Result.Value + fromStop.Result.Value - direct.Result.Value);
+        var added = Math.Max(0m, toStop.Result.Value + fromStop.Result.Value - direct.Result.Value) * distanceFactor;
         return (int)Math.Round(added, MidpointRounding.AwayFromZero);
     }
 

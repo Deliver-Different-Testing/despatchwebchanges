@@ -33,6 +33,7 @@ public class JobControllerTests : IDisposable
     private readonly IAccessorialChargeRepository _accessorialChargeRepositoryMock = Substitute.For<IAccessorialChargeRepository>();
     private readonly ISwapPodService _swapPodServiceMock = Substitute.For<ISwapPodService>();
     private readonly IScopeProvider _scopeProviderMock = Substitute.For<IScopeProvider>();
+    private readonly ILinkedStopMilesService _linkedStopMilesServiceMock = Substitute.For<ILinkedStopMilesService>();
     private readonly HttpClient _httpClient = new();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly IJobPhotoService _jobPhotoServiceMock = Substitute.For<IJobPhotoService>();
@@ -127,7 +128,8 @@ public class JobControllerTests : IDisposable
             _arrivalWaitRerateServiceMock,
             _accessorialChargeRepositoryMock,
             _swapPodServiceMock,
-            _scopeProviderMock);
+            _scopeProviderMock,
+            _linkedStopMilesServiceMock);
     }
 
     /// <summary>
@@ -518,22 +520,19 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task GetLinkedStops_FillsMilesAddedFromTheDetourEachStopAdds()
+    public async Task GetLinkedStops_ReadsTheStoredMilesWithoutMeasuringAgain()
     {
         var stops = new List<LinkedStopDto>
         {
-            new() { StopNumber = 1, JobId = 2, JobNumber = "J-2", DeliveryLatitude = 2m, DeliveryLongitude = 2m }
+            new() { StopNumber = 1, JobId = 2, JobNumber = "J-2", DeliveryLatitude = 2m, DeliveryLongitude = 2m, MilesAdded = 12 }
         };
         _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns(stops);
-        _jobQueryRepositoryMock.GetRouteCoordinatesAsync(1, false)
-            .Returns(new JobRouteCoordinates(new JobCoordinates(1m, 1m), new JobCoordinates(9m, 9m)));
-        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 2m, 2m).Returns(40.0);
-        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(2m, 2m, 9m, 9m).Returns(32.4);
-        _rateJobServiceMock.GetRoadDistanceUnroundedMilesAsync(1m, 1m, 9m, 9m).Returns(60.0);
 
         await CreateController().GetLinkedStops(1);
 
         Assert.Equal(12, stops[0].MilesAdded);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs()
+            .GetRoadDistanceUnroundedMilesAsync(default, default, default, default);
     }
 
     [Fact]
@@ -1331,6 +1330,20 @@ public class JobControllerTests : IDisposable
 
         // Assert
         Assert.IsType<OkResult>(result);
+    }
+
+    [Fact]
+    public async Task Void_ChildJob_RecalculatesTheParentsStopMiles()
+    {
+        var request = new VoidJobRequest { JobId = 2, VoidSingleJobOnly = true, SelectedJobIds = [2] };
+        _jobQueryRepositoryMock.GetJobParentIdAsync(2).Returns(1);
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(1)
+            .Returns(new JobRatingDetailsDto { JobId = 1, IsManuallyRated = true });
+
+        await CreateController().Void(request);
+
+        await _linkedStopMilesServiceMock.Received(1).RecalculateAsync(1);
     }
 
     [Fact]

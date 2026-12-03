@@ -49,7 +49,8 @@ public class JobController(
     IArrivalWaitRerateService arrivalWaitRerateService,
     IAccessorialChargeRepository accessorialChargeRepository,
     ISwapPodService swapPodService,
-    IScopeProvider scopeProvider
+    IScopeProvider scopeProvider,
+    ILinkedStopMilesService linkedStopMilesService
 ) : Controller
 {
     private const string JobNotFound = "Job not found. Refresh the list and try again.";
@@ -179,14 +180,7 @@ public class JobController(
     {
         try
         {
-            var stops = await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived);
-            if (stops.Count > 0)
-            {
-                var parent = await jobQueryRepository.GetRouteCoordinatesAsync(jobId, isArchived);
-                await LinkedStopDetourMiles.ApplyAsync(rateJobService, parent, stops);
-            }
-
-            return Json(stops);
+            return Json(await jobQueryRepository.GetLinkedStopsAsync(jobId, isArchived));
         }
         catch (Exception ex)
         {
@@ -1530,6 +1524,16 @@ public class JobController(
             if (!parentId.HasValue || isParentBeingVoided)
             {
                 return Ok();
+            }
+
+            try
+            {
+                await linkedStopMilesService.RecalculateAsync(parentId.Value);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Linked stop miles were not recalculated for job {ParentId} after voiding {JobId}",
+                    parentId.Value, request.JobId);
             }
 
             try

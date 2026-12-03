@@ -17,7 +17,8 @@ public sealed class AddStopJobService(
     IJobCommandRepository commandRepository,
     ITenantInfoService infoService,
     ITenantClock clock,
-    IAddressLookupService addressLookupService) : IAddStopJobService
+    IAddressLookupService addressLookupService,
+    ILinkedStopMilesService linkedStopMilesService) : IAddStopJobService
 {
     private const int AirportSuburbId = 152;
     private const int JobRelationshipTypeId = 13;
@@ -166,6 +167,8 @@ public sealed class AddStopJobService(
             // Save changes to a database
             await commandRepository.SaveChangesAsync();
 
+            await RecalculateStopMilesWithoutFailingAsync(parentId, newStopJob.UcjbId);
+
             Log.Information(
                 "AddStopCharge Tenant={Tenant} ParentJobId={ParentJobId} StopJobId={StopJobId} ClientId={ClientId} SpeedId={SpeedId} ChargedAmount={ChargedAmount} ChargedCourierPayment={ChargedCourierPayment} ChargeSource={ChargeSource}",
                 tenantId, parentId, newStopJob.UcjbId, job.UcjbClientId, job.UcjbSpeed,
@@ -234,6 +237,18 @@ public sealed class AddStopJobService(
         }
 
         throw new InvalidOperationException("Unable to generate unique job number - all suffixes exhausted");
+    }
+
+    private async Task RecalculateStopMilesWithoutFailingAsync(int parentId, int stopJobId)
+    {
+        try
+        {
+            await linkedStopMilesService.RecalculateAsync(parentId);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Linked stop miles were not stored for stop {StopJobId} of job {ParentId}", stopJobId, parentId);
+        }
     }
 
     private CreateMinimalTucJobInputModel BuildStopJobInputModel(

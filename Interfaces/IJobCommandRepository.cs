@@ -112,6 +112,9 @@ public interface IJobCommandRepository
     /// <paramref name="miles"/> is null) and writes a journey entry carrying the reason. Does not re-rate.
     /// </summary>
     Task SetManualMilesAsync(int jobId, decimal? miles, string reason);
+
+    /// <summary>Stores a linked stop's default miles added and the route key they were measured for; a manual figure is left alone.</summary>
+    Task SetLinkedStopDefaultMilesAsync(int stopJobId, int miles, string routeKey);
     Task SimpleRepriceJobManualAsync(SimpleRepriceJobModel data);
     Task<decimal> RepriceJobWithBaseAmountAsync(RepriceJobWithBaseAmountModel data);
     Task AssignCourierToJobAsync(IReadOnlyList<int> jobIds, int courierId);
