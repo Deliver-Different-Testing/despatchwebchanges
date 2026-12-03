@@ -65,21 +65,28 @@ public sealed class DailyChargeReportData
     {
         var n = (chargeName ?? string.Empty).Trim().ToLowerInvariant();
         if (n.Contains("stop") && n.Contains("mile")) return DailyChargeColumn.StopMiles;
+        if (SharedColumn(n) is { } shared) return shared;
         if (n.Contains("stop")) return DailyChargeColumn.ExtraStop;
         if (n.Contains("lodging")) return DailyChargeColumn.Lodging;
         if (n.Contains("weekend") || n.Contains("holiday")) return DailyChargeColumn.WeekendHoliday;
         if (n.Contains("hold") && n.Contains("ship")) return DailyChargeColumn.HoldAndShip;
         if (n.Contains("airway") || n.Contains("air waybill") || n.Contains("awb")) return DailyChargeColumn.ExtraAirwayBill;
 
-        return PriceLineClassifier.Classify(n) switch
-        {
-            PriceLineClassifier.Bucket.WaitTime => DailyChargeColumn.WaitTime,
-            PriceLineClassifier.Bucket.AfterHours => DailyChargeColumn.AfterHours,
-            PriceLineClassifier.Bucket.Tolls => DailyChargeColumn.Tolls,
-            PriceLineClassifier.Bucket.Congestion => DailyChargeColumn.Congestion,
-            _ => DailyChargeColumn.Other
-        };
+        return SharedColumn(n) ?? DailyChargeColumn.Other;
     }
+
+    private static DailyChargeColumn? SharedColumn(string lowerName) => PriceLineClassifier.Classify(lowerName) switch
+    {
+        PriceLineClassifier.Bucket.WaitTime => DailyChargeColumn.WaitTime,
+        PriceLineClassifier.Bucket.AfterHours => DailyChargeColumn.AfterHours,
+        PriceLineClassifier.Bucket.Tolls => DailyChargeColumn.Tolls,
+        PriceLineClassifier.Bucket.Congestion => DailyChargeColumn.Congestion,
+        _ => null
+    };
+
+    private static bool CanBeZoneLane(string chargeName) => PriceLineClassifier.Classify(chargeName) is not (
+        PriceLineClassifier.Bucket.Weight or PriceLineClassifier.Bucket.Cubic
+        or PriceLineClassifier.Bucket.HazmatDg or PriceLineClassifier.Bucket.Surcharge);
 
     public static DailyChargeReportData From(
         PriceDetailReportData source, string clientName, string? referenceHeading, DateTime from, DateTime to,
@@ -128,7 +135,7 @@ public sealed class DailyChargeReportData
             }
 
             var column = Classify(line.ChargeName);
-            if (!hasMiles && zoneLane is null && column == DailyChargeColumn.Other)
+            if (!hasMiles && zoneLane is null && column == DailyChargeColumn.Other && CanBeZoneLane(line.ChargeName))
             {
                 zoneLane = line.ChargeName;
                 baseAmount += line.ChargeAmount;

@@ -81,6 +81,7 @@ public class JobControllerTests : IDisposable
         _pricingPermissionServiceMock.CanBulkUpdatePricesAsync().Returns(true);
         _pricingPermissionServiceMock.CanModifyPriceBreakdownAsync().Returns(true);
         _pricingPermissionServiceMock.CanExportPricingAsync().Returns(true);
+        _pricingPermissionServiceMock.CanReportOnClientsAsync(Arg.Any<IReadOnlyCollection<int>>()).Returns(true);
         _pricingPermissionServiceMock.CanUsePricingModeAsync(Arg.Any<string>()).Returns(true);
         _pricingPermissionServiceMock.ValidateJobAccessAsync(Arg.Any<int>()).Returns(Task.CompletedTask);
         _pricingPermissionServiceMock.ValidateJobsAccessAsync(Arg.Any<IReadOnlyList<int>>()).Returns([]);
@@ -2950,6 +2951,28 @@ public class JobControllerTests : IDisposable
         await _jobReportServiceMock.DidNotReceive().GenerateClientJobsReportCsvAsync(Arg.Any<ClientJobsReportRequest>());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("DailyCharge")]
+    public async Task PriceDetailReportDownload_ClientTheCallerCannotSee_ReturnsForbid(string layout)
+    {
+        _pricingPermissionServiceMock.CanReportOnClientsAsync(Arg.Any<IReadOnlyCollection<int>>()).Returns(false);
+        var request = new PriceDetailReportRequest
+        {
+            FromDate = DateTimeOffset.Now.AddDays(-7),
+            ToDate = DateTimeOffset.Now,
+            ClientIds = [9],
+            Layout = layout
+        };
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        Assert.IsType<ForbidResult>(result);
+        await _priceReportServiceMock.DidNotReceive()
+            .GeneratePriceDetailReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+        await _priceReportServiceMock.DidNotReceive()
+            .GenerateDailyChargeReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
     [Fact]
     public async Task PriceDetailReportDownload_ValidRequest_ReturnsFile()
     {
