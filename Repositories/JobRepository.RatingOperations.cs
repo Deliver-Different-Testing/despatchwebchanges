@@ -203,24 +203,38 @@ public partial class JobRepository
     /// <inheritdoc cref="IJobCommandRepository.SetJobRatedManuallyAsync" />
     public async Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually)
     {
+        // Client Driver jobs are zero-rated by a DB trigger and must never be re-priced from tenant rate cards,
+        // so a re-rate must not clear the flag that makes the rating paths skip them.
+        var clearingFlag = !ratedManually;
+        var clientDriverType = (int)ClientType.ClientDriver;
+
         if (isBooking)
         {
             await Context.TucJobBookings
                 .Where(j => j.UcbkId == jobId)
+                .Where(j => !clearingFlag
+                    || !Context.TucClients.Any(c => c.UcclId == j.UcbkClientId && c.ClientTypeId == clientDriverType))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
             return;
         }
 
-        var rowsChanged = await Context.TucJobs
-            .Where(j => j.UcjbId == jobId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
+        var jobRowExists = await Context.TucJobs.AnyAsync(j => j.UcjbId == jobId);
 
-        if (rowsChanged == 0)
+        if (jobRowExists)
         {
-            await Context.TucJobArchives
+            await Context.TucJobs
                 .Where(j => j.UcjbId == jobId)
+                .Where(j => !clearingFlag
+                    || !Context.TucClients.Any(c => c.UcclId == j.UcjbClientId && c.ClientTypeId == clientDriverType))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
+            return;
         }
+
+        await Context.TucJobArchives
+            .Where(j => j.UcjbId == jobId)
+            .Where(j => !clearingFlag
+                || !Context.TucClients.Any(c => c.UcclId == j.UcjbClientId && c.ClientTypeId == clientDriverType))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
     }
 
     /// <inheritdoc cref="IJobCommandRepository.SetManualMilesAsync" />
