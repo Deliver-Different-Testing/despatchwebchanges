@@ -229,7 +229,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
     const [isLoadingApplied, setIsLoadingApplied] = useState(false);
     const [isAddingCharges, setIsAddingCharges] = useState(false);
     const [isReapplyingRules, setIsReapplyingRules] = useState(false);
-    const [reasonPrompt, setReasonPrompt] = useState<{kind: 'save' | 'delete'; charge: JobAccessorialChargeDto} | null>(null);
+    const [reasonPrompt, setReasonPrompt] = useState<{kind: 'save' | 'delete'; charge: JobAccessorialChargeDto} | {kind: 'add'; charge?: undefined} | null>(null);
     const [reasonText, setReasonText] = useState('');
     const [activePortionJobId, setActivePortionJobId] = useState<number | null>(null);
 
@@ -793,15 +793,6 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         setReasonPrompt({kind: 'delete', charge});
     }, []);
 
-    const confirmReasonPrompt = useCallback((): void => {
-        if (!reasonPrompt || !isReasonValid(reasonText)) return;
-        const {kind, charge} = reasonPrompt;
-        const reason = reasonText.trim();
-        setReasonPrompt(null);
-        if (kind === 'save') void handleSaveRow(charge, reason);
-        else void handleDeleteRow(charge, reason);
-    }, [reasonPrompt, reasonText, handleSaveRow, handleDeleteRow]);
-
     // ── Add charges handlers ──────────────────────────────────────────────────
 
     const handleToggleAvailable = useCallback((chargeId: number): void => {
@@ -847,7 +838,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
         setAvailableInputMap(prev => ({ ...prev, [chargeId]: value }));
     }, []);
 
-    const handleAddSelected = useCallback(async (): Promise<void> => {
+    const handleAddSelected = useCallback(async (reason?: string): Promise<void> => {
         const currentAvailable = availableChargesRef.current;
         const currentSelectedIds = selectedIdsRef.current;
         const currentInputMap = availableInputMapRef.current;
@@ -867,6 +858,12 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
             return;
         }
 
+        if (reason === undefined) {
+            setReasonText('');
+            setReasonPrompt({kind: 'add'});
+            return;
+        }
+
         const toAdd: JobAccessorialChargeCreateRequest[] = selectedCharges
             .sort((a, b) => a.calculationOrder - b.calculationOrder)
             .map(c => {
@@ -877,6 +874,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                     inputValue: !isNaN(parsed) ? parsed : undefined,
                     itemCount: 1,
                     notes: currentNotesMap[c.accessorialChargeId] || undefined,
+                    reason,
                 };
             });
 
@@ -904,6 +902,15 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
             setIsAddingCharges(false);
         }
     }, [getActiveJobId, autoSavePercentageCharges]);
+
+    const confirmReasonPrompt = useCallback((): void => {
+        if (!reasonPrompt || !isReasonValid(reasonText)) return;
+        const reason = reasonText.trim();
+        setReasonPrompt(null);
+        if (reasonPrompt.kind === 'add') void handleAddSelected(reason);
+        else if (reasonPrompt.kind === 'save') void handleSaveRow(reasonPrompt.charge, reason);
+        else void handleDeleteRow(reasonPrompt.charge, reason);
+    }, [reasonPrompt, reasonText, handleAddSelected, handleSaveRow, handleDeleteRow]);
 
     // ── Computed values ───────────────────────────────────────────────────────
 
@@ -1392,7 +1399,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                     </Button>
                     {selectedIds.size > 0 && (
                         <Button
-                            onClick={handleAddSelected}
+                            onClick={() => void handleAddSelected()}
                             disabled={isAddingCharges}
                             loading={isAddingCharges}
                         >
@@ -1407,13 +1414,13 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                 opened={reasonPrompt !== null}
                 onClose={() => setReasonPrompt(null)}
                 size={dialogSize.sm}
-                label={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : 'Reason for price change'}
+                label={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : reasonPrompt?.kind === 'add' ? 'Reason for adding' : 'Reason for price change'}
                 zIndex={300}
             >
                 <DialogHeader
                     icon={<Icon lucide={reasonPrompt?.kind === 'delete' ? Trash2 : Save}/>}
-                    title={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : 'Reason for price change'}
-                    subtitle={reasonPrompt?.charge.name}
+                    title={reasonPrompt?.kind === 'delete' ? 'Remove charge?' : reasonPrompt?.kind === 'add' ? 'Reason for adding' : 'Reason for price change'}
+                    subtitle={reasonPrompt?.charge?.name}
                     onClose={() => setReasonPrompt(null)}
                     variant={reasonPrompt?.kind === 'delete' ? 'error' : undefined}
                 />
@@ -1423,7 +1430,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                 <DialogFooter
                     onCancel={() => setReasonPrompt(null)}
                     onConfirm={confirmReasonPrompt}
-                    confirmLabel={reasonPrompt?.kind === 'delete' ? 'Remove' : 'Save'}
+                    confirmLabel={reasonPrompt?.kind === 'delete' ? 'Remove' : reasonPrompt?.kind === 'add' ? 'Add' : 'Save'}
                     confirmColor={reasonPrompt?.kind === 'delete' ? 'red' : undefined}
                     confirmDisabled={!isReasonValid(reasonText)}
                 />

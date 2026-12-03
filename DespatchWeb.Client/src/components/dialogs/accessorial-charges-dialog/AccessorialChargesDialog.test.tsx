@@ -165,7 +165,7 @@ describe('AccessorialChargesDialog — chrome and loading', () => {
 const confirmReason = async (name: string, reason = 'Customer agreed price') => {
     const prompt = await screen.findByRole('dialog', {name});
     fireEvent.change(within(prompt).getByLabelText(/reason/i), {target: {value: reason}});
-    fireEvent.click(within(prompt).getByRole('button', {name: name === 'Remove charge?' ? 'Remove' : 'Save'}));
+    fireEvent.click(within(prompt).getByRole('button', {name: name === 'Remove charge?' ? 'Remove' : name === 'Reason for adding' ? 'Add' : 'Save'}));
 };
 
 describe('AccessorialChargesDialog — applied charges', () => {
@@ -393,9 +393,10 @@ describe('AccessorialChargesDialog — adding charges', () => {
         // The flat charge's base rate shows in the button total.
         const addButton = await screen.findByRole('button', {name: /add selected charges \(\$25\.00\)/i});
         fireEvent.click(addButton);
+        await confirmReason('Reason for adding');
 
         await waitFor(() => expect(api.addCharges).toHaveBeenCalledWith(123, [
-            expect.objectContaining({accessorialChargeId: 5, itemCount: 1}),
+            expect.objectContaining({accessorialChargeId: 5, itemCount: 1, reason: 'Customer agreed price'}),
         ]));
         await waitFor(() => expect(props.showToast).toHaveBeenCalledWith(expect.any(String), 'success'));
     });
@@ -409,6 +410,7 @@ describe('AccessorialChargesDialog — adding charges', () => {
         fireEvent.change(within(row).getByPlaceholderText('Notes'), {target: {value: 'Customer requested'}});
 
         fireEvent.click(await screen.findByRole('button', {name: /add selected charges/i}));
+        await confirmReason('Reason for adding');
 
         await waitFor(() => expect(api.addCharges).toHaveBeenCalledWith(123, [
             expect.objectContaining({notes: 'Customer requested'}),
@@ -437,10 +439,25 @@ describe('AccessorialChargesDialog — adding charges', () => {
         fireEvent.change(within(row).getByRole('textbox', {name: /input value/i}), {target: {value: '2'}});
 
         fireEvent.click(await screen.findByRole('button', {name: /add selected charges/i}));
+        await confirmReason('Reason for adding');
 
         await waitFor(() => expect(api.addCharges).toHaveBeenCalledWith(123, [
             expect.objectContaining({accessorialChargeId: 6, inputValue: 2}),
         ]));
+    });
+
+    it('asks for a reason before adding and does not add without one', async () => {
+        renderDialog();
+        await screen.findByText('Add charges');
+
+        const row = screen.getByText('Tail-lift').closest('tr') as HTMLElement;
+        fireEvent.click(within(row).getByRole('checkbox'));
+        fireEvent.click(await screen.findByRole('button', {name: /add selected charges/i}));
+
+        const prompt = await screen.findByRole('dialog', {name: 'Reason for adding'});
+        fireEvent.change(within(prompt).getByLabelText(/reason/i), {target: {value: 'ab'}});
+        expect(within(prompt).getByRole('button', {name: 'Add'})).toBeDisabled();
+        expect(api.addCharges).not.toHaveBeenCalled();
     });
 
     it('reports an add failure through the toast', async () => {
@@ -451,6 +468,7 @@ describe('AccessorialChargesDialog — adding charges', () => {
         const row = screen.getByText('Tail-lift').closest('tr') as HTMLElement;
         fireEvent.click(within(row).getByRole('checkbox'));
         fireEvent.click(await screen.findByRole('button', {name: /add selected charges/i}));
+        await confirmReason('Reason for adding');
 
         await waitFor(() => expect(props.showToast).toHaveBeenCalledWith(expect.any(String), 'error'));
     });

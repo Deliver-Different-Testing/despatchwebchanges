@@ -99,7 +99,8 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
         return [.. charges.Select(c => c with { AlwaysApply = alwaysApplyIds.Contains(c.AccessorialChargeId) })];
     }
 
-    public async Task AddChargeAsync(int jobId, JobAccessorialChargeCreateRequest request, string userName)
+    public async Task AddChargeAsync(int jobId, JobAccessorialChargeCreateRequest request, string userName,
+        int? staffId = null)
     {
         // The stored procedure works by job id and bypasses the EF filters: branch-limited staff may only add to visible jobs.
         if (Context.CurrentIsBranchScoped && !await Context.AllJobsVisibleAsync([jobId]))
@@ -107,16 +108,32 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             throw new JobNotFoundException("Job not found.");
         }
 
-        var newJobTotal = new OutputParameter<decimal?>();
-        await Context.Procedures.sp_AddJobAccessorialAsync(
-            jobId,
-            request.AccessorialChargeId,
-            request.InputValue,
-            request.ItemCount,
-            "dispatch",
-            userName ?? "Unknown",
-            request.Notes,
-            newJobTotal);
+        AccessorialReasonEntry reasonEntry = null;
+        if (!string.IsNullOrWhiteSpace(request.Reason))
+        {
+            var chargeName = await Context.AccessorialCharges
+                .Where(c => c.AccessorialChargeId == request.AccessorialChargeId)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync() ?? $"Charge {request.AccessorialChargeId}";
+            var added = request.InputValue is null ? "added" : PricingJourney.FormatAmount(request.InputValue);
+            var newValue = $"{chargeName}: {added}";
+            reasonEntry = new AccessorialReasonEntry(jobId, "Not charged",
+                newValue.Length <= 200 ? newValue : newValue[..200], request.Reason, staffId);
+        }
+
+        await WithReasonEntryAsync(reasonEntry, async () =>
+        {
+            await Context.Procedures.sp_AddJobAccessorialAsync(
+                jobId,
+                request.AccessorialChargeId,
+                request.InputValue,
+                request.ItemCount,
+                "dispatch",
+                userName ?? "Unknown",
+                request.Notes,
+                new OutputParameter<decimal?>());
+            return 1;
+        });
     }
 
     // jobAccessorialCharge has no scope filter, so a scoped caller only reaches charges on jobs it can see.
