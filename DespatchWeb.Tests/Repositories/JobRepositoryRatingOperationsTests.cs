@@ -218,13 +218,14 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
     }
 
     [Fact]
-    public async Task SetManualMilesAsync_ArchivedJob_RevertKeepsTheStoredDistance()
+    public async Task SetManualMilesAsync_ArchivedJob_RevertToCalculated_KeepsStoredDistanceAndClearsManualFlag()
     {
         await using (var context = CreateContext())
         {
             context.TucJobArchives.Add(new TucJobArchive
             {
-                UcjbId = 316, UcjbNumber = "ARCH316", TotalDistance = 50m, TotalDistanceIsManual = true
+                UcjbId = 316, UcjbNumber = "ARCH316", TotalDistance = 92m, TotalDistanceIsManual = true,
+                TotalDistanceRouteKey = "key-1"
             });
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
@@ -233,8 +234,9 @@ public class JobRepositoryRatingOperationsTests : JobRepositoryTestBase
 
         await using var verifyContext = CreateContext();
         var archived = await verifyContext.TucJobArchives.FindAsync([316], TestContext.Current.CancellationToken);
-        Assert.Equal(50m, archived!.TotalDistance);
+        Assert.Equal(92m, archived!.TotalDistance);
         Assert.False(archived.TotalDistanceIsManual);
+        Assert.Null(archived.TotalDistanceRouteKey);
     }
 
     [Fact]
