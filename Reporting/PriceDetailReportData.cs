@@ -129,7 +129,8 @@ public sealed class PriceDetailReportData
             var stamp = local.DateTime.ToString(info.IsUsTenant() ? "MM-dd HH:mm" : "dd-MM HH:mm",
                 CultureInfo.InvariantCulture);
 
-            log.Add(new PriceChangeLogEntry(h.JobNo, local, r.ActorName, r.FieldName, r.OldValue, r.NewValue));
+            log.Add(new PriceChangeLogEntry(h.JobNo, local, r.ActorName, r.FieldName, r.OldValue, r.NewValue,
+                string.IsNullOrWhiteSpace(r.Comments) ? null : r.Comments));
 
             string? line = null;
             if (r.FieldName == "PricingBreakdown")

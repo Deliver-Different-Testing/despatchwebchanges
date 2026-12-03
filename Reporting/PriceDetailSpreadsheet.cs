@@ -210,7 +210,7 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
     private void ComposeChangeLog(XLWorkbook wb)
     {
         var ws = wb.Worksheets.Add("Change Log");
-        WriteHeaderRow(ws, ["Customer", "Job #", "When (local)", "Who", "Field", "Old", "New"]);
+        WriteHeaderRow(ws, ["Customer", "Job #", "When (local)", "Who", "Field", "Old", "New", "Reason"]);
         var r = 2;
         foreach (var e in data.ChangeLog)
         {
@@ -220,6 +220,7 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
             ws.Cell(r, 5).Value = e.Field;
             ws.Cell(r, 6).Value = e.Old ?? "";
             ws.Cell(r, 7).Value = e.New ?? "";
+            ws.Cell(r, 8).Value = e.Reason ?? "";
             r++;
         }
 

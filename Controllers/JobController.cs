@@ -878,10 +878,26 @@ public class JobController(
 
         try
         {
+            if (IsDailyChargeLayout(request))
+            {
+                if (string.Equals(request.Copy, "Internal", StringComparison.OrdinalIgnoreCase)
+                    && !await pricingPermissionService.CanExportInternalPricingAsync())
+                {
+                    return Forbid();
+                }
+
+                var daily = await priceReportService.GenerateDailyChargeReportAsync(request);
+                return File(daily.FileBytes, daily.ContentType, daily.FileName);
+            }
+
             var (fileBytes, fileName) = await priceReportService.GeneratePriceDetailReportAsync(request);
             return File(fileBytes,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 fileName);
+        }
+        catch (ArgumentException ex) when (IsDailyChargeLayout(request))
+        {
+            return BadRequest(ex.Message);
         }
         catch (Exception ex)
         {
@@ -891,6 +907,9 @@ public class JobController(
             return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
         }
     }
+
+    private static bool IsDailyChargeLayout(PriceDetailReportRequest request) =>
+        string.Equals(request.Layout, "DailyCharge", StringComparison.OrdinalIgnoreCase);
 
     public async Task<IActionResult> ClientJobsReportDownload([FromQuery] ClientJobsReportRequest request)
     {

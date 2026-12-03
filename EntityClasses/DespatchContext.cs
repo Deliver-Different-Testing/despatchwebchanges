@@ -4637,6 +4637,9 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.UcclMobile)
                 .HasMaxLength(50)
                 .HasColumnName("ucclMobile");
+            entity.Property(e => e.DailyChargeReferenceHeading)
+                .HasMaxLength(50)
+                .HasColumnName("DailyChargeReferenceHeading");
             entity.Property(e => e.UcclName)
                 .IsRequired()
                 .HasMaxLength(75)

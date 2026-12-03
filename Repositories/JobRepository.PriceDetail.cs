@@ -18,6 +18,18 @@ public partial class JobRepository
     // SQL Server parameter limit is 2100. 2000 leaves headroom for filter params on the same query.
     private const int PriceDetailInChunkSize = 2000;
 
+    public async Task<(string ClientName, string ReferenceHeading)?> GetDailyChargeClientAsync(
+        int clientId, CancellationToken ct = default)
+    {
+        await using var ctx = await _contextFactory.CreateDbContextAsync(ct);
+        var client = await ctx.TucClients
+            .Where(c => c.UcclId == clientId)
+            .Select(c => new { c.UcclName, c.DailyChargeReferenceHeading })
+            .TagWith("PriceDetail - Daily Charge Client")
+            .FirstOrDefaultAsync(ct);
+        return client is null ? null : (client.UcclName ?? string.Empty, client.DailyChargeReferenceHeading);
+    }
+
     public async Task<PriceDetailReportRaw> GetPriceDetailReportAsync(
         PriceDetailReportRequest request, CancellationToken ct = default)
     {
@@ -279,6 +291,7 @@ public partial class JobRepository
                 FieldName = s.FieldName!,
                 OldValue = s.OldValue,
                 NewValue = s.NewValue,
+                Comments = s.Comments,
                 AtUtc = s.UpdatedAt,
                 UpdatedByType = s.UpdatedByType ?? string.Empty,
                 StaffFirstName = s.Staff != null ? s.Staff.UcstFirstName : null,
@@ -300,7 +313,7 @@ public partial class JobRepository
                                     || s.FieldName == "ucjbVoid"))))
             .Select(s => new
             {
-                s.JobId, s.ChangeType, s.FieldName, s.OldValue, s.NewValue, s.UpdatedAt, s.UpdatedByType, s.StaffId
+                s.JobId, s.ChangeType, s.FieldName, s.OldValue, s.NewValue, s.Comments, s.UpdatedAt, s.UpdatedByType, s.StaffId
             })
             .TagWith("PriceDetail - Archive Pricing History").ToListAsync(ct));
         archiveHistoryRaw = [.. archiveHistoryRaw.OrderBy(x => x.UpdatedAt)];
@@ -321,6 +334,7 @@ public partial class JobRepository
             FieldName = x.FieldName!,
             OldValue = x.OldValue,
             NewValue = x.NewValue,
+            Comments = x.Comments,
             AtUtc = x.UpdatedAt,
             UpdatedByType = x.UpdatedByType ?? string.Empty,
             StaffFirstName = x.StaffId is { } sid && staffNames.TryGetValue(sid, out var n) ? n.First : null,

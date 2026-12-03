@@ -54,6 +54,10 @@ public interface IJobQueryRepository
         PriceDetailReportRequest request,
         CancellationToken ct = default);
 
+    Task<(string ClientName, string ReferenceHeading)?> GetDailyChargeClientAsync(
+        int clientId,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<PerformanceSpendReportModel>> GetClientJobsReportDataAsync(ClientJobsReportRequest request);
 
     Task<JobSearchResult> CurrentJobListAsync(int courierId,

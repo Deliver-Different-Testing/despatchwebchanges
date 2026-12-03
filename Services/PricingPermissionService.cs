@@ -60,6 +60,10 @@ public sealed class PricingPermissionService(
     public Task<bool> CanExportPricingAsync() => Task.FromResult(!CallerIsNetworkPartner);
 
     /// <inheritdoc />
+    public Task<bool> CanExportInternalPricingAsync() =>
+        Task.FromResult(scopeProvider.Scope is { } s && (s.IsTenant || s.IsDfAdmin));
+
+    /// <inheritdoc />
     public async Task ValidateJobAccessAsync(int jobId)
     {
         // Staff members have access to all jobs
