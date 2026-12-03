@@ -11,6 +11,7 @@ public sealed class LinkedStopDto
     public bool MilesAreManual { get; init; }
 
     [Newtonsoft.Json.JsonIgnore] public string? RouteKey { get; set; }
+    [Newtonsoft.Json.JsonIgnore] public decimal? DriverPayDistance { get; init; }
 
     [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLatitude { get; init; }
     [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLongitude { get; init; }

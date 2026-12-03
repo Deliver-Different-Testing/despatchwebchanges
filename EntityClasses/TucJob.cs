@@ -435,6 +435,8 @@ public partial class TucJob
 
     public bool TotalDistanceIsManual { get; set; }
 
+    public decimal? DriverPayDistance { get; set; }
+
     public int? DeliverByTimeZoneId { get; set; }
 
     public int? PickUpWindowMins { get; set; }

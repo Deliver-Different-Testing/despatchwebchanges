@@ -41,12 +41,12 @@ public partial class JobRepository
             ? await Context.TucJobArchives
                 .Where(j => j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopType && !j.UcjbVoid)
                 .OrderBy(j => j.UcjbId)
-                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual })
+                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual, j.DriverPayDistance })
                 .ToListAsync()
             : await Context.TucJobs
                 .Where(j => j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopType && !j.UcjbVoid)
                 .OrderBy(j => j.UcjbId)
-                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual })
+                .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual, j.DriverPayDistance })
                 .ToListAsync();
 
         return stops
@@ -60,7 +60,8 @@ public partial class JobRepository
                 DeliveryLatitude = s.DeliveryLatitude,
                 DeliveryLongitude = s.DeliveryLongitude,
                 MilesAdded = s.TotalDistance.HasValue ? (int)Math.Round(s.TotalDistance.Value, MidpointRounding.AwayFromZero) : null,
-                MilesAreManual = s.TotalDistanceIsManual
+                MilesAreManual = s.TotalDistanceIsManual,
+                DriverPayDistance = s.DriverPayDistance
             })
             .ToList();
     }
@@ -71,6 +72,10 @@ public partial class JobRepository
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(j => j.TotalDistance, (decimal?)miles)
                 .SetProperty(j => j.TotalDistanceRouteKey, routeKey));
+
+    public async Task SetLinkedStopPricingBreakdownAsync(int stopJobId, string pricingBreakdown) =>
+        await Context.Procedures.DD_InsertPricingBreakdownAsync(
+            jobID: stopJobId, prebookJobID: null, pricingBreakdown: pricingBreakdown, returnValue: new OutputParameter<int>());
 
     public async Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false) =>
         isArchived

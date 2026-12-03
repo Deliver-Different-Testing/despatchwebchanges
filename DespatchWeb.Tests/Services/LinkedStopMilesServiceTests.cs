@@ -1,3 +1,4 @@
+using DespatchWeb.EntityClasses;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
 using DespatchWeb.Services;
@@ -46,6 +47,37 @@ public class LinkedStopMilesServiceTests
 
         await _command.Received(1).SetLinkedStopDefaultMilesAsync(1, 12, stops[0].RouteKey!);
         Assert.NotNull(stops[0].RouteKey);
+    }
+
+    private static DD_fncJob_StopChargeBasisResult MileageBasis(bool useStopMileage = true) => new()
+    {
+        HasSet = true, ExtraStop = 37.5m, ExtraStopDP = 18m, UseStopMileage = useStopMileage,
+        IsDistanceRate = true, PerDistanceRate = 1.95m, DriverPerDistanceRate = 1m
+    };
+
+    [Fact]
+    public async Task RecalculateAsync_StopMileageOn_RewritesTheStopsBreakdownWithTheMilesLine()
+    {
+        _info.IsUsTenant().Returns(true);
+        OneStopRoute();
+        _query.GetStopChargeBasisAsync(1).Returns(MileageBasis());
+
+        await CreateService().RecalculateAsync(1);
+
+        await _command.Received(1).SetLinkedStopPricingBreakdownAsync(
+            1, "Extra Stop=37.50~18.00|Stop Miles (12 mi)=23.40~12.00");
+    }
+
+    [Fact]
+    public async Task RecalculateAsync_StopMileageOff_LeavesTheBreakdownAlone()
+    {
+        _info.IsUsTenant().Returns(true);
+        OneStopRoute();
+        _query.GetStopChargeBasisAsync(1).Returns(MileageBasis(useStopMileage: false));
+
+        await CreateService().RecalculateAsync(1);
+
+        await _command.DidNotReceiveWithAnyArgs().SetLinkedStopPricingBreakdownAsync(default, default!);
     }
 
     [Fact]
