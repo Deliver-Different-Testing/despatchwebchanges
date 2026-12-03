@@ -57,6 +57,10 @@ public class AccessorialChargeController(IAccessorialChargeService accessorialCh
         {
             return NotFound(e.Message);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
         catch (Exception ex)
         {
             Log.Error(ex, "Error in {Controller}.{Action}", nameof(AccessorialChargeController), nameof(Add));

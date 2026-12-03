@@ -79,6 +79,7 @@ public class AccessorialChargeControllerTests
             .AddChargesAsync(1, charges);
     }
 
+[Fact]    public async Task Add_MissingReason_Returns400()    {        _accessorialChargeService.AddChargesAsync(Arg.Any<int>(), Arg.Any<List<JobAccessorialChargeCreateRequest>>())            .ThrowsAsync(new ArgumentException("A reason is required."));        var result = await CreateController().Add(1, []);        Assert.IsType<BadRequestObjectResult>(result);    }
     [Fact]
     public async Task Add_ServiceThrows_Returns500()
     {

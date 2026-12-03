@@ -6,7 +6,7 @@ public interface IAccessorialChargeRepository
 {
     Task<IReadOnlyList<AccessorialChargeDto>> GetAvailableChargesAsync(int accessorialChargeGroupId, int jobId);
     Task<IReadOnlyList<JobAccessorialChargeDto>> GetAppliedChargesAsync(int jobId);
-    Task AddChargeAsync(int jobId, JobAccessorialChargeCreateRequest request, string userName);
+    Task AddChargeAsync(int jobId, JobAccessorialChargeCreateRequest request, string userName, int? staffId = null);
     Task<JobAccessorialChargeDto> GetAppliedChargeWithDetailsAsync(int jobAccessorialChargeId);
     Task UpdateChargeAsync(int jobAccessorialChargeId, decimal calculatedAmount, decimal? overrideAmount, decimal? driverCalculatedAmount, decimal? driverOverrideAmount, decimal? inputValue, int itemCount, string notes, string userName, AccessorialReasonEntry reasonEntry = null);
     Task DeleteChargeAsync(int jobAccessorialChargeId, AccessorialReasonEntry reasonEntry = null, string userName = null);
