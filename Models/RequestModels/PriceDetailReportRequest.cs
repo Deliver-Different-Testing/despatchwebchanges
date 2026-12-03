@@ -13,4 +13,8 @@ public sealed class PriceDetailReportRequest
     public string Job { get; init; }
     public DateTimeOffset FromDate { get; init; }
     public DateTimeOffset ToDate { get; init; }
+
+    public string Layout { get; init; }
+    public string Copy { get; init; }
+    public string Format { get; init; }
 }

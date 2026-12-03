@@ -7,4 +7,5 @@ public sealed record PriceChangeLogEntry(
     string Who,
     string Field,
     string? Old,
-    string? New);
+    string? New,
+    string? Reason = null);
