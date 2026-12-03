@@ -1581,7 +1581,9 @@ public partial class DespatchContext : DbContext
 
             entity.HasIndex(e => new { e.StaffId, e.Page }, "IX_StaffDispatchLayout_StaffId_Page");
 
-            entity.HasIndex(e => new { e.StaffId, e.Page, e.Name }, "UQ_StaffDispatchLayout_Staff_Page_Name").IsUnique();
+            entity.HasIndex(e => new { e.ContactId, e.Page }, "IX_StaffDispatchLayout_ContactId_Page");
+
+            entity.HasIndex(e => new { e.StaffId, e.ContactId, e.Page, e.Name }, "UQ_StaffDispatchLayout_Owner_Page_Name").IsUnique();
 
             entity.Property(e => e.Id).HasDefaultValueSql("(newsequentialid())", "DF_StaffDispatchLayout_Id");
             entity.Property(e => e.CreatedUtc).HasDefaultValueSql("(sysutcdatetime())", "DF_StaffDispatchLayout_CreatedUtc");
