@@ -90,6 +90,7 @@ public interface IJobQueryRepository
     Task<SplitPricingBreakdownDto?> GetSplitPricingBreakdownAsync(int jobId, bool isArchived = false);
 
     Task<IReadOnlyList<LinkedStopDto>> GetLinkedStopsAsync(int jobId, bool isArchived = false);
+    Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false);
 
     Task<SuggestedFuelChargeViewModel> GetSuggestedFuelChargeAsync(int jobId, decimal chargeAmount, bool isPrebook,
         bool isArchived = false);
@@ -141,6 +142,9 @@ public interface IJobQueryRepository
     /// <summary>Whether the caller's scope can see the job an S3 media/attachment key belongs to.</summary>
     Task<bool> IsMediaKeyVisibleAsync(string key);
     Task<bool> JobNumberExistsAsync(string jobNumber);
+
+    /// <summary>The parent job's extra charge set and distance-rate figures a linked stop is priced from; null when it can't be rated.</summary>
+    Task<DD_fncJob_StopChargeBasisResult?> GetStopChargeBasisAsync(int parentJobId);
 
     Task<decimal> GetNationwideServiceRawPriceAsync(int? clientId, int? fromSuburbId,
         int? toSuburbId, int? speed, int? size, float? weight, int? quantity, int? type);

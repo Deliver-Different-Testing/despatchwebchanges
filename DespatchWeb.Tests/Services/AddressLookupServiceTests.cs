@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
@@ -327,6 +327,47 @@ public class AddressLookupServiceTests
 
         // Act
         async Task<IReadOnlyList<HereMapsLocationResult>> Act() => await service.FetchNearestAddressAsync(-36.8509, 174.7645);
+    }
+
+    [Fact]
+    public async Task GeocodeAddressAsync_ResultFound_ReturnsFirstPositionAndFiltersByTenantCountry()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        SetupHttpResponse(new { items = new[] { new { position = new { lat = 39.29, lng = -76.61 } } } });
+
+        var result = await CreateService().GeocodeAddressAsync("1 Main St, Baltimore MD");
+
+        Assert.NotNull(result);
+        Assert.Equal(39.29, result.Lat);
+        Assert.Equal(-76.61, result.Lng);
+        var url = _httpHandler.Requests.Single().RequestUri!.ToString();
+        Assert.Contains("/v1/geocode", url);
+        Assert.Contains("countryCode%3AUSA", url);
+    }
+
+    [Fact]
+    public async Task GeocodeAddressAsync_NoItems_ReturnsNull()
+    {
+        SetupHttpResponse(new { items = Array.Empty<object>() });
+
+        Assert.Null(await CreateService().GeocodeAddressAsync("nowhere"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task GeocodeAddressAsync_BlankAddress_ReturnsNullWithoutCallingHere(string? address)
+    {
+        Assert.Null(await CreateService().GeocodeAddressAsync(address));
+        Assert.Empty(_httpHandler.Requests);
+    }
+
+    [Fact]
+    public async Task GeocodeAddressAsync_HttpError_Throws()
+    {
+        SetupHttpError(HttpStatusCode.InternalServerError);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateService().GeocodeAddressAsync("1 Main St"));
     }
 
     private void SetupHttpResponse<T>(T responseObject)

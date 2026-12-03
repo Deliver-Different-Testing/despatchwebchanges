@@ -20,7 +20,8 @@ public sealed class JobChangeRequestService(
     ISendToPartnerService sendToPartner,
     ITenantInfoService tenantInfo,
     IJobCommandRepository jobCommandRepository,
-    IPartnerJobLinkService partnerLinks) : IJobChangeRequestService
+    IPartnerJobLinkService partnerLinks,
+    ILinkedStopMilesService linkedStopMiles) : IJobChangeRequestService
 {
     private const int ListForJobMaxRows = 100;
     private static readonly JsonSerializerOptions CompoundPayloadJsonOptions = new(JsonSerializerDefaults.Web);
@@ -754,6 +755,7 @@ public sealed class JobChangeRequestService(
             {
                 JobId = row.UjcrJobId, VoidSingleJobOnly = true, VoidReason = "Recalled by the sender"
             });
+            await linkedStopMiles.RecalculateAfterVoidAsync(row.UjcrJobId);
             claimed = true;
             row.UjcrStatus = JobChangeRequestStatus.Applied;
             row.UjcrAppliedAtUtc = now;

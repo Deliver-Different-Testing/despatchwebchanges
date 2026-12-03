@@ -49,7 +49,8 @@ public class JobController(
     IArrivalWaitRerateService arrivalWaitRerateService,
     IAccessorialChargeRepository accessorialChargeRepository,
     ISwapPodService swapPodService,
-    IScopeProvider scopeProvider
+    IScopeProvider scopeProvider,
+    ILinkedStopMilesService linkedStopMilesService
 ) : Controller
 {
     private const string JobNotFound = "Job not found. Refresh the list and try again.";
@@ -1523,6 +1524,16 @@ public class JobController(
             if (!parentId.HasValue || isParentBeingVoided)
             {
                 return Ok();
+            }
+
+            try
+            {
+                await linkedStopMilesService.RecalculateAsync(parentId.Value);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Linked stop miles were not recalculated for job {ParentId} after voiding {JobId}",
+                    parentId.Value, request.JobId);
             }
 
             try
@@ -3284,6 +3295,62 @@ public class JobController(
         {
             Log.Error(e, "{Message}",
                 ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetManualMiles)));
+            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
+        }
+    }
+
+    [HttpPost]
+    [RequireScope(ScopedRecord.Job, "data.JobId")]
+    public async Task<IActionResult> SetStopMiles([FromBody] SetStopMilesModel data)
+    {
+        try
+        {
+            var problem = data.Validate();
+            if (problem is not null)
+            {
+                return BadRequest(problem);
+            }
+
+            if (!await pricingPermissionService.CanModifyPricesAsync())
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+            }
+
+            await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
+
+            if (await jobQueryRepository.IsJobArchived(data.JobId))
+            {
+                return BadRequest("Miles can't be changed on an archived job");
+            }
+
+            var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+            var parentId = await jobCommandRepository.SetStopMilesAsync(
+                data.JobId, miles, data.ForDriverPay, data.Reason!.Trim());
+
+            if (miles is null && !data.ForDriverPay)
+            {
+                await linkedStopMilesService.RecalculateAsync(parentId);
+            }
+            else
+            {
+                await linkedStopMilesService.RepriceStopAsync(parentId, data.JobId);
+            }
+
+            return Ok(new { parentJobId = parentId });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Log.Warning(ex, "Unauthorized access to set stop miles {JobId}", data.JobId);
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "{Message}",
+                ErrorMessageStringFormatter.FormatForLogging(e, nameof(JobController), nameof(SetStopMiles)));
             return StatusCode(500, ErrorMessageStringFormatter.Format(e));
         }
     }

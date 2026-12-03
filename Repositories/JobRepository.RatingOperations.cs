@@ -284,6 +284,59 @@ public partial class JobRepository
         });
     }
 
+    /// <inheritdoc cref="IJobCommandRepository.SetStopMilesAsync" />
+    public async Task<int> SetStopMilesAsync(int stopJobId, decimal? miles, bool forDriverPay, string reason)
+    {
+        var strategy = Context.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var stop = await Context.TucJobs
+                .Where(j => j.UcjbId == stopJobId && j.JobRelationshipTypeId == LinkedStopType)
+                .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.DriverPayDistance, j.ParentId })
+                .FirstOrDefaultAsync();
+
+            if (stop?.ParentId is not { } parentId)
+            {
+                throw new InvalidOperationException($"Job {stopJobId} is not a live linked stop");
+            }
+
+            string fieldName;
+            string oldValue;
+            string newValue;
+            if (forDriverPay)
+            {
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == stopJobId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(j => j.DriverPayDistance, miles));
+                fieldName = "StopDriverPayMiles";
+                oldValue = stop.DriverPayDistance.HasValue ? FormatMilesJourneyValue(stop.DriverPayDistance, true) : "Same as billed";
+                newValue = miles.HasValue ? FormatMilesJourneyValue(miles, true) : "Same as billed";
+            }
+            else
+            {
+                var isManual = miles.HasValue;
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == stopJobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+                fieldName = "StopMiles";
+                oldValue = FormatMilesJourneyValue(stop.TotalDistance, stop.TotalDistanceIsManual);
+                newValue = isManual ? FormatMilesJourneyValue(miles, true) : "Calculated";
+            }
+
+            StagePricingJourneyRow(stopJobId, false, fieldName, oldValue, newValue, reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return parentId;
+        });
+    }
+
     private void StagePricingJourneyRow(int jobId, bool archived, string fieldName, string oldValue, string newValue,
         string reason) =>
         PricingJourney.Stage(Context, _infoService.GetStaffIdOrNull(), jobId, archived, fieldName, oldValue, newValue, reason);

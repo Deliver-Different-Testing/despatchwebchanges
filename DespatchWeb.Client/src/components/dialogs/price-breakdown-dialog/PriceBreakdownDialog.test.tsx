@@ -489,7 +489,7 @@ describe('PriceBreakdownDialog', () => {
 
 describe('PriceBreakdownDialog linked stops', () => {
     const getLinkedStops = () => Promise.resolve([
-        {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1},
+        {stopNumber: 1, jobId: 11, jobNumber: 'J-100-S1', address: '1 First St', status: 1, milesAdded: 12},
     ]);
 
     it('lists the linked stops when the host provides them', async () => {
