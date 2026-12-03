@@ -97,8 +97,8 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
 
         var stops = await CreateRepository().GetLinkedStopsAsync(1);
 
-        Assert.Equal((12, false), (stops[0].MilesAdded, stops[0].MilesAreManual));
-        Assert.Equal((7, true), (stops[1].MilesAdded, stops[1].MilesAreManual));
+        Assert.Equal((12m, false), (stops[0].MilesAdded, stops[0].MilesAreManual));
+        Assert.Equal((7m, true), (stops[1].MilesAdded, stops[1].MilesAreManual));
         Assert.Null(stops[2].MilesAdded);
     }
 
@@ -142,6 +142,98 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
         Assert.Equal(new JobCoordinates(-37m, 175m), coordinates.Delivery);
         Assert.Equal(new JobCoordinates(-36m, 174m), coordinates.Pickup);
     }
+
+    [Fact]
+    public async Task GetLinkedStopsAsync_ReadsBaseMilesFuelAndTotalFromTheStoredBreakdownLines()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobs.AddRange(Job(1), Job(2, parentId: 1, relationship: StopRelationship), Job(3, parentId: 1, relationship: StopRelationship));
+            context.PricingBreakdowns.AddRange(
+                Line(2, "Extra Stop", 37.5m), Line(2, "Stop Miles (12.5 mi)", 24.38m),
+                Line(2, "Extra Stop Fuel", 3m), Line(2, "Stop Miles Fuel", 2m));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var stops = await CreateRepository().GetLinkedStopsAsync(1);
+
+        Assert.Equal((37.5m, 24.38m, 5m, 66.88m), (stops[0].BaseAmount, stops[0].MilesAmount, stops[0].FuelAmount, stops[0].TotalAmount));
+        Assert.Null(stops[1].TotalAmount);
+    }
+
+    [Fact]
+    public async Task SetStopMilesAsync_BilledMiles_StoresThemAsManualWithTheReasonAndReturnsTheParent()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var stop = Job(2, parentId: 1, relationship: StopRelationship);
+            stop.TotalDistance = 4m;
+            stop.TotalDistanceRouteKey = "key";
+            context.TucJobs.AddRange(Job(1), stop);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var parentId = await CreateRepository().SetStopMilesAsync(2, 7.25m, false, "Customer agreed");
+
+        Assert.Equal(1, parentId);
+        await using var check = _db.CreateContext();
+        var stored = check.TucJobs.Single(j => j.UcjbId == 2);
+        Assert.Equal((7.25m, true, null), (stored.TotalDistance, stored.TotalDistanceIsManual, stored.TotalDistanceRouteKey));
+        var journey = check.JobDeliveryJourneys.Single(j => j.JobId == 2);
+        Assert.Equal(("StopMiles", "Customer agreed"), (journey.FieldName, journey.Comments));
+    }
+
+    [Fact]
+    public async Task SetStopMilesAsync_DriverPayMiles_ChangesOnlyTheDriverPayMiles()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var stop = Job(2, parentId: 1, relationship: StopRelationship);
+            stop.TotalDistance = 4m;
+            context.TucJobs.AddRange(Job(1), stop);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetStopMilesAsync(2, 2.5m, true, "Driver cut through");
+
+        await using var check = _db.CreateContext();
+        var stored = check.TucJobs.Single(j => j.UcjbId == 2);
+        Assert.Equal((4m, false, 2.5m), (stored.TotalDistance, stored.TotalDistanceIsManual, stored.DriverPayDistance));
+        Assert.Equal("StopDriverPayMiles", check.JobDeliveryJourneys.Single(j => j.JobId == 2).FieldName);
+    }
+
+    [Fact]
+    public async Task SetStopMilesAsync_RevertDriverPayMiles_ClearsItToFollowTheBilledMiles()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var stop = Job(2, parentId: 1, relationship: StopRelationship);
+            stop.DriverPayDistance = 2.5m;
+            context.TucJobs.AddRange(Job(1), stop);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SetStopMilesAsync(2, null, true, "Back to default");
+
+        await using var check = _db.CreateContext();
+        Assert.Null(check.TucJobs.Single(j => j.UcjbId == 2).DriverPayDistance);
+    }
+
+    [Fact]
+    public async Task SetStopMilesAsync_JobThatIsNotALiveStop_Throws()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobs.Add(Job(1));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateRepository().SetStopMilesAsync(1, 5m, false, "Not a stop"));
+    }
+
+    private static PricingBreakdown Line(int jobId, string name, decimal charge) =>
+        new() { JobId = jobId, ChargeName = name, ChargeAmount = charge, CostAmount = 0m, Total = charge };
 
     private static TucJob Job(int id, int? parentId = null, int? relationship = null, bool voided = false,
         string? address = null, decimal? lat = null, decimal? lng = null) =>

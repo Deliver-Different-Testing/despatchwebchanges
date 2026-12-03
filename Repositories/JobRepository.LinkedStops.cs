@@ -1,4 +1,5 @@
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Helpers;
 using DespatchWeb.Models.Dto;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,8 +50,20 @@ public partial class JobRepository
                 .Select(j => new { j.UcjbId, j.UcjbNumber, j.UcjbToAddr, j.UcjbStatus, j.DeliveryLatitude, j.DeliveryLongitude, j.TotalDistance, j.TotalDistanceIsManual, j.DriverPayDistance })
                 .ToListAsync();
 
+        var stopIds = stops.Select(s => s.UcjbId).ToList();
+        var lines = isArchived
+            ? await Context.PricingBreakdownArchives
+                .Where(p => p.JobId != null && stopIds.Contains(p.JobId.Value))
+                .Select(p => new BreakdownLine(p.JobId!.Value, p.ChargeName, p.ChargeAmount))
+                .ToListAsync()
+            : await Context.PricingBreakdowns
+                .Where(p => p.JobId != null && stopIds.Contains(p.JobId.Value))
+                .Select(p => new BreakdownLine(p.JobId!.Value, p.ChargeName, p.ChargeAmount))
+                .ToListAsync();
+        var linesByStop = lines.ToLookup(l => l.JobId);
+
         return stops
-            .Select((s, i) => new LinkedStopDto
+            .Select((s, i) => WithBreakdown(new LinkedStopDto
             {
                 StopNumber = i + 1,
                 JobId = s.UcjbId,
@@ -59,14 +72,32 @@ public partial class JobRepository
                 Status = s.UcjbStatus,
                 DeliveryLatitude = s.DeliveryLatitude,
                 DeliveryLongitude = s.DeliveryLongitude,
-                MilesAdded = s.TotalDistance.HasValue ? (int)Math.Round(s.TotalDistance.Value, MidpointRounding.AwayFromZero) : null,
+                MilesAdded = s.TotalDistance,
                 MilesAreManual = s.TotalDistanceIsManual,
                 DriverPayDistance = s.DriverPayDistance
-            })
+            }, linesByStop[s.UcjbId].ToList()))
             .ToList();
     }
 
-    public async Task SetLinkedStopDefaultMilesAsync(int stopJobId, int miles, string routeKey) =>
+    private sealed record BreakdownLine(int JobId, string ChargeName, decimal ChargeAmount);
+
+    private static LinkedStopDto WithBreakdown(LinkedStopDto stop, IReadOnlyList<BreakdownLine> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return stop;
+        }
+
+        decimal Sum(Func<string, bool> match) => lines.Where(l => match(l.ChargeName ?? string.Empty)).Sum(l => l.ChargeAmount);
+
+        stop.BaseAmount = Sum(n => n == StopChargeCalculator.ExtraStopName);
+        stop.MilesAmount = Sum(n => n.StartsWith("Stop Miles (", StringComparison.Ordinal));
+        stop.FuelAmount = Sum(n => n is StopChargeCalculator.ExtraStopFuelName or StopChargeCalculator.StopMilesFuelName);
+        stop.TotalAmount = lines.Sum(l => l.ChargeAmount);
+        return stop;
+    }
+
+    public async Task SetLinkedStopDefaultMilesAsync(int stopJobId, decimal miles, string routeKey) =>
         await Context.TucJobs
             .Where(j => j.UcjbId == stopJobId && j.JobRelationshipTypeId == LinkedStopType && !j.TotalDistanceIsManual)
             .ExecuteUpdateAsync(setters => setters

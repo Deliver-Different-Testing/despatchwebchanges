@@ -113,8 +113,15 @@ public interface IJobCommandRepository
     /// </summary>
     Task SetManualMilesAsync(int jobId, decimal? miles, string reason);
 
+    /// <summary>
+    /// Records a staff correction of a live linked stop's billed miles, or of the miles its driver pay uses when
+    /// <paramref name="forDriverPay"/> (null reverts to the billed miles), with a journey entry carrying the reason.
+    /// Returns the parent job id. Does not re-price.
+    /// </summary>
+    Task<int> SetStopMilesAsync(int stopJobId, decimal? miles, bool forDriverPay, string reason);
+
     /// <summary>Stores a linked stop's default miles added and the route key they were measured for; a manual figure is left alone.</summary>
-    Task SetLinkedStopDefaultMilesAsync(int stopJobId, int miles, string routeKey);
+    Task SetLinkedStopDefaultMilesAsync(int stopJobId, decimal miles, string routeKey);
 
     /// <summary>Replaces a linked stop's non-accessorial price lines with the given "Name=charge~cost" lines.</summary>
     Task SetLinkedStopPricingBreakdownAsync(int stopJobId, string pricingBreakdown);

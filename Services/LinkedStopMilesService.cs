@@ -1,5 +1,7 @@
+using DespatchWeb.EntityClasses;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
+using DespatchWeb.Models.Dto;
 
 namespace DespatchWeb.Services;
 
@@ -37,10 +39,30 @@ public sealed class LinkedStopMilesService(
 
         foreach (var stop in defaults)
         {
-            var charge = StopChargeCalculator.Compute(
-                basis, stop.MilesAdded, stop.DriverPayDistance, isUsTenant ? "mi" : "km");
-            await commandRepository.SetLinkedStopPricingBreakdownAsync(
-                stop.JobId, StopChargeCalculator.ToBreakdownText(charge));
+            await WriteBreakdownAsync(basis, stop, isUsTenant);
         }
+    }
+
+    public async Task RepriceStopAsync(int parentJobId, int stopJobId)
+    {
+        var stop = (await queryRepository.GetLinkedStopsAsync(parentJobId)).FirstOrDefault(s => s.JobId == stopJobId);
+        if (stop is null)
+        {
+            return;
+        }
+
+        var basis = await queryRepository.GetStopChargeBasisAsync(parentJobId);
+        if (StopChargeCalculator.ChargesStopMiles(basis))
+        {
+            await WriteBreakdownAsync(basis, stop, infoService.IsUsTenant());
+        }
+    }
+
+    private async Task WriteBreakdownAsync(DD_fncJob_StopChargeBasisResult? basis, LinkedStopDto stop, bool isUsTenant)
+    {
+        var charge = StopChargeCalculator.Compute(
+            basis, stop.MilesAdded, stop.DriverPayDistance, isUsTenant ? "mi" : "km");
+        await commandRepository.SetLinkedStopPricingBreakdownAsync(
+            stop.JobId, StopChargeCalculator.ToBreakdownText(charge));
     }
 }

@@ -128,4 +128,29 @@ public class LinkedStopMilesServiceTests
 
         await _query.DidNotReceiveWithAnyArgs().GetRouteCoordinatesAsync(default);
     }
+
+    [Fact]
+    public async Task RepriceStopAsync_ManualMilesAndDriverPayMiles_RewritesTheStopsBreakdownFromThem()
+    {
+        _info.IsUsTenant().Returns(true);
+        var stop = new LinkedStopDto { JobId = 5, MilesAdded = 7.25m, MilesAreManual = true, DriverPayDistance = 4m };
+        _query.GetLinkedStopsAsync(1).Returns([stop]);
+        _query.GetStopChargeBasisAsync(1).Returns(MileageBasis());
+
+        await CreateService().RepriceStopAsync(1, 5);
+
+        await _command.Received(1).SetLinkedStopPricingBreakdownAsync(
+            5, "Extra Stop=37.50~18.00|Stop Miles (7.25 mi)=14.14~4.00");
+    }
+
+    [Fact]
+    public async Task RepriceStopAsync_StopMileageOff_LeavesTheBreakdownAlone()
+    {
+        _query.GetLinkedStopsAsync(1).Returns([new LinkedStopDto { JobId = 5, MilesAdded = 7m }]);
+        _query.GetStopChargeBasisAsync(1).Returns(MileageBasis(useStopMileage: false));
+
+        await CreateService().RepriceStopAsync(1, 5);
+
+        await _command.DidNotReceiveWithAnyArgs().SetLinkedStopPricingBreakdownAsync(default, default!);
+    }
 }
