@@ -123,6 +123,9 @@ public interface IJobCommandRepository
     /// <summary>Stores a linked stop's default miles added and the route key they were measured for; a manual figure is left alone.</summary>
     Task SetLinkedStopDefaultMilesAsync(int stopJobId, decimal miles, string routeKey);
 
+    /// <summary>Stores a linked stop's charge (excluding fuel), fuel and driver pay so its header matches its price lines.</summary>
+    Task SetLinkedStopChargesAsync(int stopJobId, decimal amount, decimal fuel, decimal courierPayment, decimal courierFuel);
+
     /// <summary>Replaces a linked stop's non-accessorial price lines with the given "Name=charge~cost" lines.</summary>
     Task SetLinkedStopPricingBreakdownAsync(int stopJobId, string pricingBreakdown);
     Task SimpleRepriceJobManualAsync(SimpleRepriceJobModel data);

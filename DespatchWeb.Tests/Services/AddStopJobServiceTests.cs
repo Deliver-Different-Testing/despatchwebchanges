@@ -273,6 +273,7 @@ public class AddStopJobServiceTests
         var fuel = Assert.Single(lines, l => l.ChargeName == "Extra Stop Fuel");
         Assert.Equal((7.5m, 1.8m), (fuel.ChargeAmount, fuel.CostAmount));
         Assert.Equal(1.8m, _createdStopJob.CourierFuel);
+        Assert.Equal(7.5m, _createdStopJob.FuelSurchargeAmount);
     }
 
     [Fact]

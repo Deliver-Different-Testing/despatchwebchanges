@@ -8,6 +8,9 @@ public interface ILinkedStopMilesService
     /// </summary>
     Task RecalculateAsync(int parentJobId);
 
+    /// <summary>Recalculates the parent's linked stops after the given job was voided; a job with no parent is ignored and failures are logged, not thrown.</summary>
+    Task RecalculateAfterVoidAsync(int voidedJobId);
+
     /// <summary>Rebuilds one linked stop's price lines from its stored miles when the parent's rate charges for stop mileage.</summary>
     Task RepriceStopAsync(int parentJobId, int stopJobId);
 }

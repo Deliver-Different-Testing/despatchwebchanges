@@ -88,6 +88,8 @@ public partial class JobRepository
             return stop;
         }
 
+        stop.HasCustomBreakdown = lines.Any(l => !StopChargeCalculator.IsGeneratedLineName(l.ChargeName));
+
         decimal Sum(Func<string, bool> match) => lines.Where(l => match(l.ChargeName ?? string.Empty)).Sum(l => l.ChargeAmount);
 
         stop.BaseAmount = Sum(n => n == StopChargeCalculator.ExtraStopName);
@@ -103,6 +105,18 @@ public partial class JobRepository
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(j => j.TotalDistance, (decimal?)miles)
                 .SetProperty(j => j.TotalDistanceRouteKey, routeKey));
+
+    public async Task SetLinkedStopChargesAsync(
+        int stopJobId, decimal amount, decimal fuel, decimal courierPayment, decimal courierFuel) =>
+        await Context.TucJobs
+            .Where(j => j.UcjbId == stopJobId && j.JobRelationshipTypeId == LinkedStopType)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(j => j.UcjbAmount, (decimal?)amount)
+                .SetProperty(j => j.FuelSurchargeAmount, fuel)
+                .SetProperty(j => j.CourierPayment,
+                    j => j.CourierPaymentManualOverride == true ? j.CourierPayment : courierPayment)
+                .SetProperty(j => j.CourierFuel,
+                    j => j.CourierPaymentManualOverride == true ? j.CourierFuel : courierFuel));
 
     public async Task SetLinkedStopPricingBreakdownAsync(int stopJobId, string pricingBreakdown) =>
         await Context.Procedures.DD_InsertPricingBreakdownAsync(

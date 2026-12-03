@@ -106,6 +106,7 @@ public sealed class AddStopJobService(
             newStopJob.RawAmount = await CalculateRawAmountAsync(job);
             newStopJob.CourierPayment = stopCharge.CourierPayment;
             newStopJob.CourierFuel = stopCharge.CourierFuel;
+            newStopJob.FuelSurchargeAmount = stopCharge.FuelCharge;
             newStopJob.ShopId = job.ShopId;
             newStopJob.ShopRef1 = CleanShopRef(job.ShopRef1);
             newStopJob.ShopRef2 = CleanShopRef(job.ShopRef2);
@@ -262,7 +263,7 @@ public sealed class AddStopJobService(
             JobNumber = newStopJobNumber,
             ClientId = job.UcjbClientId ?? 0,
             SpeedId = job.UcjbSpeed ?? 0,
-            Amount = stopCharge.Lines[0].Charge,
+            Amount = stopCharge.ChargeExcludingFuel,
             FromAddress = new AddressViewModel
             {
                 AddressLine1 = request.PickUpAddress?.AddressLine1 ?? job.PickupAddressLine1,

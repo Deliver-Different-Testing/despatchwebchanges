@@ -63,6 +63,7 @@ const host = createDialogHost<PriceBreakdownPayload, number | null>({
                     miles: driverPay ? stop.driverPayDistance ?? billed : billed,
                     isManual: driverPay ? stop.driverPayDistance != null : stop.milesAreManual ?? false,
                     variant: driverPay ? 'stopDriverPay' : 'stopBilled',
+                    unitLabel: payload.isUsCustomer ? 'miles' : 'km',
                 });
                 return result !== null;
             }}

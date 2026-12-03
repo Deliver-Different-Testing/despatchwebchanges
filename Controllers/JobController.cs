@@ -3314,11 +3314,6 @@ public class JobController(
 
             await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
 
-            if (!infoService.IsUsTenant())
-            {
-                return BadRequest("Stop miles can only be set on US tenants");
-            }
-
             if (await jobQueryRepository.IsJobArchived(data.JobId))
             {
                 return BadRequest("Miles can't be changed on an archived job");

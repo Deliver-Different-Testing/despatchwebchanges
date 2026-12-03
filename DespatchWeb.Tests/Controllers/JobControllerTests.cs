@@ -5254,6 +5254,19 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task SetStopMiles_NonUsTenant_SavesAndRepricesTheStopInTheTenantsUnit()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, 7.46m, false, "Stop was off route").Returns(40);
+
+        var result = await CreateController().SetStopMiles(StopMiles());
+
+        Assert.IsType<OkObjectResult>(result);
+        await _linkedStopMilesServiceMock.Received(1).RepriceStopAsync(40, 43);
+    }
+
+    [Fact]
     public async Task SetStopMiles_DriverPayOnly_PassesTheDriverPayFlagAndRepricesTheStop()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);

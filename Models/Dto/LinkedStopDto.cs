@@ -17,6 +17,8 @@ public sealed class LinkedStopDto
 
     [Newtonsoft.Json.JsonIgnore] public string? RouteKey { get; set; }
 
+    [Newtonsoft.Json.JsonIgnore] public bool HasCustomBreakdown { get; set; }
+
     [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLatitude { get; init; }
     [Newtonsoft.Json.JsonIgnore] public decimal? DeliveryLongitude { get; init; }
 }

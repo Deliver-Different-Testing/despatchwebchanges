@@ -36,6 +36,12 @@ describe('LinkedStopsPanel', () => {
         expect(await screen.findByLabelText('Default miles added: 0')).toHaveTextContent('0 mi');
     });
 
+    it('shows kilometres for a non-US tenant', async () => {
+        renderWithMantine(<LinkedStopsPanel jobId={100} distanceUnit="km" onGetLinkedStops={() => Promise.resolve(stops)}/>);
+
+        expect(await screen.findByLabelText('Default miles added: 12')).toHaveTextContent('12 km');
+    });
+
     it('says what is missing instead of rendering an empty list', async () => {
         renderWithMantine(<LinkedStopsPanel jobId={100} onGetLinkedStops={() => Promise.resolve([])}/>);
 

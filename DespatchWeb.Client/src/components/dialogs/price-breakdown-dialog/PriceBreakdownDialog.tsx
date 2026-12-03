@@ -519,7 +519,8 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                             <LinkedStopsPanel
                                 jobId={jobId}
                                 onGetLinkedStops={onGetLinkedStops}
-                                onEditStopMiles={readOnly || isArchived ? undefined : onEditStopMiles}/>
+                                onEditStopMiles={readOnly || isArchived ? undefined : onEditStopMiles}
+                                distanceUnit={isUsCustomer ? 'mi' : 'km'}/>
                         )}
                     </Box>
                 )}

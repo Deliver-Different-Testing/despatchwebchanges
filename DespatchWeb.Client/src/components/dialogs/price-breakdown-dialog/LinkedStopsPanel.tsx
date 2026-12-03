@@ -9,6 +9,8 @@ export interface LinkedStopsPanelProps {
     onGetLinkedStops: () => Promise<LinkedStop[]>;
     /** Opens the miles editor for a stop and resolves true when a change was saved; omit to hide the edit buttons. */
     onEditStopMiles?: (stop: LinkedStop, target: StopMilesTarget) => Promise<boolean>;
+    /** Unit shown after each distance; follows the tenant. */
+    distanceUnit?: 'mi' | 'km';
 }
 
 type LoadState =
@@ -16,7 +18,7 @@ type LoadState =
     | {status: 'error'; message: string}
     | {status: 'ready'; stops: LinkedStop[]};
 
-export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetLinkedStops, onEditStopMiles}) => {
+export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetLinkedStops, onEditStopMiles, distanceUnit = 'mi'}) => {
     const [state, setState] = useState<LoadState>({status: 'loading'});
     const fetchRef = useRef(onGetLinkedStops);
     fetchRef.current = onGetLinkedStops;
@@ -85,7 +87,7 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
                                         <Text size="sm" c="dimmed">{stop.address || 'Address not recorded'}</Text>
                                         {stop.driverPayDistance != null && (
                                             <Text size="xs" c="dimmed" aria-label={`Driver pay miles: ${stop.driverPayDistance}`}>
-                                                Driver pay: {stop.driverPayDistance} mi
+                                                Driver pay: {stop.driverPayDistance} {distanceUnit}
                                             </Text>
                                         )}
                                     </Box>
@@ -98,7 +100,7 @@ export const LinkedStopsPanel: React.FC<LinkedStopsPanelProps> = ({jobId, onGetL
                                                       aria-label={stop.milesAdded == null
                                                           ? 'Default miles added not available'
                                                           : `${stop.milesAreManual ? 'Miles' : 'Default miles added'}: ${stop.milesAdded}`}>
-                                                    {stop.milesAdded == null ? '—' : `${stop.milesAdded} mi`}
+                                                    {stop.milesAdded == null ? '—' : `${stop.milesAdded} ${distanceUnit}`}
                                                 </Text>
                                             </Group>
                                         </Box>

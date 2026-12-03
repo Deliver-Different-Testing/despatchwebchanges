@@ -235,6 +235,47 @@ public class JobRepositoryLinkedStopsTests : JobRepositoryTestBase
     private static PricingBreakdown Line(int jobId, string name, decimal charge) =>
         new() { JobId = jobId, ChargeName = name, ChargeAmount = charge, CostAmount = 0m, Total = charge };
 
+    [Fact]
+    public async Task GetLinkedStopsAsync_AStopWithAHandAddedLine_IsFlaggedAsHavingACustomBreakdown()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobs.AddRange(Job(1), Job(2, parentId: 1, relationship: StopRelationship), Job(3, parentId: 1, relationship: StopRelationship));
+            context.PricingBreakdowns.AddRange(
+                Line(2, "Extra Stop", 37.5m), Line(2, "Stop Miles (12 mi)", 23.4m),
+                Line(3, "Extra Stop", 37.5m), Line(3, "Waiting time", 10m));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var stops = await CreateRepository().GetLinkedStopsAsync(1);
+
+        Assert.False(stops[0].HasCustomBreakdown);
+        Assert.True(stops[1].HasCustomBreakdown);
+    }
+
+    [Fact]
+    public async Task SetLinkedStopChargesAsync_StoresTheChargeFuelAndDriverPayButKeepsAnOverriddenCourierPayment()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var overridden = Job(3, parentId: 1, relationship: StopRelationship);
+            overridden.CourierPayment = 99m;
+            overridden.CourierPaymentManualOverride = true;
+            context.TucJobs.AddRange(Job(1), Job(2, parentId: 1, relationship: StopRelationship), overridden);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var repository = CreateRepository();
+        await repository.SetLinkedStopChargesAsync(2, 60.9m, 15.22m, 30m, 7.5m);
+        await repository.SetLinkedStopChargesAsync(3, 60.9m, 15.22m, 30m, 7.5m);
+
+        await using var check = _db.CreateContext();
+        var stored = check.TucJobs.Single(j => j.UcjbId == 2);
+        Assert.Equal((60.9m, 15.22m, 30m, 7.5m), (stored.UcjbAmount, stored.FuelSurchargeAmount, stored.CourierPayment, stored.CourierFuel));
+        var kept = check.TucJobs.Single(j => j.UcjbId == 3);
+        Assert.Equal((60.9m, 15.22m, 99m), (kept.UcjbAmount, kept.FuelSurchargeAmount, kept.CourierPayment));
+    }
+
     private static TucJob Job(int id, int? parentId = null, int? relationship = null, bool voided = false,
         string? address = null, decimal? lat = null, decimal? lng = null) =>
         new()

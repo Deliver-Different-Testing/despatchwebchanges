@@ -8,6 +8,8 @@ public sealed record StopChargeLine(string Name, decimal Charge, decimal Cost);
 public sealed record StopCharge(IReadOnlyList<StopChargeLine> Lines, bool FromSet, int? ExtraChargeId)
 {
     public decimal Charge => Lines.Sum(l => l.Charge);
+    public decimal FuelCharge => Lines.Where(IsFuel).Sum(l => l.Charge);
+    public decimal ChargeExcludingFuel => Lines.Where(l => !IsFuel(l)).Sum(l => l.Charge);
     public decimal CourierPayment => Lines.Where(l => !IsFuel(l)).Sum(l => l.Cost);
     public decimal CourierFuel => Lines.Where(IsFuel).Sum(l => l.Cost);
 
@@ -48,6 +50,10 @@ public static class StopChargeCalculator
 
         return new StopCharge(lines, fromSet, fromSet ? basis!.ExtraChargeID : null);
     }
+
+    public static bool IsGeneratedLineName(string? name) =>
+        name is ExtraStopName or ExtraStopFuelName or StopMilesFuelName
+        || name?.StartsWith("Stop Miles (", StringComparison.Ordinal) == true;
 
     public static bool ChargesStopMiles(DD_fncJob_StopChargeBasisResult? basis) =>
         basis is { HasSet: true, UseStopMileage: true, IsDistanceRate: true };

@@ -26,6 +26,7 @@ public class JobChangeRequestServiceTests : IAsyncDisposable
     private readonly ISendToPartnerService _sendToPartner = Substitute.For<ISendToPartnerService>();
     private readonly ITenantInfoService _tenantInfo = Substitute.For<ITenantInfoService>();
     private readonly IPartnerJobLinkService _links = Substitute.For<IPartnerJobLinkService>();
+    private readonly ILinkedStopMilesService _linkedStopMiles = Substitute.For<ILinkedStopMilesService>();
 
     public JobChangeRequestServiceTests()
     {
@@ -66,7 +67,7 @@ public class JobChangeRequestServiceTests : IAsyncDisposable
     public async ValueTask DisposeAsync() => await _db.DisposeAsync();
 
     private JobChangeRequestService CreateService(ScopeContext? scope = null) =>
-        new(CreateFactory(scope), _policy, _partnerClient, _sendToPartner, _tenantInfo, _jobCommandRepository, _links);
+        new(CreateFactory(scope), _policy, _partnerClient, _sendToPartner, _tenantInfo, _jobCommandRepository, _links, _linkedStopMiles);
 
     private IDbContextFactory<DespatchContext> CreateFactory(ScopeContext? scope = null)
     {
@@ -650,6 +651,7 @@ public class JobChangeRequestServiceTests : IAsyncDisposable
         Assert.True(result.Success, result.Message);
         Assert.Equal("Applied", result.Request!.Status);
         await _jobCommandRepository.Received(1).VoidJobAsync(Arg.Is<VoidJobRequest>(r => r.JobId == 1 && r.VoidSingleJobOnly));
+        await _linkedStopMiles.Received(1).RecalculateAfterVoidAsync(1);
         await _partnerClient.Received(1).ForwardAppliedAsync(pairingId, sourceUuid, null, Arg.Any<CancellationToken>());
         await using var ctx = CreateContext();
         Assert.True(ctx.TucJobs.Single(j => j.UcjbId == 1).UcjbVoid);
