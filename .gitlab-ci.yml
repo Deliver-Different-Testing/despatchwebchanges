@@ -63,7 +63,7 @@ workflow:
           - Dockerfile
           - .gitlab-ci.yml
 
-# Shared body for the sharded backend test jobs below
+# Shared body for the backend build and test jobs below
 .backend-test-base:
   stage: .pre
   image: mcr.microsoft.com/dotnet/sdk:10.0
@@ -112,16 +112,37 @@ workflow:
     paths:
       - .nuget/packages/
     policy: $BACKEND_CACHE_POLICY
-  # Each shard builds for itself rather than sharing one build as an artifact: the test
-  # bin/ is ~500MB, well past GitLab's default artifact size limit. The builds run in
-  # parallel, so wall time is one build, not N.
-  # xUnit has no --shard: scripts/ci/shard-tests.sh splits the test classes by weight and
-  # every shard derives the same split from the same build.
-  before_script:
+
+# Compile once; the shards below run the built test assembly. The artifact is ~500MB
+# uncompressed, comfortably inside GitLab.com's 1GB per-archive limit, and building in each
+# shard instead made all four pods spend ~8 minutes compiling the same code.
+build:tests:
+  extends: .backend-test-base
+  interruptible: true
+  timeout: 20m
+  rules:
+    - !reference [.backend-test-rules, rules]
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
     - dotnet restore
     - dotnet build DespatchWeb.Tests --no-restore --nologo -v q
+  artifacts:
+    paths:
+      - DespatchWeb.Tests/bin/Debug/net10.0/
+    expire_in: 1 hour
+
+# xUnit has no --shard: scripts/ci/shard-tests.sh splits the test classes by weight and
+# every shard derives the same split from the same build.
+.backend-test-shard:
+  extends: .backend-test-base
+  needs: [build:tests]
+  parallel: 4
+  cache: []
+  before_script:
     - export TEST_RUNNER="dotnet DespatchWeb.Tests/bin/Debug/net10.0/DespatchWeb.Tests.dll"
-    # Class names contain no spaces, so the unquoted expansion below is safe and stays POSIX-sh compatible.
+    # Class names contain no spaces, so the unquoted expansion in the script stays POSIX-sh safe.
     - SHARD_ARGS="$(bash scripts/ci/shard-tests.sh "$TEST_RUNNER" "$CI_NODE_INDEX" "$CI_NODE_TOTAL")"
     - echo "Shard $CI_NODE_INDEX/$CI_NODE_TOTAL runs $(( $(echo "$SHARD_ARGS" | wc -w) / 2 )) classes"
 
@@ -129,9 +150,8 @@ workflow:
 # Slow and Integration run in test:backend:full after merge and nightly.
 test:backend:
   extends:
-    - .backend-test-base
+    - .backend-test-shard
     - .backend-test-rules
-  parallel: 4
   timeout: 10m
   script:
     - $TEST_RUNNER $SHARD_ARGS -trait- "Category=Slow" -trait- "Category=Integration"
@@ -139,8 +159,7 @@ test:backend:
 # Full suite (including Slow and Integration) on the integration/release branches and
 # the nightly schedule, so tests kept off the MR gate still run and still fail loudly.
 test:backend:full:
-  extends: .backend-test-base
-  parallel: 4
+  extends: .backend-test-shard
   timeout: 30m
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
