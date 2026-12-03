@@ -3243,7 +3243,9 @@ public class JobController(
     {
         try
         {
-            var problem = data.Validate();
+            var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
+
+            var problem = data.Validate(distanceUnit);
             if (problem is not null)
             {
                 return BadRequest(problem);
@@ -3251,25 +3253,27 @@ public class JobController(
 
             if (!await pricingPermissionService.CanModifyPricesAsync())
             {
-                return StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to change job miles");
+                return StatusCode(StatusCodes.Status403Forbidden, $"You do not have permission to change job {distanceUnit}");
             }
 
             await pricingPermissionService.ValidateJobAccessAsync(data.JobId);
 
-            if (!infoService.IsUsTenant())
-            {
-                return BadRequest("Pricing miles can only be set on US tenants");
-            }
-
             if (await jobQueryRepository.IsJobArchived(data.JobId))
             {
-                return BadRequest("Miles can't be changed on an archived job");
+                return BadRequest($"{char.ToUpper(distanceUnit[0])}{distanceUnit[1..]} can't be changed on an archived job");
             }
 
             var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
-            await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            if (infoService.IsUsTenant())
+            {
+                await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
+            }
+            else
+            {
+                await rateJobService.RateJobNzAsync(await jobQueryRepository.GetJobDetailsForRatingNzAsync(data.JobId, false));
+            }
 
             var current = (await jobQueryRepository.GetJobCurrentAmountsAsync([data.JobId])).GetValueOrDefault(data.JobId);
             return Ok(new

@@ -311,15 +311,14 @@ export function JobDetails({config}: JobDetailsProps) {
         onRelatedJobChange?.(targetJobId);
     }, [sortedRelatedJobs, onRelatedJobChange]);
 
-    // Miles are only corrected on a live US job that prices itself: not partner mirrors, prebooks, bulk
-    // parents or split legs (a leg's miles come from the split).
-    const canEditMiles = isUsCustomer
-        && !isAgentScopedSession()
-        && !job.isPartnerJob
-        && !job.preBook
-        && !job.isBulkJob
-        && !job.isArchived
-        && job.jobRelationshipTypeId !== JobRelationshipType.SplitChild;
+    // Distance is only corrected on a live job that prices itself: not partner mirrors, prebooks, bulk
+    // parents or split legs (a leg's distance comes from the split).
+    const canEditMiles = !isAgentScopedSession()
+        && !job?.isPartnerJob
+        && !job?.preBook
+        && !job?.isBulkJob
+        && !job?.isArchived
+        && job?.jobRelationshipTypeId !== JobRelationshipType.SplitChild;
 
     // All job action handlers
     const actions = useJobActions({

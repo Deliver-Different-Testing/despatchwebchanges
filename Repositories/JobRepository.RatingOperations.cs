@@ -259,7 +259,7 @@ public partial class JobRepository
                 await Context.TucJobs
                     .Where(j => j.UcjbId == jobId)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistance, miles)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
                         .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
             }

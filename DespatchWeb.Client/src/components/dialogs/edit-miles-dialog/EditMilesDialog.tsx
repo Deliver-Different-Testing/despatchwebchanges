@@ -54,8 +54,9 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     miles,
     isManual,
     variant = 'job',
-    unitLabel = 'miles',
+    unitLabel,
     readOnly = false,
+    unit = 'miles',
     onClose,
     onSubmit,
     showToast,
@@ -71,6 +72,9 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
         }
     }, [open, miles]);
 
+    const isKm = unit === 'km';
+    const shownUnit = unitLabel ?? unit;
+    const noun = isKm ? 'distance' : 'miles';
     const trimmedReason = reason.trim();
     const reasonValid = isReasonValid(reason);
     const milesValid = typeof value === 'number' && value >= 0 && value <= MILES_MAX;
@@ -82,11 +86,11 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
             await onSubmit(newMiles, trimmedReason);
         } catch (error: unknown) {
             console.error('Error saving miles:', error);
-            showToast(`Couldn't save miles. ${errorMessageOf(error, 'Try again.')}`, 'error');
+            showToast(`Couldn't save ${noun}. ${errorMessageOf(error, 'Try again.')}`, 'error');
         } finally {
             setIsSaving(false);
         }
-    }, [onSubmit, trimmedReason, showToast]);
+    }, [onSubmit, trimmedReason, showToast, noun]);
 
     const handleSave = useCallback(() => {
         if (typeof value === 'number') void submit(value);
@@ -96,10 +100,10 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     const copy = COPY[variant];
 
     return (
-        <DialogShell opened={open} onClose={onClose} label="Edit miles" trapFocus={false}>
+        <DialogShell opened={open} onClose={onClose} label={`Edit ${noun}`} trapFocus={false}>
             <DialogHeader
                 icon={<Icon lucide={readOnly ? Lock : Route}/>}
-                title={copy.title}
+                title={variant === 'job' && isKm ? 'Distance' : copy.title}
                 subtitle={readOnly ? `View only — job ${jobNumber} is locked` : `Job ${jobNumber}`}
                 onClose={onClose}
                 closeDisabled={isSaving}
@@ -108,11 +112,11 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                 <Stack gap="lg">
                     <Paper {...sectionPaperProps}>
                         <Text {...sectionLabelProps}>{copy.current}</Text>
-                        <Text fw={600}>{formatMiles(miles)} {unitLabel} ({isManual ? 'entered manually' : copy.calculated})</Text>
+                        <Text fw={600}>{formatMiles(miles)} {shownUnit} ({isManual ? 'entered manually' : copy.calculated})</Text>
                     </Paper>
 
                     <NumberInput
-                        label="Miles"
+                        label={unit === 'km' ? 'Kilometres' : 'Miles'}
                         value={value}
                         onChange={setValue}
                         min={0}
@@ -127,7 +131,9 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                     <ReasonField value={reason} onChange={setReason} disabled={disabled}/>
 
                     <Alert variant="light" color="blue" icon={<Icon lucide={Info}/>}>
-                        {copy.note}
+                        {variant === 'job' && isKm
+                            ? "Rate is recalculated from this distance. A price you've set by hand is left as it is. Changing an address won't replace a manual distance."
+                            : copy.note}
                     </Alert>
                 </Stack>
             </Box>
@@ -135,7 +141,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                 onCancel={onClose}
                 cancelLabel={readOnly ? 'Close' : 'Cancel'}
                 onConfirm={handleSave}
-                confirmLabel={isSaving ? 'Saving…' : 'Save miles'}
+                confirmLabel={isSaving ? 'Saving…' : `Save ${noun}`}
                 confirmDisabled={!milesValid || !reasonValid || unchanged}
                 hideConfirm={readOnly}
                 submitting={isSaving}

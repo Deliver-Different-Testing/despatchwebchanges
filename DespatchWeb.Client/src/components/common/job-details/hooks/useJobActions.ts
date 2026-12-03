@@ -583,7 +583,9 @@ export function useJobActions({
         await refreshAndNotify();
         if (j.distanceIsManual) {
             showToast(
-                `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`,
+                isUsCustomer
+                    ? `${j.jobNo} is priced on manual miles (${j.distance.toFixed(1)}), so the new address didn't change the price. Edit the miles to recalculate.`
+                    : `${j.jobNo} is priced on a manual distance (${j.distance.toFixed(1)} km), so the new address didn't change the price. Edit the distance to recalculate.`,
                 'warning',
             );
         }
@@ -1087,16 +1089,18 @@ export function useJobActions({
             miles: j.distance,
             isManual: !!j.distanceIsManual,
             readOnly: !!j.locked,
+            unit: isUsCustomer ? 'miles' : 'km',
         });
         if (!result) return;
+        const distanceLabel = isUsCustomer ? 'Miles' : 'Distance';
         showToast(
             result.priceLocked
-                ? `Miles saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
-                : `Miles saved and ${j.jobNo} re-rated`,
+                ? `${distanceLabel} saved on ${j.jobNo}. The price was set by hand, so it wasn't recalculated.`
+                : `${distanceLabel} saved and ${j.jobNo} re-rated`,
             result.priceLocked ? 'info' : 'success',
         );
         await refreshAndNotify();
-    }, [isNetworkPartner, showToast, refreshAndNotify]);
+    }, [isNetworkPartner, showToast, refreshAndNotify, isUsCustomer]);
 
     const handleStatusClick = useCallback(async () => {
         const j = jobRef.current;

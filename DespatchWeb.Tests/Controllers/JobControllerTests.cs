@@ -5176,15 +5176,57 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task SetManualMiles_NonUsTenant_ReturnsBadRequestAndChangesNothing()
+    public async Task SetManualMiles_NonUsTenant_SavesTheDistanceAndRatesThroughTheNzPath()
     {
+        var details = new JobRatingDetailsDtoNz();
         _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingNzAsync(42, false).Returns(details);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
 
         var result = await CreateController().SetManualMiles(ManualMiles());
 
-        Assert.IsType<BadRequestObjectResult>(result);
-        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _rateJobServiceMock.Received(1).RateJobNzAsync(details);
         await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Theory]
+    [InlineData(true, "You do not have permission to change job miles")]
+    [InlineData(false, "You do not have permission to change job km")]
+    public async Task SetManualMiles_Forbidden_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<ObjectResult>(result).Value);
+    }
+
+    [Theory]
+    [InlineData(true, "Miles can't be changed on an archived job")]
+    [InlineData(false, "Km can't be changed on an archived job")]
+    public async Task SetManualMiles_ArchivedJob_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(true);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NonUsTenantOutOfRange_NamesKmInTheMessage()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: 10001m));
+
+        Assert.Equal("Km must be between 0 and 10000", Assert.IsType<BadRequestObjectResult>(result).Value);
     }
 
     [Fact]

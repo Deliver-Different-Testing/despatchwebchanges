@@ -4,6 +4,8 @@
 
 import type {ShowToastFn} from '../../../services/toastService';
 
+export type DistanceUnit = 'miles' | 'km';
+
 export const MILES_MAX = 10000;
 
 /** What is being corrected: a job's pricing miles, or a linked stop's billed or driver-pay miles. */
@@ -30,6 +32,8 @@ export interface EditMilesDialogProps {
     /** Unit shown after the current figure; defaults to "miles". */
     unitLabel?: string;
     readOnly?: boolean;
+    /** Distance unit shown to staff: miles for US tenants, km elsewhere. */
+    unit?: DistanceUnit;
     onClose: () => void;
     /** `miles` is null to revert to the default. */
     onSubmit: (miles: number | null, reason: string) => void | Promise<void>;
@@ -44,4 +48,5 @@ export interface EditMilesDialogOptions {
     variant?: EditMilesVariant;
     unitLabel?: string;
     readOnly?: boolean;
+    unit?: DistanceUnit;
 }
