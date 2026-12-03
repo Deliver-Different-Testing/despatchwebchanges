@@ -2974,6 +2974,61 @@ public class JobControllerTests : IDisposable
             .GenerateDailyChargeReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
     }
     [Fact]
+    public async Task PriceDetailReportDownload_DailyChargeInternalCopy_CallerWithoutInternalPricing_ReturnsForbid()
+    {
+        _pricingPermissionServiceMock.CanExportInternalPricingAsync().Returns(false);
+        var request = DailyChargeRequest("Internal");
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        Assert.IsType<ForbidResult>(result);
+        await _priceReportServiceMock.DidNotReceive()
+            .GenerateDailyChargeReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Internal", true)]
+    [InlineData("Customer", false)]
+    [InlineData(null, false)]
+    public async Task PriceDetailReportDownload_DailyChargeCopy_ReturnsTheDailyChargeFile(string copy,
+        bool needsInternalPricing)
+    {
+        _pricingPermissionServiceMock.CanExportInternalPricingAsync().Returns(needsInternalPricing);
+        var request = DailyChargeRequest(copy);
+        _priceReportServiceMock.GenerateDailyChargeReportAsync(request, Arg.Any<CancellationToken>())
+            .Returns((new byte[] { 1, 2, 3 }, "daily_charges.xlsx", "application/vnd.ms-excel"));
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        var file = Assert.IsType<FileContentResult>(result);
+        Assert.Equal("daily_charges.xlsx", file.FileDownloadName);
+        await _priceReportServiceMock.DidNotReceive()
+            .GeneratePriceDetailReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PriceDetailReportDownload_DailyChargeWithoutExactlyOneClient_ReturnsBadRequest()
+    {
+        var request = DailyChargeRequest("Customer");
+        _priceReportServiceMock.GenerateDailyChargeReportAsync(request, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<(byte[], string, string)>(new ArgumentException("Pick exactly one client.")));
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        var bad = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal("Pick exactly one client.", bad.Value);
+    }
+
+    private static PriceDetailReportRequest DailyChargeRequest(string copy) => new()
+    {
+        FromDate = DateTimeOffset.Now.AddDays(-1),
+        ToDate = DateTimeOffset.Now,
+        ClientIds = [9],
+        Layout = "DailyCharge",
+        Copy = copy
+    };
+
+    [Fact]
     public async Task PriceDetailReportDownload_ValidRequest_ReturnsFile()
     {
         // Arrange
