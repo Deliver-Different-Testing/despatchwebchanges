@@ -36,6 +36,7 @@ export const DIALOG_LOADERS = {
     AgentInfo: () => import('./agent-info-dialog/agent-info-dialog-react.module').then(m => m.reactAgentInfoDialog),
     AddEvent: () => import('./add-event-dialog/add-event-dialog-react.module').then(m => m.reactAddEventDialog),
     AccessorialCharges: () => import('./accessorial-charges-dialog/accessorial-charges-dialog-react.module').then(m => m.reactAccessorialChargesDialog),
+    ManualMilesAddress: () => import('./manual-miles-address-dialog/manual-miles-address-dialog-react.module').then(m => m.reactManualMilesAddressDialog),
 } as const;
 
 export type DialogName = keyof typeof DIALOG_LOADERS;
@@ -78,6 +79,7 @@ export const DIALOG_LABELS: Record<DialogName, string> = {
     AgentInfo: 'Agent info',
     AddEvent: 'Add event',
     AccessorialCharges: 'Accessorial charges',
+    ManualMilesAddress: 'Manual miles address change',
 };
 
 export const loadDialog: DialogLoader = name => DIALOG_LOADERS[name]() as Promise<DialogApis[typeof name]>;
