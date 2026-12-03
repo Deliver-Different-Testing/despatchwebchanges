@@ -595,12 +595,19 @@ public sealed class RateJobService(
         var routeKey = PricingMilesRouteKey.Compute(
             request.PickupLat ?? 0, request.PickupLong ?? 0, request.DeliveryLat ?? 0, request.DeliveryLong ?? 0);
 
+        var storedKeyUnknown = request.StoredMiles > 0 && request.StoredRouteKey is null;
         var canReuseStored = request.StoredMiles.HasValue &&
-                             (request.StoredMilesAreManual ||
+                             (request.StoredMilesAreManual || storedKeyUnknown ||
                               (request.StoredMiles > 0 && request.StoredRouteKey == routeKey));
         if (canReuseStored)
         {
             result.TotalMiles = (double)request.StoredMiles!.Value;
+            if (storedKeyUnknown && !request.StoredMilesAreManual && request.CanStoreMiles)
+            {
+                result.RouteKey = routeKey;
+                result.Measured = true;
+            }
+
             return;
         }
 
@@ -747,7 +754,8 @@ public sealed class RateJobService(
                 int.Parse(tenantId),
                 connectionString,
                 timeZone,
-                jobDetails.ClientId.Value);
+                jobDetails.ClientId.Value,
+                trustedDistance: true);
 
             var requestToken = new JwtSecurityTokenHandler().WriteToken(token);
 
@@ -832,7 +840,8 @@ public sealed class RateJobService(
             OurReference = dto.OurRef,
             ClientReferenceA = dto.RefA,
             ClientReferenceB = dto.RefB,
-            BulkScheduleId = dto.BulkScheduleId
+            BulkScheduleId = dto.BulkScheduleId,
+            DistanceKm = ResolveManualDistanceKm(dto)
         };
     }
 
@@ -867,6 +876,9 @@ public sealed class RateJobService(
             TruckStartTime = dto.TruckStartTime,
             TruckHours = ResolveTruckHours(dto)
         };
+
+    internal static double? ResolveManualDistanceKm(JobRatingDetailsDtoNz dto) =>
+        dto is { TotalDistanceIsManual: true, StoredTotalDistance: >= 0 } ? (double)dto.StoredTotalDistance.Value : null;
 
     internal static int? ResolveTruckHours(JobRatingDetailsDtoNz dto)
     {

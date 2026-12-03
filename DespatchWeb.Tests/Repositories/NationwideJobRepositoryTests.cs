@@ -1517,6 +1517,65 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddJobNationwideAsync_JobsWithStoredMilesAndNoRouteKey_PinsOldPointsBeforeAirportReassignment()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
+        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+
+        var parentJob = CreateJobWithParent(1, "JOB001");
+        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
+        flightJob.FromAirportId = 1;
+        flightJob.ToAirportId = 2;
+        flightJob.TotalDistance = 40m;
+        SetPoints(flightJob);
+        var agentGrouping = new TucJobTypeGrouping { GroupingId = (int)SpeedGrouping.Agent, GroupingName = "Agent" };
+        var pickupJob = CreateAgentJobWithGrouping(101, "JOB0011", parentJob, agentGrouping);
+        pickupJob.TotalDistance = 12m;
+        SetPoints(pickupJob);
+        var deliveryJob = CreateAgentJobWithGrouping(102, "JOB0013", parentJob, agentGrouping);
+        deliveryJob.TotalDistance = 15m;
+        SetPoints(deliveryJob);
+        _context.TucJobs.AddRange(parentJob, flightJob, pickupJob, deliveryJob);
+
+        var departureAirport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
+        departureAirport.Latitude = -37m;
+        departureAirport.Longitude = 174m;
+        var arrivalAirport = CreateAirportWithProcessingTime(2, "Sydney Airport", "SYD", true, 45);
+        arrivalAirport.Latitude = -33m;
+        arrivalAirport.Longitude = 151m;
+        _context.TblAirports.AddRange(departureAirport, arrivalAirport);
+        _context.TimeZones.Add(CreateTimeZone(1, "Pacific/Auckland", "NZST"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var request = CreateFlightRequest(100, 1, 2, departureTime, arrivalTime);
+
+        await CreateRepository().AddJobNationwideAsync(request, ["webhook-123"], TestContext.Current.CancellationToken);
+
+        var expectedKey = DespatchWeb.Helpers.PricingMilesRouteKey.Compute(1m, 2m, 3m, 4m);
+        foreach (var id in new[] { 100, 101, 102 })
+        {
+            var job = await _context.TucJobs.AsNoTracking()
+                .SingleAsync(j => j.UcjbId == id, TestContext.Current.CancellationToken);
+            Assert.Equal(expectedKey, job.TotalDistanceRouteKey);
+            Assert.NotNull(job.TotalDistance);
+        }
+
+        var flight = await _context.TucJobs.AsNoTracking()
+            .SingleAsync(j => j.UcjbId == 100, TestContext.Current.CancellationToken);
+        Assert.Equal(-37m, flight.PickUpLatitude);
+        Assert.Equal(-33m, flight.DeliveryLatitude);
+    }
+
+    private static void SetPoints(TucJob job)
+    {
+        job.PickUpLatitude = 1m;
+        job.PickUpLongitude = 2m;
+        job.DeliveryLatitude = 3m;
+        job.DeliveryLongitude = 4m;
+    }
+
+    [Fact]
     public async Task AddJobNationwideAsync_UpdatesDeliveryJobProperties()
     {
         // Arrange
