@@ -63,8 +63,8 @@ workflow:
           - Dockerfile
           - .gitlab-ci.yml
 
-# Test jobs - only run on merge requests targeting protected branches
-test:backend:
+# Shared body for the sharded backend test jobs below
+.backend-test-base:
   stage: .pre
   image: mcr.microsoft.com/dotnet/sdk:10.0
   # Retry on any non-test failure reason (a dead/evicted K8s pod can be tagged with
@@ -112,10 +112,42 @@ test:backend:
     paths:
       - .nuget/packages/
     policy: $BACKEND_CACHE_POLICY
-  script:
+  # Each shard builds for itself rather than sharing one build as an artifact: the test
+  # bin/ is ~500MB, well past GitLab's default artifact size limit. The builds run in
+  # parallel, so wall time is one build, not N.
+  # xUnit has no --shard: scripts/ci/shard-tests.sh splits the test classes by weight and
+  # every shard derives the same split from the same build.
+  before_script:
     - dotnet restore
-    - dotnet run --project DespatchWeb.Tests --no-restore
-  extends: .backend-test-rules
+    - dotnet build DespatchWeb.Tests --no-restore --nologo -v q
+    - export TEST_RUNNER="dotnet DespatchWeb.Tests/bin/Debug/net10.0/DespatchWeb.Tests.dll"
+    # Class names contain no spaces, so the unquoted expansion below is safe and stays POSIX-sh compatible.
+    - SHARD_ARGS="$(bash scripts/ci/shard-tests.sh "$TEST_RUNNER" "$CI_NODE_INDEX" "$CI_NODE_TOTAL")"
+    - echo "Shard $CI_NODE_INDEX/$CI_NODE_TOTAL runs $(( $(echo "$SHARD_ARGS" | wc -w) / 2 )) classes"
+
+# MR gate: everything except Slow/Integration tests, split across parallel shards.
+# Slow and Integration run in test:backend:full after merge and nightly.
+test:backend:
+  extends:
+    - .backend-test-base
+    - .backend-test-rules
+  parallel: 4
+  timeout: 10m
+  script:
+    - $TEST_RUNNER $SHARD_ARGS -trait- "Category=Slow" -trait- "Category=Integration"
+
+# Full suite (including Slow and Integration) on the integration/release branches and
+# the nightly schedule, so tests kept off the MR gate still run and still fail loudly.
+test:backend:full:
+  extends: .backend-test-base
+  parallel: 4
+  timeout: 30m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - $TEST_RUNNER $SHARD_ARGS
 
 # Frontend base configuration
 .frontend-base:
