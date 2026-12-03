@@ -50,6 +50,7 @@ vi.mock('../../../../api/jobDetailApi', () => ({
     getJobOverlayDocuments: vi.fn().mockResolvedValue([]),
     saveRecurringFlight: vi.fn().mockResolvedValue(undefined),
     updateJobDetail: vi.fn().mockResolvedValue(undefined),
+    setManualMiles: vi.fn().mockResolvedValue({rate: 0, priceLocked: false}),
     // jobListApi re-exports these from here.
     updateJobReadStatus: vi.fn().mockResolvedValue(undefined),
     allocateJob: vi.fn().mockResolvedValue(undefined),
@@ -1470,42 +1471,96 @@ describe('useJobActions — partner-job gating (no local save)', () => {
         expect(mockOnRequestPartnerChange).not.toHaveBeenCalled();
     });
 
-    it('warns in kilometres after an address change on a non-US job priced on a manual distance', async () => {
-        testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
-        const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100'});
-        const {result, mockShowToast} = setupPartnerHook(job);
+    describe('address change on a job priced on manual miles', () => {
+        const manualJob = () => createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100', id: 100});
 
-        await act(async () => {
-            await result.current.handleEditDeliveryAddress();
+        beforeEach(() => {
+            testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
+            vi.mocked(jobDetailApi.setManualMiles).mockClear();
         });
 
-        expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('manual distance (92.0 km)'), 'warning');
-    });
+        it('asks in miles and keeps them when told to', async () => {
+            const ask = vi.fn().mockResolvedValue('keep');
+            testDialogs.ManualMilesAddress = {open: ask};
+            const {result, mockUpdateAddress} = setupPartnerHook(manualJob(), true);
 
-    it('warns after an address change when the job is priced on manual miles', async () => {
-        testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
-        const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: true, jobNo: 'J-100'});
-        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job, true);
+            await act(async () => {
+                await result.current.handleEditDeliveryAddress();
+            });
 
-        await act(async () => {
-            await result.current.handleEditDeliveryAddress();
+            expect(ask).toHaveBeenCalledWith({jobNumber: 'J-100', miles: 92, unit: 'miles'});
+            expect(mockUpdateAddress).toHaveBeenCalled();
+            expect(jobDetailApi.setManualMiles).not.toHaveBeenCalled();
         });
 
-        expect(mockUpdateAddress).toHaveBeenCalled();
-        expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('manual miles (92.0)'), 'warning');
+        it('asks in kilometres for a non-US tenant', async () => {
+            const ask = vi.fn().mockResolvedValue('keep');
+            testDialogs.ManualMilesAddress = {open: ask};
+            const {result} = setupPartnerHook(manualJob());
+
+            await act(async () => {
+                await result.current.handleEditDeliveryAddress();
+            });
+
+            expect(ask).toHaveBeenCalledWith(expect.objectContaining({unit: 'km'}));
+        });
+
+        it('saves the address then reverts to calculated miles when told to look up again', async () => {
+            testDialogs.ManualMilesAddress = {open: vi.fn().mockResolvedValue('lookup')};
+            const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(manualJob(), true);
+
+            await act(async () => {
+                await result.current.handleEditDeliveryAddress();
+            });
+
+            expect(mockUpdateAddress).toHaveBeenCalled();
+            expect(jobDetailApi.setManualMiles).toHaveBeenCalledWith(100, null, expect.stringMatching(/^.{3,200}$/));
+            expect(mockUpdateAddress.mock.invocationCallOrder[0])
+                .toBeLessThan(vi.mocked(jobDetailApi.setManualMiles).mock.invocationCallOrder[0]);
+            expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('looked up again'), 'success');
+        });
+
+        it('does not ask or save anything when the address dialog is cancelled', async () => {
+            testDialogs.EditAddress = {open: vi.fn().mockResolvedValue(null)};
+            const ask = vi.fn();
+            testDialogs.ManualMilesAddress = {open: ask};
+            const {result, mockUpdateAddress} = setupPartnerHook(manualJob(), true);
+
+            await act(async () => {
+                await result.current.handleEditDeliveryAddress();
+            });
+
+            expect(ask).not.toHaveBeenCalled();
+            expect(mockUpdateAddress).not.toHaveBeenCalled();
+        });
+
+        it('tells the user when the look-up fails after the address was saved', async () => {
+            testDialogs.ManualMilesAddress = {open: vi.fn().mockResolvedValue('lookup')};
+            vi.mocked(jobDetailApi.setManualMiles).mockRejectedValueOnce(new Error('archived'));
+            const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(manualJob(), true);
+
+            await act(async () => {
+                await result.current.handleEditDeliveryAddress();
+            });
+
+            expect(mockUpdateAddress).toHaveBeenCalled();
+            expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('could not be looked up again'), 'error');
+        });
     });
 
-    it('does not warn after an address change when the miles are calculated', async () => {
+    it('does not ask after an address change when the miles are calculated', async () => {
         testDialogs.EditAddress = {open: vi.fn().mockResolvedValue({addressLine1: '1 Quay St'})};
+        const ask = vi.fn();
+        testDialogs.ManualMilesAddress = {open: ask};
         const job = createMockJob({isPartnerJob: false, distance: 92, distanceIsManual: false});
-        const {result, mockUpdateAddress, mockShowToast} = setupPartnerHook(job);
+        const {result, mockUpdateAddress} = setupPartnerHook(job);
 
         await act(async () => {
             await result.current.handleEditDeliveryAddress();
         });
 
         expect(mockUpdateAddress).toHaveBeenCalled();
-        expect(mockShowToast).not.toHaveBeenCalledWith(expect.stringContaining('manual miles'), 'warning');
+        expect(ask).not.toHaveBeenCalled();
     });
 
     it('handleEditPickupAddress on a partner job routes a JSON-encoded address and skips updateAddress', async () => {
