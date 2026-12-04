@@ -622,6 +622,11 @@ public partial class JobRepository(
     {
         await EnsureJobsVisibleAsync([jobId]);
         await EnsureCourierVisibleAsync(courierId);
+        if (await AllocationRules.RefusalAsync(Context, [jobId], courierId) is { } refusal)
+        {
+            throw new AllocationRefusedException(refusal);
+        }
+
         await Context.Procedures.DES_stpJob_AutoDespatchSelectedJobs_FSCourierIDAsync(jobId, courierId);
     }
 
@@ -1217,8 +1222,8 @@ public partial class JobRepository(
     /// <param name="isArchived">True if adding to an archived job.</param>
     /// <returns>The ID of the newly created pricing breakdown record.</returns>
     public Task<int> AddJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.ChildJobId, isArchived, viewModel.Reason,
-            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.ChildJobId, isArchived, viewModel.Reason,
+            () => AddJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<int> AddJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -1385,8 +1390,8 @@ public partial class JobRepository(
             .Where(p => p.PricingBreakdownId == chargeId && (p.JobId == jobId || p.ChildJobId == jobId));
 
     public Task<bool> UpdateJobPriceBreakdownAsync(ChargeViewModel viewModel, bool isArchived = false) =>
-        WithPricingReasonAsync(viewModel.PrebookJobId.HasValue ? null : viewModel.JobId, isArchived, viewModel.Reason,
-            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived));
+        WithPricingReasonAsync(viewModel.PrebookJobId ?? viewModel.JobId, isArchived, viewModel.Reason,
+            () => UpdateJobPriceBreakdownCoreAsync(viewModel, isArchived), prebook: viewModel.PrebookJobId.HasValue);
 
     private async Task<bool> UpdateJobPriceBreakdownCoreAsync(ChargeViewModel viewModel, bool isArchived)
     {
@@ -1462,10 +1467,14 @@ public partial class JobRepository(
     /// <param name="chargeId">The pricing breakdown ID to delete.</param>
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
-    public Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
-        string reason = null) =>
-        WithPricingReasonAsync(jobId, isArchived, reason,
-            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived));
+    public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
+        string reason = null)
+    {
+        var prebook = !isArchived && Context.CurrentBypassFilters && await Context.PricingBreakdowns.AnyAsync(p =>
+            p.PricingBreakdownId == chargeId && p.PrebookJobId == jobId && p.JobId == null && p.ChildJobId == null);
+        return await WithPricingReasonAsync(jobId, isArchived, reason,
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived), prebook);
+    }
 
     private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
     {
@@ -1572,6 +1581,11 @@ public partial class JobRepository(
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
 
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
+
             if (isArchived)
             {
                 await Context.TucJobArchives
@@ -1638,6 +1652,11 @@ public partial class JobRepository(
 
             var fullAddress = CombineAddressLines(address);
             var suburbId = await ResolveSuburbIdAsync(address);
+
+            if (!isArchived)
+            {
+                await PinRouteKeyBeforePointChangeAsync(request.JobId);
+            }
 
             if (isArchived)
             {
@@ -2462,6 +2481,42 @@ public partial class JobRepository(
                 .SetProperty(t => t.ReadTimestamp, readTimestamp)
                 .SetProperty(t => t.ReadByStaffId, staffId)) > 0;
 
+    private async Task<int> RepricePrebookWithReasonAsync(int prebookJobId, decimal newAmount, string reason)
+    {
+        var rowsChanged = 0;
+        var attempt = 0;
+        var strategy = Context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            if (attempt++ > 0)
+            {
+                foreach (var entry in Context.ChangeTracker.Entries<PrebookPricingReason>()
+                             .Where(e => e.State == EntityState.Added).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            var amountBefore = await GetPricingAmountAsync(prebookJobId, archived: false, prebook: true);
+            rowsChanged = await Context.TucJobBookings
+                .Where(j => j.UcbkId == prebookJobId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(j => j.RatedManually, true)
+                    .SetProperty(j => j.UcbkAmount, newAmount));
+            if (rowsChanged > 0 && !string.IsNullOrWhiteSpace(reason))
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), prebookJobId,
+                    "PricingChangeReason", FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(newAmount),
+                    reason);
+                await Context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        });
+        return rowsChanged;
+    }
+
     /// <summary>
     /// Manually reprices a job with a new total price.
     /// </summary>
@@ -2476,11 +2531,7 @@ public partial class JobRepository(
                     .Where(j => j.BulkJobId == data.JobId)
                     .ExecuteUpdateAsync(s => s.SetProperty(j => j.Amount, data.NewPrice)),
 
-                { IsPrebook: true } => await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, data.NewPrice)),
+                { IsPrebook: true } => await RepricePrebookWithReasonAsync(data.JobId, data.NewPrice, data.Reason),
 
                 _ => await RepriceRegularOrArchivedJobAsync(data)
             };
@@ -2524,11 +2575,7 @@ public partial class JobRepository(
 
             if (data.IsPrebook)
             {
-                var rowsChanged = await Context.TucJobBookings
-                    .Where(j => j.UcbkId == data.JobId)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.RatedManually, true)
-                        .SetProperty(j => j.UcbkAmount, totalAmount));
+                var rowsChanged = await RepricePrebookWithReasonAsync(data.JobId, totalAmount, data.Reason);
 
                 if (rowsChanged == 0)
                 {
@@ -2786,7 +2833,8 @@ public partial class JobRepository(
         });
     }
 
-    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change)
+    private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change,
+        bool prebook = false)
     {
         if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
         {
@@ -2808,22 +2856,42 @@ public partial class JobRepository(
             }
 
             await using var transaction = await Context.Database.BeginTransactionAsync();
-            var amountBefore = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var targetId = prebook ? await Context.GetEffectiveJobBookingIdAsync(jobId.Value) : jobId.Value;
+            if (targetId == 0)
+            {
+                targetId = jobId.Value;
+            }
+
+            var amountBefore = await GetPricingAmountAsync(targetId, archived, prebook);
             result = await change();
-            var amountAfter = await GetLiveOrArchivedAmountAsync(jobId.Value, archived);
+            var amountAfter = await GetPricingAmountAsync(targetId, archived, prebook);
             if ((result is bool applied && !applied) || (amountBefore is null && amountAfter is null))
             {
                 await transaction.CommitAsync();
                 return;
             }
 
-            StagePricingJourneyRow(jobId.Value, archived, "PricingChangeReason",
-                FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            if (prebook)
+            {
+                PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), targetId, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+            else
+            {
+                StagePricingJourneyRow(targetId, archived, "PricingChangeReason",
+                    FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(amountAfter), reason);
+            }
+
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
         });
         return result;
     }
+
+    private async Task<decimal?> GetPricingAmountAsync(int jobId, bool archived, bool prebook) =>
+        prebook
+            ? await Context.TucJobBookings.Where(j => j.UcbkId == jobId).Select(j => j.UcbkAmount).FirstOrDefaultAsync()
+            : await GetLiveOrArchivedAmountAsync(jobId, archived);
 
     private async Task<decimal?> GetLiveOrArchivedAmountAsync(int jobId, bool archived) =>
         archived
@@ -5150,6 +5218,37 @@ public partial class JobRepository(
     public new async Task<Dictionary<int, JobCurrentAmountInfo>> GetJobCurrentAmountsAsync(IReadOnlyList<int> jobIds)
         => await base.GetJobCurrentAmountsAsync(jobIds);
 
+    public async Task<Dictionary<int, BulkPriceTarget>> GetBulkPriceTargetsAsync(IReadOnlyList<int> jobIds)
+    {
+        if (jobIds is null or { Count: 0 })
+        {
+            return [];
+        }
+
+        var live = await Context.TucJobs
+            .Where(j => jobIds.Contains(j.UcjbId))
+            .Select(j => new BulkPriceTarget(j.UcjbId, j.UcjbNumber, j.UcjbAmount ?? 0, false, j.UcjbLocked == true))
+            .ToListAsync();
+        var result = live.ToDictionary(j => j.JobId);
+
+        var missing = jobIds.Where(id => !result.ContainsKey(id)).ToList();
+        if (missing.Count == 0)
+        {
+            return result;
+        }
+
+        var archived = await Context.TucJobArchives
+            .Where(j => missing.Contains(j.UcjbId))
+            .Select(j => new BulkPriceTarget(j.UcjbId, j.UcjbNumber, j.UcjbAmount ?? 0, true, j.UcjbLocked == 1 && j.UcjbInvoiceNo.HasValue))
+            .ToListAsync();
+        foreach (var job in archived)
+        {
+            result[job.JobId] = job;
+        }
+
+        return result;
+    }
+
     public async Task<Dictionary<int, DateTime?>> GetJobCompletionTimesAsync(IReadOnlyList<int> jobIds)
     {
         if (jobIds is null or { Count: 0 })
@@ -5523,7 +5622,8 @@ public partial class JobRepository(
                 j.UcjbJobDone,
                 j.UcjbVoid,
                 AgentName = j.Agent != null ? j.Agent.UcagName : null,
-                NetworkPartnerName = j.NpAgent != null ? j.NpAgent.UcagName : null
+                NetworkPartnerName = j.NpAgent != null ? j.NpAgent.UcagName : null,
+                OnClientDriverAgent = j.NpAgent != null && j.NpAgent.AgentKind == AgentKinds.ClientDriver
             })
             .ToListAsync();
 
@@ -5538,10 +5638,13 @@ public partial class JobRepository(
         Log.Information("RestoreJobsCore loaded {FoundCount} job(s) from TucJobs to evaluate for restore",
             jobs.Count);
 
-        var keepNetworkPartner = Context.CurrentIsNetworkPartner;
+        var callerIsAgentScoped = Context.CurrentIsAgentScoped;
 
         foreach (var job in jobs)
         {
+            // A client driver job keeps its agent whoever restores it, or it drops off the customer's own board.
+            var keepNetworkPartner = callerIsAgentScoped || job.OnClientDriverAgent;
+
             Log.Information(
                 "RestoreJobsCore evaluating job {JobId}: JobDone={JobDone}, Void={Void}, CourierId={CourierId}, DispId={DispId}, ParentId={ParentId}",
                 job.UcjbId, job.UcjbJobDone, job.UcjbVoid, job.UcjbCourierId, job.UcjbDispId, job.ParentId);
@@ -6146,6 +6249,14 @@ public partial class JobRepository(
             var trimmedCode = d.CourierCode.Trim();
             if (courierLookup.TryGetValue(trimmedCode, out var courierId))
             {
+                bool isArchived = match is TucJobArchive;
+                var refusal = await AllocationRules.RefusalAsync(Context, [d.Id], courierId, isArchived);
+                if (refusal is not null)
+                {
+                    Log.Warning("Courier {CourierCode} not set on job {DId}: {Refusal}", trimmedCode, d.Id, refusal);
+                    continue;
+                }
+
                 match.UcjbCourierId = courierId;
                 Log.Information("Job {DId} courier updated to {CourierCode} (ID: {CourierId})",
                     d.Id, trimmedCode, courierId);
@@ -7053,8 +7164,13 @@ public partial class JobRepository(
         }
     }
 
-    private async Task<int> AssignCourierToJobsAsync(IEnumerable<int> jobIds, int courierId)
+    private async Task<int> AssignCourierToJobsAsync(IReadOnlyCollection<int> jobIds, int courierId)
     {
+        if (await AllocationRules.RefusalAsync(Context, jobIds, courierId) is { } refusal)
+        {
+            throw new AllocationRefusedException(refusal);
+        }
+
         var tenantTime = _clock.TenantNow;
         var dispatcherStaffId = _infoService.GetStaffId();
 

@@ -33,6 +33,17 @@ public interface IPricingPermissionService
     Task<bool> CanExportPricingAsync();
 
     /// <summary>
+    /// Checks if the current user may pull the internal copy of a report (change log and reasons).
+    /// Staff only (Tenant or DF Admin client type).
+    /// </summary>
+    Task<bool> CanExportInternalPricingAsync();
+
+    /// <summary>
+    /// Checks that every client the caller asked a report for is one they may see. Staff may ask for any client.
+    /// A customer contact may only name clients they have access to; naming none is allowed (the job filters scope it).
+    /// </summary>
+    Task<bool> CanReportOnClientsAsync(IReadOnlyCollection<int> clientIds);
+    /// <summary>
     /// Validates that the current user has access to a specific job.
     /// Throws UnauthorizedAccessException if access is denied.
     /// </summary>

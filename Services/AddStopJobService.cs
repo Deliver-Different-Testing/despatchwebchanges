@@ -16,13 +16,12 @@ public sealed class AddStopJobService(
     IJobQueryRepository queryRepository,
     IJobCommandRepository commandRepository,
     ITenantInfoService infoService,
-    ITenantClock clock) : IAddStopJobService
+    ITenantClock clock,
+    IAddressLookupService addressLookupService,
+    ILinkedStopMilesService linkedStopMilesService) : IAddStopJobService
 {
-    private const decimal ExtraStopAmount = 20m;
-    private const decimal ExtraStopCourierPayment = 10m;
     private const int AirportSuburbId = 152;
     private const int JobRelationshipTypeId = 13;
-    private const decimal ExtraStopFuel = 0m;
 
     /// <summary>
     /// Creates a new stop job as a child of an existing live job.
@@ -44,9 +43,10 @@ public sealed class AddStopJobService(
             var extras = request.PickUpAddress?.ShipmentDetails ?? request.DeliveryAddress?.ShipmentDetails;
             ArgumentNullException.ThrowIfNull(extras);
             var tenantId = infoService.GetCurrentTenantId();
+            var stopCharge = StopChargeCalculator.Compute(await queryRepository.GetStopChargeBasisAsync(parentId));
 
             // Create stop job via stored procedure
-            var stopInput = BuildStopJobInputModel(job, newStopJobNumber, request, extras);
+            var stopInput = BuildStopJobInputModel(job, newStopJobNumber, request, extras, stopCharge);
             var stopResult = await commandRepository.CreateMinimalTucJobAsync(stopInput);
             if (!stopResult.Success || !stopResult.JobId.HasValue)
             {
@@ -104,8 +104,9 @@ public sealed class AddStopJobService(
             newStopJob.JobRelationshipTypeId = JobRelationshipTypeId;
             newStopJob.Dgdocument = job.Dgdocument;
             newStopJob.RawAmount = await CalculateRawAmountAsync(job);
-            newStopJob.CourierPayment = ExtraStopCourierPayment;
-            newStopJob.CourierFuel = ExtraStopFuel;
+            newStopJob.CourierPayment = stopCharge.CourierPayment;
+            newStopJob.CourierFuel = stopCharge.CourierFuel;
+            newStopJob.FuelSurchargeAmount = stopCharge.FuelCharge;
             newStopJob.ShopId = job.ShopId;
             newStopJob.ShopRef1 = CleanShopRef(job.ShopRef1);
             newStopJob.ShopRef2 = CleanShopRef(job.ShopRef2);
@@ -139,8 +140,9 @@ public sealed class AddStopJobService(
             newStopJob.DeliveryAddressLine5 = request.DeliveryAddress?.AddressLine5 ?? job.DeliveryAddressLine5;
             newStopJob.DeliveryAddressLine6 = request.DeliveryAddress?.AddressLine6 ?? job.DeliveryAddressLine6;
             newStopJob.DeliveryAddressLine7 = request.DeliveryAddress?.AddressLine7 ?? job.DeliveryAddressLine7;
-            newStopJob.DeliveryLatitude = job.DeliveryLatitude;
-            newStopJob.DeliveryLongitude = job.DeliveryLongitude;
+            var (deliveryLatitude, deliveryLongitude) = await ResolveDeliveryCoordinatesAsync(request.DeliveryAddress, job);
+            newStopJob.DeliveryLatitude = deliveryLatitude;
+            newStopJob.DeliveryLongitude = deliveryLongitude;
 
             await commandRepository.SaveChangesAsync();
 
@@ -151,8 +153,10 @@ public sealed class AddStopJobService(
             var currentDate = clock.TenantNow;
 
             // Pricing Breakdown
-            var pricingBreakdown = CreatePricingBreakdown(newStopJob.UcjbId);
-            await commandRepository.AddEntityAsync(pricingBreakdown);
+            foreach (var line in CreatePricingBreakdown(newStopJob.UcjbId, stopCharge))
+            {
+                await commandRepository.AddEntityAsync(line);
+            }
 
             // Add note
             if (!string.IsNullOrEmpty(extras.JobNotes))
@@ -164,10 +168,13 @@ public sealed class AddStopJobService(
             // Save changes to a database
             await commandRepository.SaveChangesAsync();
 
+            await RecalculateStopMilesWithoutFailingAsync(parentId, newStopJob.UcjbId);
+
             Log.Information(
-                "AddStopCharge Tenant={Tenant} ParentJobId={ParentJobId} StopJobId={StopJobId} ClientId={ClientId} SpeedId={SpeedId} ChargedAmount={ChargedAmount} ChargedCourierPayment={ChargedCourierPayment}",
+                "AddStopCharge Tenant={Tenant} ParentJobId={ParentJobId} StopJobId={StopJobId} ClientId={ClientId} SpeedId={SpeedId} ChargedAmount={ChargedAmount} ChargedCourierPayment={ChargedCourierPayment} ChargeSource={ChargeSource}",
                 tenantId, parentId, newStopJob.UcjbId, job.UcjbClientId, job.UcjbSpeed,
-                ExtraStopAmount, ExtraStopCourierPayment);
+                stopCharge.Charge, stopCharge.CourierPayment,
+                stopCharge.FromSet ? $"extra charge set {stopCharge.ExtraChargeId}" : "no extra charge set, fallback");
 
             return newStopJob.UcjbId;
         }
@@ -178,6 +185,35 @@ public sealed class AddStopJobService(
                     nameof(AddStopInsertJobAsync)));
             throw;
         }
+    }
+
+    private async Task<(decimal? Latitude, decimal? Longitude)> ResolveDeliveryCoordinatesAsync(
+        EditAddressDialogViewModel address, TucJob parent)
+    {
+        if (address?.Latitude is not null && address.Longitude is not null
+            && address.Latitude != 0 && address.Longitude != 0)
+        {
+            return (address.Latitude, address.Longitude);
+        }
+
+        var text = address?.FullAddress;
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            try
+            {
+                var position = await addressLookupService.GeocodeAddressAsync(text);
+                if (position is not null)
+                {
+                    return ((decimal)position.Lat, (decimal)position.Lng);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning(e, "AddStopGeocode failed for parent job {ParentJobId}; using the parent's delivery coordinates", parent.UcjbId);
+            }
+        }
+
+        return (parent.DeliveryLatitude, parent.DeliveryLongitude);
     }
 
     /// <summary>
@@ -204,17 +240,30 @@ public sealed class AddStopJobService(
         throw new InvalidOperationException("Unable to generate unique job number - all suffixes exhausted");
     }
 
+    private async Task RecalculateStopMilesWithoutFailingAsync(int parentId, int stopJobId)
+    {
+        try
+        {
+            await linkedStopMilesService.RecalculateAsync(parentId);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Linked stop miles were not stored for stop {StopJobId} of job {ParentId}", stopJobId, parentId);
+        }
+    }
+
     private CreateMinimalTucJobInputModel BuildStopJobInputModel(
         TucJob job,
         string newStopJobNumber,
         AddStopRequest request,
-        ShipmentDetails extras) =>
+        ShipmentDetails extras,
+        StopCharge stopCharge) =>
         new()
         {
             JobNumber = newStopJobNumber,
             ClientId = job.UcjbClientId ?? 0,
             SpeedId = job.UcjbSpeed ?? 0,
-            Amount = ExtraStopAmount,
+            Amount = stopCharge.ChargeExcludingFuel,
             FromAddress = new AddressViewModel
             {
                 AddressLine1 = request.PickUpAddress?.AddressLine1 ?? job.PickupAddressLine1,
@@ -300,15 +349,15 @@ public sealed class AddStopJobService(
     /// <summary>
     /// Creates a pricing breakdown for a live job stop.
     /// </summary>
-    private static PricingBreakdown CreatePricingBreakdown(int stopJobId) =>
-        new()
+    private static IEnumerable<PricingBreakdown> CreatePricingBreakdown(int stopJobId, StopCharge stopCharge) =>
+        stopCharge.Lines.Select(line => new PricingBreakdown
         {
             JobId = stopJobId,
-            ChargeAmount = ExtraStopAmount,
-            CostAmount = ExtraStopCourierPayment,
-            Total = ExtraStopAmount - ExtraStopCourierPayment,
-            ChargeName = "Extra Stop"
-        };
+            ChargeAmount = line.Charge,
+            CostAmount = line.Cost,
+            Total = line.Charge - line.Cost,
+            ChargeName = line.Name
+        });
 
     /// <summary>
     /// Creates package entities for the stop job based on the shipment details quantity.

@@ -357,7 +357,7 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsNoJourneyRow()
+    public async Task AddJobPriceBreakdownAsync_PrebookWithReason_RecordsThePrebookReason()
     {
         _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -366,6 +366,59 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
             new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200, Reason = "Overnight stay" });
 
         Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal(200, row.PrebookJobId);
+        Assert.Equal("Overnight stay", row.Reason);
+    }
+
+    [Fact]
+    public async Task AddJobPriceBreakdownAsync_SplitChildPrebookWithReason_RecordsTheReasonAgainstTheParentBooking()
+    {
+        var parent = CreatePrebookJob(200, "PREBOOK001");
+        var child = CreatePrebookJob(201, "PREBOOK001A");
+        child.BookingParentId = 200;
+        _context.TucJobBookings.AddRange(parent, child);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 201, Reason = "Overnight stay" });
+
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal(200, row.PrebookJobId);
+        Assert.Equal(await _context.TucJobBookings.Where(b => b.UcbkId == 200).Select(b => b.UcbkAmount).SingleAsync(
+            TestContext.Current.CancellationToken), decimal.Parse(row.NewValue!, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_PrebookChargeWithReason_RecordsThePrebookReason()
+    {
+        _context.TucJobBookings.Add(CreatePrebookJob(200, "PREBOOK001"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = CreateRepository();
+        var chargeId = await repository.AddJobPriceBreakdownAsync(
+            new ChargeViewModel { Name = "Hotel", Amount = 50m, PrebookJobId = 200 });
+
+        await repository.DeleteJobPriceBreakdownAsync(chargeId, 200, isArchived: false, reason: "Entered twice");
+
+        Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
+        Assert.Equal("Entered twice", Assert.Single(_context.PrebookPricingReasons).Reason);
+    }
+
+    [Fact]
+    public async Task SimpleRepriceJobManualAsync_PrebookWithReason_RecordsThePrebookReason()
+    {
+        var booking = CreatePrebookJob(200, "PREBOOK001");
+        booking.UcbkAmount = 80m;
+        _context.TucJobBookings.Add(booking);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().SimpleRepriceJobManualAsync(
+            new SimpleRepriceJobModel { JobId = 200, IsPrebook = true, NewPrice = 95m, Reason = "Agreed with client" });
+
+        var row = Assert.Single(_context.PrebookPricingReasons);
+        Assert.Equal("80.00", row.OldValue);
+        Assert.Equal("95.00", row.NewValue);
+        Assert.Equal("Agreed with client", row.Reason);
     }
 
     [Fact]

@@ -34,6 +34,8 @@ public class AgentReadControllerTests : IAsyncDisposable
     private readonly RsaSecurityKey _hubKey = AgentHubTestServerSupport.NewHubKey();
     private readonly IAgentJobSearchService _search = Substitute.For<IAgentJobSearchService>();
     private readonly IAgentJobStoryService _story = Substitute.For<IAgentJobStoryService>();
+    private readonly IAgentPriceExplainService _price = Substitute.For<IAgentPriceExplainService>();
+    private readonly IAgentPriceUploadPlanService _plan = Substitute.For<IAgentPriceUploadPlanService>();
     private WebApplication? _app;
 
     private sealed class GroupEnricher : IAgentClaimsEnricher
@@ -65,6 +67,8 @@ public class AgentReadControllerTests : IAsyncDisposable
         builder.Services.Replace(ServiceDescriptor.Singleton<IAgentCapabilitySource>(new FixedAgentCapabilities(capabilities.ToHashSet())));
         builder.Services.AddSingleton(_search);
         builder.Services.AddSingleton(_story);
+        builder.Services.AddSingleton(_price);
+        builder.Services.AddSingleton(_plan);
         AgentHubTestServerSupport.TrustHubKey(builder.Services, _hubKey, Hub);
         _app = await AgentHubTestServerSupport.StartAgentAppAsync(builder, typeof(AgentReadController).Assembly);
         return _app.GetTestClient();
@@ -182,6 +186,136 @@ public class AgentReadControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         await _search.DidNotReceiveWithAnyArgs().SearchAsync(default!, default);
+    }
+
+    private void PriceReturns() =>
+        _price.GetAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(JsonNode.Parse(
+            """
+            { "found": true, "job": { "number": "KT1", "client": "Acme Ltd", "status": "Completed" },
+              "money": { "amount": 309.06, "headerVsLinesGap": 61.81 },
+              "chargeLines": { "current": [ { "name": "Base", "amount": 247.25 } ] },
+              "accessorialCharges": [ { "name": "Lift Gate Delivery", "calculatedAmount": 25 } ] }
+            """)!.AsObject()));
+
+    [Fact]
+    public async Task PriceExplain_WithoutItsToolVerb_IsRefused()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolJobSearch), "/Agent/Read/price-explain?job=KT1", Token());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await _price.DidNotReceiveWithAnyArgs().GetAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task PriceExplain_WithOnlyTheToolVerb_WithholdsTheMoneyAndLines_AndNamesThemUnderRedacted()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolPriceExplain), "/Agent/Read/price-explain?job=KT1", Token());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        Assert.False(body.ContainsKey("money"));
+        Assert.False(body.ContainsKey("chargeLines"));
+        Assert.False(body.ContainsKey("accessorialCharges"));
+        Assert.Equal("Acme Ltd", (string?)body["job"]!["untrusted_text"]!["client"]);
+        Assert.Contains("agent-see-costs", body["redacted"]!.AsArray().Select(r => (string)r!["class"]!));
+    }
+
+    [Fact]
+    public async Task PriceExplain_WithTheCostsClass_KeepsTheMoney()
+    {
+        PriceReturns();
+        var response = await Send(await Server(AgentCapabilities.ToolPriceExplain, AgentCapabilities.SeeCosts), "/Agent/Read/price-explain?job=KT1", Token());
+
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        Assert.Equal(309.06m, (decimal)body["money"]!["amount"]!);
+        Assert.Equal(61.81m, (decimal)body["money"]!["headerVsLinesGap"]!);
+        Assert.NotNull(body["chargeLines"]);
+    }
+
+    [Fact]
+    public async Task PriceExplain_QueryParameters_AreBoundByTheirSnakeCaseNames()
+    {
+        PriceReturns();
+        await Send(await Server(AgentCapabilities.ToolPriceExplain), "/Agent/Read/price-explain?job_id=701201&depth=lines", Token());
+
+        await _price.Received(1).GetAsync(null, 701201, "lines", Arg.Any<CancellationToken>());
+    }
+
+    private const string PlanBody = """{"pricingMode":"gross","rows":[{"jobNo":"KT1","amount":12.5}]}""";
+
+    private void PlanReturns() =>
+        _plan.PlanAsync(default, default).ReturnsForAnyArgs(Task.FromResult(JsonNode.Parse(
+            """
+            { "applied": false, "mode": "gross", "summary": { "rows": 1, "amountsWouldChange": 1, "netAmountDifference": 2.5 },
+              "rows": [ { "row": 1, "reference": "KT1", "status": "previewed", "amountVerdict": "would_change", "currentAmount": 10, "proposedAmount": 12.5, "amountDifference": 2.5 } ] }
+            """)!.AsObject()));
+
+    private static async Task<HttpResponseMessage> Post(HttpClient client, string body, string bearer)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/Agent/Read/price-upload-plan") { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task PriceUploadPlan_WithoutItsToolVerb_IsRefused()
+    {
+        PlanReturns();
+        var response = await Post(await Server(AgentCapabilities.ToolJobSearch), PlanBody, Token());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await _plan.DidNotReceiveWithAnyArgs().PlanAsync(default, default);
+    }
+
+    [Fact]
+    public async Task PriceUploadPlan_BindsTheBody_AndWithoutCostsOmitsTheAmounts()
+    {
+        PlanReturns();
+        var response = await Post(await Server(AgentCapabilities.ToolPriceUploadPlan), PlanBody, Token());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await _plan.Received(1).PlanAsync(
+            Arg.Is<PriceUploadPlanRequest>(r => r.PricingMode == "gross" && r.Rows!.Count == 1 && r.Rows[0].JobNo == "KT1" && r.Rows[0].Amount == 12.5m),
+            Arg.Any<CancellationToken>());
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        Assert.False((bool)body["applied"]!);
+        var row = body["rows"]![0]!;
+        Assert.Null(row["currentAmount"]);
+        Assert.Null(row["proposedAmount"]);
+        Assert.Equal("KT1", (string?)row["untrusted_text"]!["reference"]);
+        Assert.Contains("agent-see-costs", body["redacted"]!.AsArray().Select(r => (string)r!["class"]!));
+    }
+
+    [Fact]
+    public async Task PriceUploadPlan_WithTheCostsClass_KeepsTheAmounts()
+    {
+        PlanReturns();
+        var response = await Post(await Server(AgentCapabilities.ToolPriceUploadPlan, AgentCapabilities.SeeCosts), PlanBody, Token());
+
+        var row = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["rows"]![0]!;
+        Assert.Equal(12.5m, (decimal)row["proposedAmount"]!);
+        Assert.Equal(2.5m, (decimal)row["amountDifference"]!);
+    }
+
+    [Fact]
+    public async Task PriceUploadPlan_TooManyRows_Is400WithTheMessage()
+    {
+        _plan.PlanAsync(default, default).ReturnsForAnyArgs<JsonObject>(_ => throw new AgentReadException("At most 500 rows at once"));
+        var response = await Post(await Server(AgentCapabilities.ToolPriceUploadPlan), PlanBody, Token());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("500", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ThePriceUploadPlanRoute_IsPostOnly()
+    {
+        var response = await Send(await Server(AgentCapabilities.ToolPriceUploadPlan), "/Agent/Read/price-upload-plan", Token());
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        await _plan.DidNotReceiveWithAnyArgs().PlanAsync(default, default);
     }
 
     public async ValueTask DisposeAsync()

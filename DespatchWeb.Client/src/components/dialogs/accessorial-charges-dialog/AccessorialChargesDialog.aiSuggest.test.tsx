@@ -83,6 +83,9 @@ describe('AccessorialChargesDialog — Auto-Mate suggest', () => {
         renderDialog();
         await userEvent.click(await screen.findByRole('button', {name: /suggest charges/i}));
         await userEvent.click(await screen.findByRole('button', {name: /add selected charges/i}));
+        const reasonPrompt = await screen.findByRole('dialog', {name: 'Reason for adding'});
+        await userEvent.type(within(reasonPrompt).getByLabelText(/reason/i), 'Customer agreed price');
+        await userEvent.click(within(reasonPrompt).getByRole('button', {name: 'Add'}));
 
         expect(mockRecordOutcome).toHaveBeenCalledWith({jobId: 123, suggestedChargeIds: [5], acceptedChargeIds: [5]});
     });

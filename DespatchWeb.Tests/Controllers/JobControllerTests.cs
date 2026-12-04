@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Reflection;
 using DespatchWeb.Controllers;
 using DespatchWeb.Enums;
@@ -33,6 +33,7 @@ public class JobControllerTests : IDisposable
     private readonly IAccessorialChargeRepository _accessorialChargeRepositoryMock = Substitute.For<IAccessorialChargeRepository>();
     private readonly ISwapPodService _swapPodServiceMock = Substitute.For<ISwapPodService>();
     private readonly IScopeProvider _scopeProviderMock = Substitute.For<IScopeProvider>();
+    private readonly ILinkedStopMilesService _linkedStopMilesServiceMock = Substitute.For<ILinkedStopMilesService>();
     private readonly HttpClient _httpClient = new();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly IJobPhotoService _jobPhotoServiceMock = Substitute.For<IJobPhotoService>();
@@ -80,6 +81,7 @@ public class JobControllerTests : IDisposable
         _pricingPermissionServiceMock.CanBulkUpdatePricesAsync().Returns(true);
         _pricingPermissionServiceMock.CanModifyPriceBreakdownAsync().Returns(true);
         _pricingPermissionServiceMock.CanExportPricingAsync().Returns(true);
+        _pricingPermissionServiceMock.CanReportOnClientsAsync(Arg.Any<IReadOnlyCollection<int>>()).Returns(true);
         _pricingPermissionServiceMock.CanUsePricingModeAsync(Arg.Any<string>()).Returns(true);
         _pricingPermissionServiceMock.ValidateJobAccessAsync(Arg.Any<int>()).Returns(Task.CompletedTask);
         _pricingPermissionServiceMock.ValidateJobsAccessAsync(Arg.Any<IReadOnlyList<int>>()).Returns([]);
@@ -127,12 +129,27 @@ public class JobControllerTests : IDisposable
             _arrivalWaitRerateServiceMock,
             _accessorialChargeRepositoryMock,
             _swapPodServiceMock,
-            _scopeProviderMock);
+            _scopeProviderMock,
+            _linkedStopMilesServiceMock);
     }
 
     /// <summary>
     /// Creates a controller with HttpContext configured for split job tests.
     /// </summary>
+    [Theory]
+    [InlineData(0.125, 0.13)]
+    [InlineData(92.5, 92.5)]
+    public async Task SetManualMiles_RoundsHalfAwayFromZeroToTwoDecimals(double entered, double expected)
+    {
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(true);
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(7).Returns(false);
+
+        await CreateController().SetManualMiles(new SetManualMilesModel { JobId = 7, Miles = (decimal)entered, Reason = "Customer agreed route" });
+
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(7, (decimal)expected, "Customer agreed route");
+    }
+
     private JobController CreateControllerForSplitJob()
     {
         var controller = CreateController();
@@ -489,6 +506,44 @@ public class JobControllerTests : IDisposable
             Assert.Equal(2, breakdown.Count);
             Assert.Equal("Base Rate", breakdown[0].Name);
         }
+    }
+
+    [Fact]
+    public async Task GetLinkedStops_ReturnsTheStopsForTheJob()
+    {
+        var stops = new List<LinkedStopDto> { new() { StopNumber = 1, JobId = 2, JobNumber = "J-1" } };
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, true).Returns(stops);
+
+        var result = await CreateController().GetLinkedStops(1, isArchived: true);
+
+        var json = Assert.IsType<JsonResult>(result);
+        Assert.Same(stops, json.Value);
+    }
+
+    [Fact]
+    public async Task GetLinkedStops_ReadsTheStoredMilesWithoutMeasuringAgain()
+    {
+        var stops = new List<LinkedStopDto>
+        {
+            new() { StopNumber = 1, JobId = 2, JobNumber = "J-2", DeliveryLatitude = 2m, DeliveryLongitude = 2m, MilesAdded = 12 }
+        };
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns(stops);
+
+        await CreateController().GetLinkedStops(1);
+
+        Assert.Equal(12, stops[0].MilesAdded);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs()
+            .GetRoadDistanceUnroundedMilesAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task GetLinkedStops_WhenTheLookupFails_Returns500()
+    {
+        _jobQueryRepositoryMock.GetLinkedStopsAsync(1, false).Returns<IReadOnlyList<LinkedStopDto>>(_ => throw new InvalidOperationException("boom"));
+
+        var result = await CreateController().GetLinkedStops(1);
+
+        Assert.Equal(500, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]
@@ -1276,6 +1331,20 @@ public class JobControllerTests : IDisposable
 
         // Assert
         Assert.IsType<OkResult>(result);
+    }
+
+    [Fact]
+    public async Task Void_ChildJob_RecalculatesTheParentsStopMiles()
+    {
+        var request = new VoidJobRequest { JobId = 2, VoidSingleJobOnly = true, SelectedJobIds = [2] };
+        _jobQueryRepositoryMock.GetJobParentIdAsync(2).Returns(1);
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(1)
+            .Returns(new JobRatingDetailsDto { JobId = 1, IsManuallyRated = true });
+
+        await CreateController().Void(request);
+
+        await _linkedStopMilesServiceMock.Received(1).RecalculateAsync(1);
     }
 
     [Fact]
@@ -2881,6 +2950,83 @@ public class JobControllerTests : IDisposable
         Assert.IsType<ForbidResult>(result);
         await _jobReportServiceMock.DidNotReceive().GenerateClientJobsReportCsvAsync(Arg.Any<ClientJobsReportRequest>());
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("DailyCharge")]
+    public async Task PriceDetailReportDownload_ClientTheCallerCannotSee_ReturnsForbid(string layout)
+    {
+        _pricingPermissionServiceMock.CanReportOnClientsAsync(Arg.Any<IReadOnlyCollection<int>>()).Returns(false);
+        var request = new PriceDetailReportRequest
+        {
+            FromDate = DateTimeOffset.Now.AddDays(-7),
+            ToDate = DateTimeOffset.Now,
+            ClientIds = [9],
+            Layout = layout
+        };
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        Assert.IsType<ForbidResult>(result);
+        await _priceReportServiceMock.DidNotReceive()
+            .GeneratePriceDetailReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+        await _priceReportServiceMock.DidNotReceive()
+            .GenerateDailyChargeReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
+    [Fact]
+    public async Task PriceDetailReportDownload_DailyChargeInternalCopy_CallerWithoutInternalPricing_ReturnsForbid()
+    {
+        _pricingPermissionServiceMock.CanExportInternalPricingAsync().Returns(false);
+        var request = DailyChargeRequest("Internal");
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        Assert.IsType<ForbidResult>(result);
+        await _priceReportServiceMock.DidNotReceive()
+            .GenerateDailyChargeReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Internal", true)]
+    [InlineData("Customer", false)]
+    [InlineData(null, false)]
+    public async Task PriceDetailReportDownload_DailyChargeCopy_ReturnsTheDailyChargeFile(string copy,
+        bool needsInternalPricing)
+    {
+        _pricingPermissionServiceMock.CanExportInternalPricingAsync().Returns(needsInternalPricing);
+        var request = DailyChargeRequest(copy);
+        _priceReportServiceMock.GenerateDailyChargeReportAsync(request, Arg.Any<CancellationToken>())
+            .Returns((new byte[] { 1, 2, 3 }, "daily_charges.xlsx", "application/vnd.ms-excel"));
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        var file = Assert.IsType<FileContentResult>(result);
+        Assert.Equal("daily_charges.xlsx", file.FileDownloadName);
+        await _priceReportServiceMock.DidNotReceive()
+            .GeneratePriceDetailReportAsync(Arg.Any<PriceDetailReportRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PriceDetailReportDownload_DailyChargeWithoutExactlyOneClient_ReturnsBadRequest()
+    {
+        var request = DailyChargeRequest("Customer");
+        _priceReportServiceMock.GenerateDailyChargeReportAsync(request, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<(byte[], string, string)>(new ArgumentException("Pick exactly one client.")));
+
+        var result = await CreateController().PriceDetailReportDownload(request);
+
+        var bad = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal("Pick exactly one client.", bad.Value);
+    }
+
+    private static PriceDetailReportRequest DailyChargeRequest(string copy) => new()
+    {
+        FromDate = DateTimeOffset.Now.AddDays(-1),
+        ToDate = DateTimeOffset.Now,
+        ClientIds = [9],
+        Layout = "DailyCharge",
+        Copy = copy
+    };
 
     [Fact]
     public async Task PriceDetailReportDownload_ValidRequest_ReturnsFile()
@@ -5043,5 +5189,300 @@ public class JobControllerTests : IDisposable
         var result = await CreateController().UpdateRecurringJob(3, JobProperty.ClientID, "10");
 
         Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    private static SetManualMilesModel ManualMiles(decimal? miles = 12.346m, string? reason = "Driver took the highway") =>
+        new() { JobId = 42, Miles = miles, Reason = reason };
+
+    [Fact]
+    public async Task SetManualMiles_ValidRequest_RoundsTheMilesSavesWithTheTrimmedReasonAndRerates()
+    {
+        var details = new JobRatingDetailsDto();
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(42).Returns(details);
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>
+            {
+                [42] = new() { JobId = 42, Amount = 55m, RatedManually = true }
+            });
+
+        var result = await CreateController().SetManualMiles(ManualMiles(reason: "  Driver took the highway  "));
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equal("{ rate = 55, priceLocked = True }", ok.Value!.ToString());
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _jobQueryRepositoryMock.Received(1).GetJobDetailsForRatingAsync(42);
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(details);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NullMiles_ClearsTheManualMilesAndRerates()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
+
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: null));
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, null, "Driver took the highway");
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+    }
+
+    [Fact]
+    public async Task SetManualMiles_MissingReason_ReturnsBadRequestAndChangesNothing()
+    {
+        var result = await CreateController().SetManualMiles(ManualMiles(reason: " "));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_UserCannotModifyPrices_ReturnsForbiddenAndChangesNothing()
+    {
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NonUsTenant_SavesTheDistanceAndRatesThroughTheNzPath()
+    {
+        var details = new JobRatingDetailsDtoNz();
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingNzAsync(42, false).Returns(details);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, 12.35m, "Driver took the highway");
+        await _rateJobServiceMock.Received(1).RateJobNzAsync(details);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Theory]
+    [InlineData(true, "You do not have permission to change job miles")]
+    [InlineData(false, "You do not have permission to change job km")]
+    public async Task SetManualMiles_Forbidden_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _pricingPermissionServiceMock.CanModifyPricesAsync().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<ObjectResult>(result).Value);
+    }
+
+    [Theory]
+    [InlineData(true, "Miles can't be changed on an archived job")]
+    [InlineData(false, "Km can't be changed on an archived job")]
+    public async Task SetManualMiles_ArchivedJob_NamesTheTenantsDistanceUnit(bool isUs, string expected)
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(isUs);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(true);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(expected, Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NonUsTenantOutOfRange_NamesKmInTheMessage()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: 10001m));
+
+        Assert.Equal("Km must be between 0 and 10000", Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_ArchivedJob_ReturnsBadRequestAndChangesNothing()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(true);
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NoAccessToTheJob_ReturnsForbiddenAndChangesNothing()
+    {
+        _pricingPermissionServiceMock.ValidateJobAccessAsync(42).ThrowsAsync(new UnauthorizedAccessException("no"));
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_RepositoryRejectsTheJob_ReturnsBadRequestAndDoesNotRerate()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobCommandRepositoryMock.SetManualMilesAsync(42, Arg.Any<decimal?>(), Arg.Any<string>())
+            .ThrowsAsync(new InvalidOperationException("Miles on a split leg come from the split"));
+
+        var result = await CreateController().SetManualMiles(ManualMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _rateJobServiceMock.DidNotReceiveWithAnyArgs().RateJobUsAsync(null!);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_NegativeMiles_ReturnsBadRequestAndChangesNothing()
+    {
+        var result = await CreateController().SetManualMiles(ManualMiles(miles: -1m));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetManualMilesAsync(default, default, default!);
+    }
+
+    private static SetStopMilesModel StopMiles(decimal? miles = 7.456m, bool forDriverPay = false, string? reason = "Stop was off route") =>
+        new() { JobId = 43, Miles = miles, ForDriverPay = forDriverPay, Reason = reason };
+
+    [Fact]
+    public async Task SetStopMiles_BilledMiles_RoundsSavesWithTheTrimmedReasonAndRepricesTheStop()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, 7.46m, false, "Stop stayed off route").Returns(40);
+
+        var result = await CreateController().SetStopMiles(StopMiles(reason: "  Stop stayed off route "));
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetStopMilesAsync(43, 7.46m, false, "Stop stayed off route");
+        await _linkedStopMilesServiceMock.Received(1).RepriceStopAsync(40, 43);
+        await _linkedStopMilesServiceMock.DidNotReceiveWithAnyArgs().RecalculateAsync(default);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_NonUsTenant_SavesAndRepricesTheStopInTheTenantsUnit()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, 7.46m, false, "Stop was off route").Returns(40);
+
+        var result = await CreateController().SetStopMiles(StopMiles());
+
+        Assert.IsType<OkObjectResult>(result);
+        await _linkedStopMilesServiceMock.Received(1).RepriceStopAsync(40, 43);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_DriverPayOnly_PassesTheDriverPayFlagAndRepricesTheStop()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, 3m, true, Arg.Any<string>()).Returns(40);
+
+        var result = await CreateController().SetStopMiles(StopMiles(miles: 3m, forDriverPay: true));
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetStopMilesAsync(43, 3m, true, "Stop was off route");
+        await _linkedStopMilesServiceMock.Received(1).RepriceStopAsync(40, 43);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_RevertBilledMiles_RecalculatesTheFamilyDefaults()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, null, false, Arg.Any<string>()).Returns(40);
+
+        await CreateController().SetStopMiles(StopMiles(miles: null));
+
+        await _linkedStopMilesServiceMock.Received(1).RecalculateAsync(40);
+        await _linkedStopMilesServiceMock.DidNotReceiveWithAnyArgs().RepriceStopAsync(default, default);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_RevertDriverPayMiles_RepricesOnlyTheStop()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, null, true, Arg.Any<string>()).Returns(40);
+
+        await CreateController().SetStopMiles(StopMiles(miles: null, forDriverPay: true));
+
+        await _linkedStopMilesServiceMock.Received(1).RepriceStopAsync(40, 43);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("ab")]
+    public async Task SetStopMiles_InvalidReason_ReturnsBadRequestAndChangesNothing(string? reason)
+    {
+        var result = await CreateController().SetStopMiles(StopMiles(reason: reason));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetStopMilesAsync(default, default, default, default!);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10001)]
+    public async Task SetStopMiles_MilesOutOfBounds_ReturnsBadRequestAndChangesNothing(int miles)
+    {
+        var result = await CreateController().SetStopMiles(StopMiles(miles: miles));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetStopMilesAsync(default, default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_ArchivedJob_ReturnsBadRequestAndChangesNothing()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(true);
+
+        var result = await CreateController().SetStopMiles(StopMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetStopMilesAsync(default, default, default, default!);
+        await _linkedStopMilesServiceMock.DidNotReceiveWithAnyArgs().RepriceStopAsync(default, default);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_NoAccessToTheJob_ReturnsForbiddenAndChangesNothing()
+    {
+        _pricingPermissionServiceMock.ValidateJobAccessAsync(43).ThrowsAsync(new UnauthorizedAccessException("No access"));
+
+        var result = await CreateController().SetStopMiles(StopMiles());
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SetStopMilesAsync(default, default, default, default!);
+    }
+
+    [Fact]
+    public async Task SetStopMiles_JobIsNotALiveStop_ReturnsBadRequestAndDoesNotReprice()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(43).Returns(false);
+        _jobCommandRepositoryMock.SetStopMilesAsync(43, Arg.Any<decimal?>(), Arg.Any<bool>(), Arg.Any<string>())
+            .Returns<int>(_ => throw new InvalidOperationException("not a live linked stop"));
+
+        var result = await CreateController().SetStopMiles(StopMiles());
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _linkedStopMilesServiceMock.DidNotReceiveWithAnyArgs().RepriceStopAsync(default, default);
     }
 }

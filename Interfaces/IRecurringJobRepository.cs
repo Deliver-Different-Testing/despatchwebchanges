@@ -9,6 +9,9 @@ public interface IRecurringJobRepository
 {
     Task<JobGroupViewModel> GetRecurringJobByIdAsync(int jobId);
     Task<PaginatedResponse<PrebookListViewModel>> GetRecurringJobsListAsync(RecurringJobQueryRequest request);
+    /// <summary>Why this courier may not be the booking's default courier (Client Driver rules), or null.</summary>
+    Task<string> CourierRefusalAsync(int bookingId, int courierId);
+
     Task UpdateRecurringJobAsync(int jobId, JobProperty property, string value);
 
     Task UpdatePackagesForBookingAsync(int bookingId, IReadOnlyList<ParcelDimensions> parcels,

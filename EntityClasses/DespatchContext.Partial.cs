@@ -1,5 +1,6 @@
 #nullable enable annotations
 using System.Diagnostics;
+using DespatchWeb.Constants;
 using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interceptors;
@@ -32,6 +33,8 @@ public partial class DespatchContext
 
     public int? CurrentNpAgentId => CurrentScope.NpAgentId;
     public bool CurrentIsNetworkPartner => CurrentScope.IsNetworkPartner;
+    public bool CurrentIsAgentScoped => CurrentScope.IsAgentScoped;
+    public bool CurrentIsClientDriver => CurrentScope.IsClientDriver;
     public bool CurrentIsCustomerScoped => CurrentScope.IsCustomerScoped;
     public int? CurrentClientId => CurrentScope.ClientId;
 
@@ -168,9 +171,10 @@ public partial class DespatchContext
                 .Any(j => context.TblAirports
                     .Any(a => a.AddressLine2 == (isPickupAddress ? j.PickupAddressLine2 : j.DeliveryAddressLine2))));
 
-    private static readonly Func<DespatchContext, DateTime, IAsyncEnumerable<ActiveCourierDto>>
-        GetActiveCouriersCompiled = EF.CompileAsyncQuery((DespatchContext context, DateTime today) =>
+    private static readonly Func<DespatchContext, DateTime, bool, IAsyncEnumerable<ActiveCourierDto>>
+        GetActiveCouriersCompiled = EF.CompileAsyncQuery((DespatchContext context, DateTime today, bool excludeClientDrivers) =>
             context.TucCouriers
+                .Where(c => !excludeClientDrivers || c.NpAgentId == null || c.NpAgent.AgentKind != AgentKinds.ClientDriver)
                 .Where(c => c.Active &&
                             (c.SendJobsViaSms ||
                              c.SendAlertSms ||
@@ -299,7 +303,7 @@ public partial class DespatchContext
         await GetCourierByIdCompiled(this, courierId, tenantTime);
 
     public async Task<IReadOnlyList<ActiveCourierDto>> GetActiveCouriersAsync(DateTime today) =>
-        await GetActiveCouriersCompiled(this, today).ToListAsync();
+        await GetActiveCouriersCompiled(this, today, !CurrentIsAgentScoped).ToListAsync();
 
     public async Task<bool> ConfirmNoteTypeExistsAsync(NoteType noteType) =>
         await ConfirmNoteTypeExistsCompiled(this, noteType);
@@ -397,7 +401,7 @@ public partial class DespatchContext
 
             entity.HasQueryFilter(OrBranch<TucJobBooking>(
                 j => CurrentBypassFilters
-                    || (CurrentIsNetworkPartner && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
+                    || (CurrentIsAgentScoped && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
                     || (CurrentIsCustomerScoped && CurrentClientId != null && j.UcbkClientId == CurrentClientId),
                 Expanded(JobBookingBranchArm())));
         });
@@ -469,7 +473,7 @@ public partial class DespatchContext
 
             entity.HasQueryFilter(OrBranch<TucJob>(
                 j => CurrentBypassFilters
-                    || (CurrentIsNetworkPartner && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
+                    || (CurrentIsAgentScoped && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
                     || (CurrentIsCustomerScoped && CurrentClientId != null && j.UcjbClientId == CurrentClientId),
                 Expanded(JobBranchArm())));
         });
@@ -489,7 +493,7 @@ public partial class DespatchContext
 
             entity.HasQueryFilter(OrBranch<TblBulkJob>(
                 j => CurrentBypassFilters
-                    || (CurrentIsNetworkPartner && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
+                    || (CurrentIsAgentScoped && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
                     || (CurrentIsCustomerScoped && CurrentClientId != null && j.ClientId == CurrentClientId),
                 Expanded(BulkJobBranchArm())));
         });
@@ -658,7 +662,7 @@ public partial class DespatchContext
 
             entity.HasQueryFilter(OrBranch<TucJobArchive>(
                 j => CurrentBypassFilters
-                    || (CurrentIsNetworkPartner && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
+                    || (CurrentIsAgentScoped && CurrentNpAgentId != null && j.NpAgentId == CurrentNpAgentId)
                     || (CurrentIsCustomerScoped && CurrentClientId != null && j.UcjbClientId == CurrentClientId),
                 Expanded(JobArchiveBranchArm())));
         });
@@ -672,7 +676,7 @@ public partial class DespatchContext
         modelBuilder.Entity<TucCourier>()
             .HasQueryFilter(ScopeFilter, c =>
                 CurrentBypassFilters
-                || (CurrentIsNetworkPartner && CurrentNpAgentId != null && c.NpAgentId == CurrentNpAgentId)
+                || (CurrentIsAgentScoped && CurrentNpAgentId != null && c.NpAgentId == CurrentNpAgentId)
                 || CurrentIsBranchScoped)
             .HasQueryFilter(BranchCouriersFilter, Expanded<TucCourier>(c =>
                 !CurrentIsBranchScoped || CourierVisibleToBranch(c)));
@@ -680,7 +684,7 @@ public partial class DespatchContext
         // Notes follow their job (or prebook). A note on neither is not branch data.
         modelBuilder.Entity<TucNote>().HasQueryFilter(n =>
             CurrentBypassFilters
-            || (CurrentIsNetworkPartner && CurrentNpAgentId != null && n.NpAgentId == CurrentNpAgentId)
+            || (CurrentIsAgentScoped && CurrentNpAgentId != null && n.NpAgentId == CurrentNpAgentId)
             || (CurrentIsBranchScoped
                 && (n.JobId != null
                     ? Set<TucJob>().Any(j => j.UcjbId == n.JobId)
@@ -705,7 +709,7 @@ public partial class DespatchContext
 
             entity.HasQueryFilter(n =>
                 CurrentBypassFilters
-                || (CurrentIsNetworkPartner && CurrentNpAgentId != null && n.NpAgentId == CurrentNpAgentId)
+                || (CurrentIsAgentScoped && CurrentNpAgentId != null && n.NpAgentId == CurrentNpAgentId)
                 || (CurrentIsBranchScoped
                     && (n.JobId != null
                         ? Set<TucJobArchive>().Any(j => j.UcjbId == n.JobId)

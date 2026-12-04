@@ -11,6 +11,8 @@ public partial class TucClient
 
     public string UcclName { get; set; }
 
+    public string DailyChargeReferenceHeading { get; set; }
+
     public string UcclLegalName { get; set; }
 
     public string Smsname { get; set; }

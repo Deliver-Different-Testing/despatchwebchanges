@@ -24,7 +24,17 @@ public sealed class AccessorialChargeService(
 
         foreach (var charge in charges)
         {
-            await repository.AddChargeAsync(jobId, charge, userName);
+            var reasonProblem = PricingReason.Validate(charge.Reason);
+            if (reasonProblem is not null)
+            {
+                throw new ArgumentException(reasonProblem);
+            }
+        }
+
+        var staffId = tenantInfoService.GetStaffIdOrNull();
+        foreach (var charge in charges)
+        {
+            await repository.AddChargeAsync(jobId, charge, userName, staffId);
         }
     }
 

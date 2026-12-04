@@ -142,6 +142,18 @@ public class FeatureVisibilityServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ClientDriverSession_IsGated_ToItsOwnGrants()
+    {
+        await SeedAsync(
+            (LiveFeature(DashboardFeatureKeys.Dispatch), [Grant(DashboardFeatureKeys.Dispatch, (int)ClientType.ClientDriver)]),
+            (LiveFeature(DashboardFeatureKeys.Nationwide), [Grant(DashboardFeatureKeys.Nationwide)]));
+
+        var service = CreateService(new ScopeContext((int)ClientType.ClientDriver, ClientId: 1, NpAgentId: 77));
+
+        Assert.Equal([DashboardFeatureKeys.Dispatch], await service.GetVisibleDashboardsAsync());
+    }
+
+    [Fact]
     public async Task NoResolvedScope_IsNotGated()
     {
         var scopeProvider = Substitute.For<IScopeProvider>();

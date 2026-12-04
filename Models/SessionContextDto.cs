@@ -18,4 +18,5 @@ public sealed record SessionContextDto(
     string[]? VisibleFeatures,
     MapCentre? NpMapCenter,
     string? HubUrl,
-    MapCentre? TenantMapCenter = null);
+    MapCentre? TenantMapCenter = null,
+    bool IsClientDriver = false);

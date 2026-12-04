@@ -29,7 +29,8 @@ public class NationwideJobController(
     IForwardAirApiClient forwardAirClient)
     : Controller
 {
-    private bool CallerIsNetworkPartner => scopeProvider.Scope?.IsNetworkPartner ?? false;
+    // Agent-scoped callers (network partner, client driver) must never move a job's NpAgentId.
+    private bool CallerIsNetworkPartner => scopeProvider.Scope?.IsAgentScoped ?? false;
 
     public Task<IActionResult> NationwideJobListNew([FromQuery] NationwideJobsRequestModel data)
     {

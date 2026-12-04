@@ -35,6 +35,12 @@ namespace DespatchWeb.EntityClasses
             return FromExpression(() => UTL_fncJob_ExtraRate(TotalWeight, Quantity, Cubic, TotalPallets, ExtraStopOffs, VehicleSizeID, DangerousGoods, DryIceWeight, PickupWaitTime, DeliveryWaitTime, ExtraChargeID, Holiday, Afterhours, FromZoneCongestionID, ToZoneCongestionID, MFV, PPD, FuelSurchargeId, ClientID, Date, CubicList, RowHolidayAmount, RowHolidayDriverPay, RowAfterHoursAmount, RowAfterHoursDriverPay));
         }
 
+        [DbFunction("DD_fncJob_StopChargeBasis", "dbo")]
+        public IQueryable<DD_fncJob_StopChargeBasisResult> DD_fncJob_StopChargeBasis(int? ClientID, int? FromZipCode, string FromState, decimal? FromLat, decimal? FromLong, int? ToZipCode, string ToState, decimal? ToLat, decimal? ToLong, decimal? TotalDistance, decimal? TotalWeight, int? Quantity, decimal? Cubic, int? TotalPallets, int? ExtraStopOffs, DateTime? DateTime, int? VehicleSizeID, bool? DangerousGoods, decimal? DryIceWeight, int? PickupWaitTime, int? DeliveryWaitTime, int? AgentVehicleID, int? AgentDistanceRateID, bool? UsePPD, bool? UseMarkup, string CubicList, int? SpeedID)
+        {
+            return FromExpression(() => DD_fncJob_StopChargeBasis(ClientID, FromZipCode, FromState, FromLat, FromLong, ToZipCode, ToState, ToLat, ToLong, TotalDistance, TotalWeight, Quantity, Cubic, TotalPallets, ExtraStopOffs, DateTime, VehicleSizeID, DangerousGoods, DryIceWeight, PickupWaitTime, DeliveryWaitTime, AgentVehicleID, AgentDistanceRateID, UsePPD, UseMarkup, CubicList, SpeedID));
+        }
+
         [DbFunction("UTL_fncJob_RawBaseToAmount", "dbo")]
         public static decimal? UTL_fncJob_RawBaseToAmount(int? JobID, decimal? RawBaseAmount)
         {
@@ -64,6 +70,7 @@ namespace DespatchWeb.EntityClasses
             modelBuilder.Entity<UTL_fncClearList_OtherResult>().HasNoKey();
             modelBuilder.Entity<UTL_fncClearListArea_CouriersResult>().HasNoKey();
             modelBuilder.Entity<UTL_fncJob_ExtraRateResult>().HasNoKey();
+            modelBuilder.Entity<DD_fncJob_StopChargeBasisResult>().HasNoKey();
         }
     }
 }

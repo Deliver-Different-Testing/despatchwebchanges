@@ -4,6 +4,7 @@
 #nullable enable annotations
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
+using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using Microsoft.EntityFrameworkCore;
@@ -165,7 +166,7 @@ public sealed class ClearListEnvelopeService(
     {
         var currentDate = clock.TenantNow;
 
-        return Context.TucCouriers
+        return Context.TucCouriers.ForCandidateList(Context)
             .SelectMany(courier => courier.TucJobUcjbCouriers
                 .Where(job => !job.UcjbJobDone && !job.UcjbVoid)
                 .SelectMany(job => Context.ZipPolygons
@@ -227,7 +228,7 @@ public sealed class ClearListEnvelopeService(
         var postcodes = zips.Concat(zips.Select(zip => "0" + zip)).ToList();
         var currentDate = clock.TenantNow;
 
-        var couriers = await Context.TucCouriers
+        var couriers = await Context.TucCouriers.ForCandidateList(Context)
             .Where(courier => courier.UccrChannelId == channelId &&
                               courier.CourierGps != null &&
                               courier.CourierLogInOut.LogInTime <= currentDate &&
@@ -274,7 +275,7 @@ public sealed class ClearListEnvelopeService(
     private IQueryable<EnvelopeCoordinate> GetCourierLocationsQueryNz(int clearListAreaId)
     {
         var today = clock.TenantToday;
-        return Context.TucCouriers
+        return Context.TucCouriers.ForCandidateList(Context)
             .Where(c => c.CourierLogInOut.LogInTime.Date == today &&
                         c.CourierLogInOut.LogOutTime == null)
             .SelectMany(c => c.TucJobUcjbCouriers

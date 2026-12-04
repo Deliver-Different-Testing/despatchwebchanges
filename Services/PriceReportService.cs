@@ -36,6 +36,38 @@ public sealed class PriceReportService(
         return (stream.ToArray(), $"PriceDetail {stamp:yyyyMMddHHmmssfff}.xlsx");
     }
 
+    public async Task<(byte[] FileBytes, string FileName, string ContentType)> GenerateDailyChargeReportAsync(
+        PriceDetailReportRequest request, CancellationToken ct = default)
+    {
+        if (request.ClientIds is not { Count: 1 })
+        {
+            throw new ArgumentException("Choose one client for the Daily charge report.");
+        }
+
+        var internalCopy = string.Equals(request.Copy, "Internal", StringComparison.OrdinalIgnoreCase);
+        var pdf = string.Equals(request.Format, "pdf", StringComparison.OrdinalIgnoreCase);
+
+        var client = await jobRepository.GetDailyChargeClientAsync(request.ClientIds[0], ct)
+                     ?? throw new ArgumentException("Client not found.");
+        var raw = await jobRepository.GetPriceDetailReportAsync(request, ct);
+        var source = PriceDetailReportData.From(raw, infoService);
+        var data = DailyChargeReportData.From(source, client.ClientName, client.ReferenceHeading,
+            request.FromDate.Date, request.ToDate.Date, request.ClientIds[0]);
+        var branding = await GetBrandingOrDefaultAsync(GetTenantId(), ct);
+
+        var stamp = infoService.ConvertUtcToTenantTimeZone(DateTime.UtcNow).DateTime;
+        var name = $"DailyCharge {(internalCopy ? "Internal" : "Customer")} {stamp:yyyyMMddHHmmss}";
+        if (pdf)
+        {
+            return (new DailyChargeDocument(data, branding, internalCopy).Generate(), name + ".pdf", "application/pdf");
+        }
+
+        using var stream = new MemoryStream();
+        new DailyChargeSpreadsheet(data, branding, internalCopy).Generate(stream);
+        return (stream.ToArray(), name + ".xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
     private int GetTenantId()
     {
         var user = httpContextAccessor.HttpContext?.User;

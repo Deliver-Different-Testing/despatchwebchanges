@@ -10,6 +10,7 @@ using DespatchWeb.Models.Response;
 using DespatchWeb.Services;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Services;
 
@@ -77,6 +78,22 @@ public class RateJobServiceTests : IDisposable
             {
                 Content = new StringContent(content, Encoding.UTF8, "application/json")
             });
+    }
+
+    [Theory]
+    [InlineData(true, 42.5d, 42.5d)]
+    [InlineData(true, 0d, 0d)]
+    [InlineData(true, null, null)]
+    [InlineData(false, 42.5d, null)]
+    public void ResolveManualDistanceKm_IsSentOnlyWhenStaffSetTheDistance(bool isManual, double? stored, double? expected)
+    {
+        var dto = new JobRatingDetailsDtoNz
+        {
+            TotalDistanceIsManual = isManual,
+            StoredTotalDistance = stored.HasValue ? (decimal)stored.Value : null
+        };
+
+        Assert.Equal(expected, RateJobService.ResolveManualDistanceKm(dto));
     }
 
     [Theory]
@@ -308,14 +325,14 @@ public class RateJobServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RateJobUsAsync_StoredMilesWithoutRouteKey_MeasuresOnceAndReportsKeyToStore()
+    public async Task RateJobUsAsync_StoredMilesWithoutRouteKey_KeepsTheStoredMilesAndReportsKeyToStore()
     {
         var details = CreateValidUsJobDetails() with { StoredTotalDistance = 92m };
 
         var (dto, hereCalls) = await RateWithStoredMilesAsync(details);
 
-        Assert.Equal(1, hereCalls);
-        Assert.Equal(10m, dto.TotalMiles);
+        Assert.Equal(0, hereCalls);
+        Assert.Equal(92m, dto.TotalMiles);
         Assert.True(dto.MilesMeasured);
         Assert.Equal(CurrentRouteKey(details), dto.MilesRouteKey);
     }
@@ -363,6 +380,41 @@ public class RateJobServiceTests : IDisposable
 
         Assert.Equal(0, hereCalls);
         Assert.Equal(0m, dto.TotalMiles);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_RoadJobWithLinkedStops_PassesTheStopCountToRating()
+    {
+        var details = CreateValidUsJobDetails() with { ExtraStopOffs = 2, IsFlightSpeed = false };
+
+        var (dto, _) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(2, dto.ExtraStopOffs);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_FlightJobWithLinkedStops_KeepsTheStopCountAtZero()
+    {
+        var details = CreateValidUsJobDetails() with { ExtraStopOffs = 2, IsFlightSpeed = true };
+        _jobQueryRepositoryMock.GetClosestAirportsAsync(Arg.Any<decimal>(), Arg.Any<decimal>())
+            .Returns([new AddressWithAgent { AirportId = 1, AgentId = 1, Latitude = 40m, Longitude = -74m }]);
+
+        var (dto, _) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(0, dto.ExtraStopOffs);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_WhenApplyingDistanceRulesFails_StillKeepsTheRate()
+    {
+        _accessorialChargeRepositoryMock
+            .ApplyDistanceRulesAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<bool>())
+            .ThrowsAsync(new InvalidOperationException("EXECUTE permission was denied"));
+
+        var (dto, _) = await RateWithStoredMilesAsync(CreateValidUsJobDetails());
+
+        Assert.Equal(10m, dto.TotalMiles);
+        await _jobCommandRepositoryMock.Received().RateJobUsAsync(Arg.Any<RateJobUsDto>());
     }
 
     [Fact]

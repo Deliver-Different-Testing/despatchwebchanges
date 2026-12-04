@@ -246,10 +246,11 @@ public partial class CourierRepository(
         }
 
         var results = await Context.Procedures.DESWEB_qryPotentialCouriersAsync(jobId);
-        if (Context.CurrentIsBranchScoped)
+        // The proc takes no scope: narrow to the caller's couriers (branch, agent) and drop Client Drivers for tenants.
+        if (results.Count > 0)
         {
             var ids = results.Select(c => c.CourierID ?? 0).ToList();
-            var allowed = (await Context.TucCouriers.Where(r => ids.Contains(r.UccrId)).Select(r => r.UccrId).ToListAsync()).ToHashSet();
+            var allowed = (await Context.TucCouriers.ForCandidateList(Context).Where(r => ids.Contains(r.UccrId)).Select(r => r.UccrId).ToListAsync()).ToHashSet();
             results = [.. results.Where(c => allowed.Contains(c.CourierID ?? 0))];
         }
 
@@ -310,7 +311,7 @@ public partial class CourierRepository(
                 loggedInOnly
             );
 
-            var query = Context.TucCouriers
+            var query = Context.TucCouriers.ForCandidateList(Context)
                 .Where(c =>
                     c.Active == true
                     && EF.Functions.Like(
@@ -751,7 +752,7 @@ public partial class CourierRepository(
     {
         var searchPattern = $"%{searchTerm}%";
 
-        var couriers = await Context.TucCouriers
+        var couriers = await Context.TucCouriers.ForCandidateList(Context)
             .Where(c => EF.Functions.Like(c.Code, searchPattern)
                         || EF.Functions.Like(c.UccrName, searchPattern)
                         || EF.Functions.Like(c.UccrSurname, searchPattern)
@@ -1008,7 +1009,7 @@ public partial class CourierRepository(
         // day so the driver who clocked on at 23:00 is still Active at 01:00.
         var sessionCutoff = now.AddHours(-ActiveSessionWindowHours);
 
-        var drivers = await Context.TucCouriers
+        var drivers = await Context.TucCouriers.ForCandidateList(Context)
             .Where(c => c.Active)
             .OrderBy(c => c.UccrName)
             .ThenBy(c => c.UccrSurname)
@@ -1289,9 +1290,11 @@ public partial class CourierRepository(
         {
             var currentDate = clock.TenantNow;
 
-            var query = Context.TucCouriers
+            // Fleet 29 stays hidden from tenants as before; a client driver sees its own drivers on its own map.
+            var agentScoped = Context.CurrentIsAgentScoped;
+            var query = Context.TucCouriers.ForCandidateList(Context)
                 .Where(c => c.Active &&
-                            c.CourierFleetId != (int)CourierFleet.ClientDriver &&
+                            (agentScoped || c.CourierFleetId != (int)CourierFleet.ClientDriver) &&
                             c.CourierGps != null &&
                             c.CourierGps.Longitude >= data.MinLng &&
                             c.CourierGps.Longitude <= data.MaxLng &&
@@ -1411,7 +1414,7 @@ public partial class CourierRepository(
         {
             var now = clock.TenantNow;
 
-            var query = Context.TucCouriers
+            var query = Context.TucCouriers.ForCandidateList(Context)
                 .Where(c => c.Active &&
                             c.CourierLogInOut != null &&
                             c.CourierLogInOut.LogOutTime == null &&
@@ -1689,7 +1692,7 @@ public partial class CourierRepository(
         CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.TucCouriers
+        return await context.TucCouriers.ForCandidateList(context)
             .Where(c => c.Active && c.TblClearListAreaOrder != null)
             .Where(c => c.CourierFleetId == (int)CourierFleet.UaAucklandP2P ||
                         (c.CourierLogInOut != null &&
@@ -1962,7 +1965,7 @@ public partial class CourierRepository(
     internal readonly record struct AreaCountScope(int? NpAgentId, string CacheKey);
 
     // GetAreaRemainingCounts is tenant-wide unless given @NpAgentId: staff get it unscoped, a network
-    // partner its own jobs only, and anyone else (customers, unlinked partners) no counts.
+    // partner or client driver its own jobs only, and anyone else (customers, unlinked partners) no counts.
     internal static AreaCountScope? AreaCountScopeFor(DespatchContext context)
     {
         const string cacheKey = "ClearList:AreaRemainingCounts";
@@ -1971,7 +1974,7 @@ public partial class CourierRepository(
             return new AreaCountScope(null, cacheKey);
         }
 
-        return context is { CurrentIsNetworkPartner: true, CurrentNpAgentId: { } npAgentId }
+        return context is { CurrentIsAgentScoped: true, CurrentNpAgentId: { } npAgentId }
             ? new AreaCountScope(npAgentId, $"{cacheKey}:np:{npAgentId}")
             : null;
     }

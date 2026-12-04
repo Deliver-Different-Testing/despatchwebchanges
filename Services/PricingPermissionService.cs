@@ -19,7 +19,8 @@ public sealed class PricingPermissionService(
     /// (see JobRepository.NetworkPartner.cs). They can read it, never write it: every price
     /// mutation endpoint gates on the two checks below, so this is the single place that says no.
     /// </summary>
-    private bool CallerIsNetworkPartner => scopeProvider.Scope?.IsNetworkPartner ?? false;
+    // Client drivers (zero-rate accounts) are read-only on price too.
+    private bool CallerIsNetworkPartner => scopeProvider.Scope?.IsAgentScoped ?? false;
 
     /// <summary>
     /// Tenant (4), DF Admin (5) and transitional Internal (1) are staff for every write in this service, matching the
@@ -58,6 +59,27 @@ public sealed class PricingPermissionService(
     /// <inheritdoc />
     public Task<bool> CanExportPricingAsync() => Task.FromResult(!CallerIsNetworkPartner);
 
+    /// <inheritdoc />
+    public Task<bool> CanExportInternalPricingAsync() =>
+        Task.FromResult(scopeProvider.Scope is { } s && (s.IsTenant || s.IsDfAdmin));
+
+    /// <inheritdoc />
+    public async Task<bool> CanReportOnClientsAsync(IReadOnlyCollection<int> clientIds)
+    {
+        if (CallerIsStaff || clientIds is not { Count: > 0 })
+        {
+            return true;
+        }
+
+        var contactId = tenantInfoService.GetContactId();
+        if (contactId == 0)
+        {
+            return false;
+        }
+
+        var accessibleClientIds = await GetAccessibleClientIdsAsync(contactId);
+        return clientIds.All(accessibleClientIds.Contains);
+    }
     /// <inheritdoc />
     public async Task ValidateJobAccessAsync(int jobId)
     {
