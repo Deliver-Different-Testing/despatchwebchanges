@@ -217,6 +217,36 @@ public class JobRepositoryInterfaceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task GetBulkPriceTargetsAsync_ReadsLiveAndArchivedJobs_AndRefusesOnlyWhatTheUploadRefuses()
+    {
+        var live = CreateJobWithAmounts(100, "LIVE-OPEN", amount: 10m);
+        var liveLocked = CreateJobWithAmounts(101, "LIVE-LOCKED", amount: 20m);
+        liveLocked.UcjbLocked = true;
+        var archivedOpen = CreateArchivedJob(102, "ARCH-OPEN");
+        archivedOpen.UcjbAmount = 30m;
+        var archivedLockedUninvoiced = CreateArchivedJob(103, "ARCH-LOCKED");
+        archivedLockedUninvoiced.UcjbLocked = 1;
+        var archivedLockedInvoiced = CreateArchivedJob(104, "ARCH-INVOICED");
+        archivedLockedInvoiced.UcjbLocked = 1;
+        archivedLockedInvoiced.UcjbInvoiceNo = 9001;
+        var archivedInvoicedUnlocked = CreateArchivedJob(105, "ARCH-INV-UNLOCKED");
+        archivedInvoicedUnlocked.UcjbInvoiceNo = 9002;
+        _context.TucJobs.AddRange(live, liveLocked);
+        _context.TucJobArchives.AddRange(archivedOpen, archivedLockedUninvoiced, archivedLockedInvoiced, archivedInvoicedUnlocked);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await CreateRepository().GetBulkPriceTargetsAsync([100, 101, 102, 103, 104, 105, 999]);
+
+        Assert.Equal(6, result.Count);
+        Assert.False(result[100].Refused);
+        Assert.True(result[101].Refused);
+        Assert.Equal((30m, true, false), (result[102].Amount, result[102].IsArchived, result[102].Refused));
+        Assert.False(result[103].Refused);
+        Assert.True(result[104].Refused);
+        Assert.False(result[105].Refused);
+    }
+
+    [Fact]
     public async Task GetJobCurrentAmountsAsync_ViaInterface_WithNoMatchingJobs_ReturnsEmptyDictionary()
     {
         // Arrange
