@@ -13,7 +13,7 @@ describe('getSession', () => {
     it('returns safe defaults before the context is set, and again once cleared', () => {
         const defaults = {
             contactId: 0, firstName: '', fullName: '', dispatcher: '', timeZone: '',
-            isNetworkPartner: false, clientInternal: false, visibleFeatures: null,
+            isNetworkPartner: false, isClientDriver: false, clientInternal: false, visibleFeatures: null,
             isUsCustomer: undefined, currencyCode: '', countryCode: '', npMapCenter: null, tenantMapCenter: null,
         };
         expect(getSession()).toEqual(defaults);
@@ -26,7 +26,7 @@ describe('getSession', () => {
         setSessionContext(dto);
         expect(getSession()).toEqual({
             contactId: 5, firstName: 'Jane', fullName: 'Jane Doe', dispatcher: '',
-            timeZone: 'Pacific/Auckland', isNetworkPartner: true, clientInternal: true,
+            timeZone: 'Pacific/Auckland', isNetworkPartner: true, isClientDriver: false, clientInternal: true,
             visibleFeatures: ['dw-dispatch'], isUsCustomer: true, currencyCode: 'USD', countryCode: 'US',
             npMapCenter: {lat: 1, lng: 2}, tenantMapCenter: null,
         });
@@ -34,5 +34,7 @@ describe('getSession', () => {
         expect(getSession().tenantMapCenter).toEqual({lat: -33.9, lng: 151.2});
         setSessionContext({...dto, visibleFeatures: null, npMapCenter: null});
         expect(getSession()).toMatchObject({visibleFeatures: null, npMapCenter: null});
+        setSessionContext({...dto, isNetworkPartner: false, isClientDriver: true});
+        expect(getSession()).toMatchObject({isNetworkPartner: false, isClientDriver: true});
     });
 });

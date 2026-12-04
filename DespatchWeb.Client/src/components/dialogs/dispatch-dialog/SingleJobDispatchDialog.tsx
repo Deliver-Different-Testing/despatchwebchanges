@@ -3,7 +3,7 @@ import {getActivePartnerOptions, getPartnerRateForJob} from '../../../api/jobLis
 import type {DispatchJob} from '../../../types/dispatchJob';
 import {DispatchDialog} from './index';
 import type {DispatchDialogProps} from './types';
-import {isNetworkPartnerSession, stopJobCountFor} from './dispatchSession';
+import {isAgentScopedSession, stopJobCountFor} from './dispatchSession';
 
 interface SingleJobDispatchDialogProps {
     job: DispatchJob;
@@ -31,7 +31,7 @@ export const SingleJobDispatchDialog: React.FC<SingleJobDispatchDialogProps> = (
         existingDestination={job.assignedCourier}
         stopJobCount={stopJobCountFor(job.jobNo, job.relatedJobs)}
         existingConNote={job.conNote}
-        isNetworkPartner={isNetworkPartnerSession()}
+        isNetworkPartner={isAgentScopedSession()}
         onClose={onClose}
         onDispatchCourier={onDispatchCourier}
         onSendToPartner={onSendToPartner}

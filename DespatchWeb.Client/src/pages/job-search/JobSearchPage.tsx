@@ -44,7 +44,7 @@ import {useDeepLinkJob} from './hooks/useDeepLinkJob';
 import {createDefaultJobSearchLayout, createJobSearchBoxes} from './lib/boxDefinitions';
 import {filterCouriersForNumericSearch, normalizeSearchDate} from './lib/searchCriteria';
 import {getClientJobsReportDownloadUrl, getPodJobsDownloadUrl} from './lib/exportUrls';
-import {getPriceDetailReportDownloadUrl} from './lib/priceDetailExport';
+import {getDailyChargeReportDownloadUrl, getPriceDetailReportDownloadUrl, type DailyChargeReportOptions} from './lib/priceDetailExport';
 import {
     openInterCourierChargeDialog
 } from '../../components/dialogs/inter-courier-charge-dialog/inter-courier-charge-dialog-react.module';
@@ -389,6 +389,26 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         window.open(url, '_blank');
     }, [resolveDates, searchCriteria.selectedCourierIds, searchCriteria.selectedClientIds, searchCriteria.selectedSpeedIds, searchCriteria.criteria.wild, searchCriteria.criteria.job, searchCriteria.criteria.jobId]);
 
+    const handleDailyChargeReport = useCallback((options: DailyChargeReportOptions, dates?: SearchActionDates) => {
+        const {from, to} = resolveDates(dates);
+        if (searchCriteria.selectedClientIds?.length !== 1) {
+            showToast('Choose one client to run the Daily charge report.', 'warning');
+            return;
+        }
+        const url = getDailyChargeReportDownloadUrl(
+            options,
+            from,
+            to,
+            searchCriteria.selectedCourierIds,
+            searchCriteria.selectedClientIds,
+            searchCriteria.selectedSpeedIds,
+            searchCriteria.criteria.wild,
+            searchCriteria.criteria.job,
+            searchCriteria.criteria.jobId,
+        );
+        window.open(url, '_blank');
+    }, [resolveDates, showToast, searchCriteria.selectedCourierIds, searchCriteria.selectedClientIds, searchCriteria.selectedSpeedIds, searchCriteria.criteria.wild, searchCriteria.criteria.job, searchCriteria.criteria.jobId]);
+
     const handleUpload = useCallback(() => {
         loadDialog('BulkPriceUpload')
             .then(d => d.open({toastService: {showToast}}))
@@ -654,6 +674,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                             onDownload={handleDownload}
                             onClientReport={handleClientReport}
                             onPriceDetailReport={handlePriceDetailReport}
+                            onDailyChargeReport={handleDailyChargeReport}
                             onUpload={handleUpload}
                             onClientSearch={handleClientSearch}
                             onCourierSearch={handleCourierSearch}
@@ -783,7 +804,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
             default:
                 return null;
         }
-    }, [searchCriteria, handleCriteriaChange, handleSearch, handleWidenDates, handleDownload, handleClientReport, handleUpload, handleClientSearch, handleCourierSearch, handleSpeedSearch, fetchConfigMain, fetchConfigBulk, showToast, isUsCustomer, selectJob, currentJob, isBulkJob, journeyJobId, timeZoneShort, searchCriteria.criteria.from_date, searchCriteria.criteria.to_date, handlePriceDetailReport, currentJob?.booked, currentJob?.pickupAddress]);
+    }, [searchCriteria, handleCriteriaChange, handleSearch, handleWidenDates, handleDownload, handleClientReport, handleUpload, handleClientSearch, handleCourierSearch, handleSpeedSearch, fetchConfigMain, fetchConfigBulk, showToast, isUsCustomer, selectJob, currentJob, isBulkJob, journeyJobId, timeZoneShort, searchCriteria.criteria.from_date, searchCriteria.criteria.to_date, handlePriceDetailReport, handleDailyChargeReport, currentJob?.booked, currentJob?.pickupAddress]);
 
     const subtitleFor = useCallback((boxName: string) => {
         if (boxName === JobSearchBoxes.JobDetail || boxName === JobSearchBoxes.ScanList) {

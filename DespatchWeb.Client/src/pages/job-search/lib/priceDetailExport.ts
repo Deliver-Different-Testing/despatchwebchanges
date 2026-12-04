@@ -9,6 +9,25 @@
 
 import {buildJobSearchExportParams, type JobSearchExportArgs} from './exportUrls';
 
+export type DailyChargeCopy = 'Customer' | 'Internal';
+export type DailyChargeFormat = 'xlsx' | 'pdf';
+
+export interface DailyChargeReportOptions {
+    copy: DailyChargeCopy;
+    format: DailyChargeFormat;
+}
+
+export function getDailyChargeReportDownloadUrl(
+    options: DailyChargeReportOptions,
+    ...args: JobSearchExportArgs
+): string {
+    const params = buildJobSearchExportParams(...args);
+    params.append('layout', 'DailyCharge');
+    params.append('copy', options.copy);
+    params.append('format', options.format);
+    return `/Job/PriceDetailReportDownload?${params.toString()}`;
+}
+
 export function getPriceDetailReportDownloadUrl(...args: JobSearchExportArgs): string {
     return `/Job/PriceDetailReportDownload?${buildJobSearchExportParams(...args).toString()}`;
 }

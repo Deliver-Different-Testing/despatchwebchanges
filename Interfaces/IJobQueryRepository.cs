@@ -54,6 +54,10 @@ public interface IJobQueryRepository
         PriceDetailReportRequest request,
         CancellationToken ct = default);
 
+    Task<(string ClientName, string ReferenceHeading)?> GetDailyChargeClientAsync(
+        int clientId,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<PerformanceSpendReportModel>> GetClientJobsReportDataAsync(ClientJobsReportRequest request);
 
     Task<JobSearchResult> CurrentJobListAsync(int courierId,
@@ -88,6 +92,9 @@ public interface IJobQueryRepository
     Task<SplitPricingLockState> GetSplitPricingLockStateAsync(int parentJobId);
 
     Task<SplitPricingBreakdownDto?> GetSplitPricingBreakdownAsync(int jobId, bool isArchived = false);
+
+    Task<IReadOnlyList<LinkedStopDto>> GetLinkedStopsAsync(int jobId, bool isArchived = false);
+    Task<JobRouteCoordinates> GetRouteCoordinatesAsync(int jobId, bool isArchived = false);
 
     Task<SuggestedFuelChargeViewModel> GetSuggestedFuelChargeAsync(int jobId, decimal chargeAmount, bool isPrebook,
         bool isArchived = false);
@@ -140,6 +147,9 @@ public interface IJobQueryRepository
     Task<bool> IsMediaKeyVisibleAsync(string key);
     Task<bool> JobNumberExistsAsync(string jobNumber);
 
+    /// <summary>The parent job's extra charge set and distance-rate figures a linked stop is priced from; null when it can't be rated.</summary>
+    Task<DD_fncJob_StopChargeBasisResult?> GetStopChargeBasisAsync(int parentJobId);
+
     Task<decimal> GetNationwideServiceRawPriceAsync(int? clientId, int? fromSuburbId,
         int? toSuburbId, int? speed, int? size, float? weight, int? quantity, int? type);
 
@@ -163,6 +173,9 @@ public interface IJobQueryRepository
 
     Task<int?> GetJobParentIdAsync(int jobId);
     Task<Dictionary<int, JobCurrentAmountInfo>> GetJobCurrentAmountsAsync(IReadOnlyList<int> jobIds);
+
+    /// <summary>Live and archived jobs a gross bulk price upload would look at, with whether it would refuse each one. Read only.</summary>
+    Task<Dictionary<int, BulkPriceTarget>> GetBulkPriceTargetsAsync(IReadOnlyList<int> jobIds);
 
     Task<Dictionary<int, DateTime?>> GetJobCompletionTimesAsync(IReadOnlyList<int> jobIds);
 

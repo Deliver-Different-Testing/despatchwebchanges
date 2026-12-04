@@ -341,6 +341,68 @@ public class PricingPermissionServiceTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData((int)ClientType.Tenant)]
+    [InlineData((int)ClientType.DfrntAdmin)]
+    [InlineData((int)ClientType.Internal)]
+    public async Task CanReportOnClients_Staff_AnyClient(int clientTypeId)
+    {
+        SetupAsStaff(clientTypeId);
+
+        Assert.True(await CreateService().CanReportOnClientsAsync([7, 9]));
+    }
+
+    [Fact]
+    public async Task CanReportOnClients_Contact_OwnClients_Allowed()
+    {
+        SetupAsContact(5, [7, 8]);
+
+        Assert.True(await CreateService().CanReportOnClientsAsync([7]));
+        Assert.True(await CreateService().CanReportOnClientsAsync([7, 8]));
+    }
+
+    [Fact]
+    public async Task CanReportOnClients_Contact_AnotherClientsId_Denied()
+    {
+        SetupAsContact(5, [7]);
+
+        Assert.False(await CreateService().CanReportOnClientsAsync([9]));
+    }
+
+    [Fact]
+    public async Task CanReportOnClients_Contact_OneForeignIdAmongOwn_Denied()
+    {
+        SetupAsContact(5, [7]);
+
+        Assert.False(await CreateService().CanReportOnClientsAsync([7, 9]));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(new int[0])]
+    public async Task CanReportOnClients_Contact_NoClientChosen_Allowed(int[] ids)
+    {
+        SetupAsContact(5, [7]);
+
+        Assert.True(await CreateService().CanReportOnClientsAsync(ids));
+    }
+
+    [Fact]
+    public async Task CanReportOnClients_ContactWithNoClients_Denied()
+    {
+        SetupAsContact(5, []);
+
+        Assert.False(await CreateService().CanReportOnClientsAsync([7]));
+    }
+
+    [Fact]
+    public async Task CanReportOnClients_Unauthenticated_Denied()
+    {
+        SetupScope((int)ClientType.Customer);
+        SetupAsUnauthenticated();
+
+        Assert.False(await CreateService().CanReportOnClientsAsync([7]));
+    }
+    [Theory]
     [InlineData("recalculate")]
     [InlineData("base")]
     [InlineData("gross")]

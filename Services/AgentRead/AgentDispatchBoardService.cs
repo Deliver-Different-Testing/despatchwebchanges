@@ -1,4 +1,5 @@
 #nullable enable
+using Serilog;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using DespatchWeb.Enums;
@@ -29,8 +30,7 @@ public sealed class AgentDispatchBoardService(
     IJobQueryRepository jobs,
     ICourierRepository couriers,
     IDfrntViewsRepository views,
-    ITenantInfoService tenant,
-    ILogger<AgentDispatchBoardService> logger) : IAgentDispatchBoardService
+    ITenantInfoService tenant) : IAgentDispatchBoardService
 {
     public const int DefaultPageSize = 500;
     public const int MaxPageSize = 2000;
@@ -148,7 +148,7 @@ public sealed class AgentDispatchBoardService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "dispatch_board: the driver work overview read failed");
+            Log.Error(e, "dispatch_board: the driver work overview read failed");
             warnings.Add("The driver work overview failed (see the server log) — who is on shift is unknown, not empty.");
             return null;
         }
@@ -169,7 +169,7 @@ public sealed class AgentDispatchBoardService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "dispatch_board: the clear lists read failed");
+            Log.Error(e, "dispatch_board: the clear lists read failed");
             warnings.Add("The clear lists failed (see the server log) — they are unknown.");
             return null;
         }
@@ -195,7 +195,7 @@ public sealed class AgentDispatchBoardService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "dispatch_board: the overview stats read failed");
+            Log.Error(e, "dispatch_board: the overview stats read failed");
             warnings.Add("The overview stats failed (see the server log).");
             return null;
         }
@@ -230,7 +230,7 @@ public sealed class AgentDispatchBoardService(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "dispatch_board: the overview list read failed");
+            Log.Error(e, "dispatch_board: the overview list read failed");
             warnings.Add("The overview list failed (see the server log).");
             return null;
         }

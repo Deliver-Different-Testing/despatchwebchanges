@@ -13,6 +13,7 @@ public sealed class PricingChangeRow
     public string FieldName { get; init; } = string.Empty;
     public string? OldValue { get; init; }
     public string? NewValue { get; init; }
+    public string? Comments { get; init; }
     public DateTime AtUtc { get; init; }
     public string UpdatedByType { get; init; } = string.Empty;
     public string? StaffFirstName { get; init; }

@@ -35,6 +35,26 @@ public partial class BaseJobRepository(
 
     private (int? economySpeedId, DateTime? ecoDeliveryTime)? _economyCache;
 
+    internal async Task PinRouteKeyBeforePointChangeAsync(int jobId)
+    {
+        var job = await Context.TucJobs
+            .Where(j => j.UcjbId == jobId && j.TotalDistance > 0 && j.TotalDistanceRouteKey == null
+                        && !j.TotalDistanceIsManual)
+            .Select(j => new { j.PickUpLatitude, j.PickUpLongitude, j.DeliveryLatitude, j.DeliveryLongitude })
+            .FirstOrDefaultAsync();
+        if (job is null)
+        {
+            return;
+        }
+
+        var key = PricingMilesRouteKey.Compute(
+            job.PickUpLatitude ?? 0, job.PickUpLongitude ?? 0, job.DeliveryLatitude ?? 0, job.DeliveryLongitude ?? 0);
+        await Context.TucJobs
+            .Where(j => j.UcjbId == jobId && j.TotalDistance > 0 && j.TotalDistanceRouteKey == null
+                        && !j.TotalDistanceIsManual)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.TotalDistanceRouteKey, key));
+    }
+
     [GeneratedRegex(@"\bDROP\b", RegexOptions.IgnoreCase)]
     private static partial Regex DropRegex();
 

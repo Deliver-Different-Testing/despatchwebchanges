@@ -23,6 +23,8 @@ public class AddStopJobServiceTests
     private readonly IJobQueryRepository _jobQueryRepositoryMock = Substitute.For<IJobQueryRepository>();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
+    private readonly IAddressLookupService _addressLookupMock = Substitute.For<IAddressLookupService>();
+    private readonly ILinkedStopMilesService _linkedStopMilesMock = Substitute.For<ILinkedStopMilesService>();
     private readonly FakeTenantClock _clock = new(TestDates.Now);
     private TucJob _createdStopJob = new();
     private TucJobBooking _createdStopBooking = new();
@@ -31,7 +33,9 @@ public class AddStopJobServiceTests
         _jobQueryRepositoryMock,
         _jobCommandRepositoryMock,
         _tenantInfoServiceMock,
-        _clock
+        _clock,
+        _addressLookupMock,
+        _linkedStopMilesMock
     );
 
     [Fact]
@@ -183,6 +187,102 @@ public class AddStopJobServiceTests
             p!.ChargeAmount == 20m &&
             p.CostAmount == 10m &&
             p.ChargeName == "Extra Stop"));
+    }
+
+    private static DD_fncJob_StopChargeBasisResult SetBasis(
+        decimal? extraStop = 37.5m, decimal? extraStopDp = 18m, bool fuel = false, bool courierFuel = false) => new()
+    {
+        HasSet = true,
+        ExtraChargeID = 25,
+        ExtraStop = extraStop,
+        ExtraStopDP = extraStopDp,
+        ApplyExtraStopFuel = fuel,
+        ApplyExtraStopCourierFuel = courierFuel,
+        Mfv = 0.2m,
+        CourierFuelPercentage = 0.1m
+    };
+
+    private async Task<List<PricingBreakdown>> AddStopWithBasisAsync(DD_fncJob_StopChargeBasisResult? basis)
+    {
+        var request = CreateValidRequest();
+        var parentJob = CreateParentJob();
+        SetupSuccessfulMocks(request, parentJob, 999);
+        _jobQueryRepositoryMock.GetStopChargeBasisAsync(parentJob.UcjbId).Returns(basis);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        return _jobCommandRepositoryMock.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IJobCommandRepository.AddEntityAsync))
+            .Select(c => c.GetArguments()[0])
+            .OfType<PricingBreakdown>()
+            .ToList();
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_RecalculatesTheFamilysStopMiles()
+    {
+        await AddStopWithBasisAsync(null);
+
+        await _linkedStopMilesMock.Received(1).RecalculateAsync(1);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_WhenMilesCannotBeStored_StillAddsTheStop()
+    {
+        _linkedStopMilesMock.RecalculateAsync(Arg.Any<int>()).Returns<Task>(_ => throw new InvalidOperationException("HERE down"));
+
+        var lines = await AddStopWithBasisAsync(null);
+
+        Assert.Single(lines);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoExtraChargeSet_UsesTwentyAndTen()
+    {
+        var lines = await AddStopWithBasisAsync(new DD_fncJob_StopChargeBasisResult { HasSet = false, ExtraStop = 99m, ExtraStopDP = 99m });
+
+        var line = Assert.Single(lines);
+        Assert.Equal(("Extra Stop", 20m, 10m), (line.ChargeName, line.ChargeAmount, line.CostAmount));
+        Assert.Equal(10m, _createdStopJob.CourierPayment);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_ParentOnSet25_UsesTheSetsFigures()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis());
+
+        var line = Assert.Single(lines);
+        Assert.Equal(("Extra Stop", 37.5m, 18m), (line.ChargeName, line.ChargeAmount, line.CostAmount));
+        Assert.Equal(18m, _createdStopJob.CourierPayment);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_SetWithNullExtraStop_ChargesZeroNotTheFallback()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis(extraStop: null, extraStopDp: null));
+
+        var line = Assert.Single(lines);
+        Assert.Equal((0m, 0m), (line.ChargeAmount, line.CostAmount));
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_FuelFlagsOn_AddsExtraStopFuelLine()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis(fuel: true, courierFuel: true));
+
+        var fuel = Assert.Single(lines, l => l.ChargeName == "Extra Stop Fuel");
+        Assert.Equal((7.5m, 1.8m), (fuel.ChargeAmount, fuel.CostAmount));
+        Assert.Equal(1.8m, _createdStopJob.CourierFuel);
+        Assert.Equal(7.5m, _createdStopJob.FuelSurchargeAmount);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_FuelFlagsOff_AddsNoFuelLine()
+    {
+        var lines = await AddStopWithBasisAsync(SetBasis());
+
+        Assert.DoesNotContain(lines, l => l.ChargeName.Contains("Fuel"));
+        Assert.Equal(0m, _createdStopJob.CourierFuel);
     }
 
     [Fact]
@@ -582,6 +682,109 @@ public class AddStopJobServiceTests
         await service.AddStopInsertJobAsync(request);
 
         Assert.Equal(42m, _createdStopJob.RawAmount);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_DeliveryAddressHasCoordinates_UsesThemWithoutGeocoding()
+    {
+        var request = CreateDeliveryRequest(lat: -36.9m, lng: 174.8m);
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.9m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.8m, _createdStopJob.DeliveryLongitude);
+        await _addressLookupMock.DidNotReceive().GeocodeAddressAsync(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_ZeroCoordinates_AreTreatedAsMissingAndGeocoded()
+    {
+        var request = CreateDeliveryRequest(lat: 0m, lng: 0m);
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync("5 Stop Rd, Auckland")
+            .Returns(new Position { Lat = -36.5, Lng = 174.5 });
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.5m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.5m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoCoordinates_GeocodesDeliveryAddress()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync("5 Stop Rd, Auckland")
+            .Returns(new Position { Lat = -36.5, Lng = 174.5 });
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-36.5m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(174.5m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_GeocodeFindsNothing_KeepsParentCoordinates()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync(Arg.Any<string>()).Returns((Position?)null);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+        Assert.Equal(175m, _createdStopJob.DeliveryLongitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_GeocodeThrows_StillCreatesStopWithParentCoordinates()
+    {
+        var request = CreateDeliveryRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+        _addressLookupMock.GeocodeAddressAsync(Arg.Any<string>()).Returns<Position?>(_ => throw new HttpRequestException("HERE down"));
+
+        var id = await CreateService().AddStopInsertJobAsync(request);
+
+        Assert.Equal(999, id);
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+    }
+
+    [Fact]
+    public async Task AddStopInsertJobAsync_NoDeliveryAddressText_DoesNotGeocode()
+    {
+        var request = CreateValidRequest();
+        SetupSuccessfulMocks(request, CreateParentJobWithDeliveryCoordinates(), 999);
+
+        await CreateService().AddStopInsertJobAsync(request);
+
+        await _addressLookupMock.DidNotReceive().GeocodeAddressAsync(Arg.Any<string>());
+        Assert.Equal(-37m, _createdStopJob.DeliveryLatitude);
+    }
+
+    private static AddStopRequest CreateDeliveryRequest(decimal? lat = null, decimal? lng = null) => new()
+    {
+        JobId = 1,
+        PickUpAddress = new EditAddressDialogViewModel
+        {
+            ShipmentDetails = new ShipmentDetails { Weight = 5.5, Quantity = 1, ContactName = "John Doe", ContactMobile = "0211234567" }
+        },
+        DeliveryAddress = new EditAddressDialogViewModel
+        {
+            AddressLine1 = "5 Stop Rd",
+            AddressLine2 = "Auckland",
+            Latitude = lat,
+            Longitude = lng
+        }
+    };
+
+    private static TucJob CreateParentJobWithDeliveryCoordinates()
+    {
+        var job = CreateParentJob();
+        job.DeliveryLatitude = -37m;
+        job.DeliveryLongitude = 175m;
+        return job;
     }
 
     private static AddStopRequest CreateValidRequest() => new()

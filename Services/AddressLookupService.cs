@@ -150,4 +150,46 @@ public sealed class AddressLookupService(
             throw;
         }
     }
+
+    /// <summary>
+    /// Forward geocodes a free-text address, restricted to the tenant's country.
+    /// </summary>
+    /// <returns>The first match's position, or null when the address is blank or HERE finds nothing.</returns>
+    public async Task<Position> GeocodeAddressAsync(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            return null;
+        }
+
+        try
+        {
+            var isUsTenant = infoService.IsUsTenant();
+            var isAuTenant = infoService.IsAuTenant();
+            var queryParams = new Dictionary<string, string>
+            {
+                ["q"] = address,
+                ["apiKey"] = _hereMapsApiKey,
+                ["in"] = $"countryCode:{(isUsTenant ? "USA" : isAuTenant ? "AUS" : "NZL")}",
+                ["limit"] = "1"
+            };
+
+            var queryString = string.Join("&",
+                queryParams.Select(kvp => $"{kvp.Key}={Uri.EscapeDataString(kvp.Value)}"));
+            var url = $"https://geocode.search.hereapi.com/v1/geocode?{queryString}";
+
+            var response = await httpClient.GetAsync(url);
+            response.EnsureSuccessStatusCode();
+
+            var jsonResponse = await response.Content.ReadAsStringAsync();
+            var result = JsonSerializer.Deserialize<HereMapsAutocompleteResponse>(jsonResponse, CaseInsensitiveJsonOptions);
+
+            return result?.Items?.FirstOrDefault(item => item?.Position is not null)?.Position;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error geocoding address: {Address}", address);
+            throw;
+        }
+    }
 }

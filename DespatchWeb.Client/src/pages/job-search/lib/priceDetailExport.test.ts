@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import {getPriceDetailReportDownloadUrl} from './priceDetailExport';
+import {getDailyChargeReportDownloadUrl, getPriceDetailReportDownloadUrl} from './priceDetailExport';
 
 // Format dates predictably so assertions focus on URL structure, not tenant-tz formatting
 // (which dateUtils owns and tests separately) — mirrors exportUrls.test.ts.
@@ -43,5 +43,19 @@ describe('getPriceDetailReportDownloadUrl', () => {
         expect(params.has('wild')).toBe(false);
         expect(params.has('job')).toBe(false);
         expect(params.has('jobId')).toBe(false);
+    });
+});
+
+describe('getDailyChargeReportDownloadUrl', () => {
+    it('adds the layout, copy and format to the shared export filter', () => {
+        const {path, params} = parse(
+            getDailyChargeReportDownloadUrl({copy: 'Internal', format: 'pdf'}, from, to, [], [3]),
+        );
+        expect(path).toBe('/Job/PriceDetailReportDownload');
+        expect(params.get('layout')).toBe('DailyCharge');
+        expect(params.get('copy')).toBe('Internal');
+        expect(params.get('format')).toBe('pdf');
+        expect(params.getAll('clientIds')).toEqual(['3']);
+        expect(params.get('fromDate')).toBe('2026-07-01');
     });
 });

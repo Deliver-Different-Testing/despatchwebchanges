@@ -22,6 +22,7 @@ public class PartnerJobLinkServiceTests : IAsyncDisposable
     private readonly IRateJobService _rating = Substitute.For<IRateJobService>();
     private readonly ITaskRepository _tasks = Substitute.For<ITaskRepository>();
     private readonly ITenantInfoService _tenant = Substitute.For<ITenantInfoService>();
+    private readonly ILinkedStopMilesService _linkedStopMiles = Substitute.For<ILinkedStopMilesService>();
 
     public PartnerJobLinkServiceTests()
     {
@@ -35,7 +36,7 @@ public class PartnerJobLinkServiceTests : IAsyncDisposable
         await _db.DisposeAsync();
     }
 
-    private PartnerJobLinkService Service() => new(_db.CreateFactoryMock(), _commands, _queries, _rating, _tasks, _tenant);
+    private PartnerJobLinkService Service() => new(_db.CreateFactoryMock(), _commands, _queries, _rating, _tasks, _tenant, _linkedStopMiles);
 
     private async Task SeedPairingsAsync()
     {
@@ -178,6 +179,8 @@ public class PartnerJobLinkServiceTests : IAsyncDisposable
         await _commands.Received(1).VoidJobAsync(Arg.Is<VoidJobRequest>(r => r.JobId == 1));
         await _commands.Received(1).VoidJobAsync(Arg.Is<VoidJobRequest>(r => r.JobId == 2));
         await _commands.Received(2).VoidJobAsync(Arg.Any<VoidJobRequest>());
+        await _linkedStopMiles.Received(1).RecalculateAfterVoidAsync(1);
+        await _linkedStopMiles.Received(1).RecalculateAfterVoidAsync(2);
         await _tasks.Received(1).AddEventAsync(2, Arg.Is<string>(n => n.Contains("Medical") && n.Contains("picked up")), (int)EventType.Other);
         await _tasks.DidNotReceive().AddEventAsync(1, Arg.Any<string>(), Arg.Any<int>());
         Assert.False((await JobAsync(4)).UcjbVoid);

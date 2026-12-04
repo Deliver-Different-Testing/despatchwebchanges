@@ -48,6 +48,7 @@ function createDefaultProps(overrides?: Partial<SearchCriteriaPanelProps>): Sear
         onDownload: vi.fn(),
         onClientReport: vi.fn(),
         onPriceDetailReport: vi.fn(),
+        onDailyChargeReport: vi.fn(),
         onUpload: vi.fn(),
         onClientSearch: vi.fn().mockResolvedValue([]),
         onCourierSearch: vi.fn().mockResolvedValue([]),
@@ -118,6 +119,7 @@ describe('SearchCriteriaPanel', () => {
             expect(screen.getByRole('button', {name: 'Download'})).toBeInTheDocument();
             expect(screen.queryByRole('button', {name: 'Client report'})).not.toBeInTheDocument();
             expect(screen.queryByRole('button', {name: 'Price detail report'})).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', {name: 'Daily charge report'})).not.toBeInTheDocument();
         } finally {
             (window as any).IsNetworkPartner = undefined;
         }
@@ -219,6 +221,19 @@ describe('SearchCriteriaPanel', () => {
 
         await user.click(screen.getByRole('button', {name: 'Upload prices'}));
         expect(props.onUpload).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the Daily charge report as customer or internal copy in Excel or PDF', async () => {
+        const props = createDefaultProps();
+        renderWithTheme(<SearchCriteriaPanel {...props} />);
+
+        await user.click(screen.getByRole('button', {name: 'Daily charge report'}));
+        await user.click(await screen.findByRole('menuitem', {name: 'Internal copy, PDF'}));
+        expect(props.onDailyChargeReport).toHaveBeenCalledWith({copy: 'Internal', format: 'pdf'}, expect.anything());
+
+        await user.click(screen.getByRole('button', {name: 'Daily charge report'}));
+        await user.click(await screen.findByRole('menuitem', {name: 'Customer copy, Excel'}));
+        expect(props.onDailyChargeReport).toHaveBeenLastCalledWith({copy: 'Customer', format: 'xlsx'}, expect.anything());
     });
 
     // ── Dates are handed to the action, not left for the parent to read back ──

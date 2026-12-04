@@ -14,7 +14,8 @@ public sealed class PartnerJobLinkService(
     IJobQueryRepository jobQueries,
     IRateJobService rating,
     ITaskRepository tasks,
-    ITenantInfoService tenantInfo) : IPartnerJobLinkService
+    ITenantInfoService tenantInfo,
+    ILinkedStopMilesService linkedStopMiles) : IPartnerJobLinkService
 {
     /// <summary>Statuses before the consignment is collected. Anything else counts as picked up or finished.</summary>
     internal static readonly int[] PrePickupStatuses =
@@ -113,6 +114,7 @@ public sealed class PartnerJobLinkService(
                     VoidSingleJobOnly = true,
                     VoidReason = $"Partnership with {partner} revoked"
                 });
+                await linkedStopMiles.RecalculateAfterVoidAsync(copy.UcjbId);
             }
             catch (Exception ex)
             {

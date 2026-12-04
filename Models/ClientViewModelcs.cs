@@ -8,5 +8,6 @@ public sealed class ClientViewModel
     public bool Active { get; init; }
     public bool Internal { get; init; }
     public bool IsNetworkPartner { get; init; }
+    public bool IsClientDriver { get; init; }
     public int? StaffID { get; init; }
 }

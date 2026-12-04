@@ -13,7 +13,7 @@
     <PackageVersion Include="coverlet.collector" Version="10.1.0"/>
     <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0" />
     <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="14.17.2"/>
-    <PackageVersion Include="DeliverDifferent.AgentAccess" Version="2.4.0" />
+    <PackageVersion Include="DeliverDifferent.AgentAccess" Version="2.5.0" />
     <PackageVersion Include="DeliverDifferent.AgentAlerts.Rendering" Version="1.0.0" />
     <PackageVersion Include="DeliverDifferent.AlertLabel.Data" Version="1.0.10" />
     <PackageVersion Include="DeliverDifferentReporting" Version="2.0.57" />

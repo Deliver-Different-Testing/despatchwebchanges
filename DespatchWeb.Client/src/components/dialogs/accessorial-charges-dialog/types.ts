@@ -66,6 +66,7 @@ export interface JobAccessorialChargeCreateRequest {
     inputValue?: number;
     itemCount: number;
     notes?: string;
+    reason?: string;
 }
 
 export interface JobAccessorialChargeUpdateRequest {

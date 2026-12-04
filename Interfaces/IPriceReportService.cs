@@ -8,4 +8,7 @@ public interface IPriceReportService
 {
     Task<(byte[] FileBytes, string FileName)> GeneratePriceDetailReportAsync(
         PriceDetailReportRequest request, CancellationToken ct = default);
+
+    Task<(byte[] FileBytes, string FileName, string ContentType)> GenerateDailyChargeReportAsync(
+        PriceDetailReportRequest request, CancellationToken ct = default);
 }

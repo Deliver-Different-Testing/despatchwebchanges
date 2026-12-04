@@ -54,7 +54,8 @@ public sealed class SessionContextService(
             VisibleFeatures: visibleDashboards?.ToArray(),
             NpMapCenter: mapCentre,
             HubUrl: Environment.GetEnvironmentVariable("HubUrl"),
-            TenantMapCenter: tenantMapCentre);
+            TenantMapCenter: tenantMapCentre,
+            IsClientDriver: clientDetail.IsClientDriver);
     }
 
     private static async Task<T?> TryResolveAsync<T>(Func<Task<T?>> resolve, string description)

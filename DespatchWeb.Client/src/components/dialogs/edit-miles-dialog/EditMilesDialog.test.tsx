@@ -28,6 +28,20 @@ async function enterMilesAndReason(user: ReturnType<typeof setupUser>, miles: st
 }
 
 describe('EditMilesDialog', () => {
+    it('shows kilometres for non-US tenants', () => {
+        renderDialog({miles: 92, isManual: true, unit: 'km'});
+
+        expect(screen.getByText(/92\.0 km \(entered manually\)/)).toBeInTheDocument();
+        expect(screen.getByRole('textbox', {name: 'Kilometres'})).toBeInTheDocument();
+    });
+
+    it('words the labels as distance for non-US tenants', () => {
+        renderDialog({unit: 'km'});
+
+        expect(screen.getByRole('button', {name: 'Save distance'})).toBeInTheDocument();
+        expect(screen.getByText(/Rate is recalculated from this distance/)).toBeInTheDocument();
+    });
+
     it('shows how the current miles were produced', () => {
         renderDialog({miles: 92, isManual: true});
 
@@ -113,5 +127,41 @@ describe('EditMilesDialog', () => {
 
         expect(screen.queryByRole('button', {name: 'Save miles'})).not.toBeInTheDocument();
         expect(screen.getByRole('button', {name: 'Close'})).toBeInTheDocument();
+    });
+
+    it('shows a two-decimal figure without rounding it', () => {
+        renderDialog({miles: 7.25, isManual: true});
+
+        expect(screen.getByText(/7\.25 miles \(entered manually\)/)).toBeInTheDocument();
+    });
+
+    it('labels the billed-miles variant of a stop and describes the default as the calculated detour', () => {
+        renderDialog({variant: 'stopBilled', miles: 4});
+
+        expect(screen.getByText('Stop miles')).toBeInTheDocument();
+        expect(screen.getByText('Billed on')).toBeInTheDocument();
+        expect(screen.getByText(/4\.0 miles \(calculated detour\)/)).toBeInTheDocument();
+    });
+
+    it('labels the driver-pay variant, shows the unit and reverts to the billed miles', async () => {
+        const user = setupUser();
+        const props = renderDialog({variant: 'stopDriverPay', miles: 2.5, isManual: true, unitLabel: 'km'});
+
+        expect(screen.getByText('Driver pay miles')).toBeInTheDocument();
+        expect(screen.getByText(/2.5 km \(entered manually\)/)).toBeInTheDocument();
+        await user.type(screen.getByLabelText(/Reason/), 'Back to default');
+        await user.click(screen.getByRole('button', {name: 'Revert to billed miles'}));
+
+        await waitFor(() => expect(props.onSubmit).toHaveBeenCalledWith(null, 'Back to default'));
+    });
+
+    it('submits a two-decimal figure for a stop with the trimmed reason', async () => {
+        const user = setupUser();
+        const props = renderDialog({variant: 'stopBilled'});
+
+        await enterMilesAndReason(user, '7.25', '  Off route ');
+        await user.click(screen.getByRole('button', {name: 'Save miles'}));
+
+        await waitFor(() => expect(props.onSubmit).toHaveBeenCalledWith(7.25, 'Off route'));
     });
 });

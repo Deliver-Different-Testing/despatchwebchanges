@@ -18,6 +18,10 @@ public partial class JobRepository
         CancellationToken cancellationToken = default)
     {
         var context = Context;
+        if (await AllocationRules.RefusalAsync(context, [jobId], courierId, cancellationToken: cancellationToken) is not null)
+        {
+            return CourierClaimOutcome.InvalidCourier;
+        }
 
         return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {

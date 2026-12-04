@@ -22,7 +22,7 @@ public partial class JobRepository
             .FirstOrDefaultAsync();
 
         ArgumentNullException.ThrowIfNull(jobDetails);
-        return jobDetails;
+        return jobDetails with { ExtraStopOffs = await CountLinkedStopsAsync(Context, jobId) };
     }
 
     /// <summary>
@@ -45,6 +45,12 @@ public partial class JobRepository
         return jobDetails;
     }
 
+    private const int LinkedStopRelationshipTypeId = 13;
+
+    private static Task<int> CountLinkedStopsAsync(DespatchContext context, int jobId) =>
+        context.TucJobs.CountAsync(j =>
+            j.ParentId == jobId && j.JobRelationshipTypeId == LinkedStopRelationshipTypeId && !j.UcjbVoid);
+
     /// <inheritdoc />
     public async Task<JobRatingDetailsDto> GetJobDetailsForRatingAsync(DespatchContext context, int jobId)
     {
@@ -65,7 +71,8 @@ public partial class JobRepository
         return jobDetails with
         {
             PrecomputedIsFromAddressAirport = isFromAirport,
-            PrecomputedIsToAddressAirport = isToAirport
+            PrecomputedIsToAddressAirport = isToAirport,
+            ExtraStopOffs = await CountLinkedStopsAsync(context, jobId)
         };
     }
 
@@ -196,24 +203,38 @@ public partial class JobRepository
     /// <inheritdoc cref="IJobCommandRepository.SetJobRatedManuallyAsync" />
     public async Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually)
     {
+        // Client Driver jobs are zero-rated by a DB trigger and must never be re-priced from tenant rate cards,
+        // so a re-rate must not clear the flag that makes the rating paths skip them.
+        var clearingFlag = !ratedManually;
+        var clientDriverType = (int)ClientType.ClientDriver;
+
         if (isBooking)
         {
             await Context.TucJobBookings
                 .Where(j => j.UcbkId == jobId)
+                .Where(j => !clearingFlag
+                    || !Context.TucClients.Any(c => c.UcclId == j.UcbkClientId && c.ClientTypeId == clientDriverType))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
             return;
         }
 
-        var rowsChanged = await Context.TucJobs
-            .Where(j => j.UcjbId == jobId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
+        var jobRowExists = await Context.TucJobs.AnyAsync(j => j.UcjbId == jobId);
 
-        if (rowsChanged == 0)
+        if (jobRowExists)
         {
-            await Context.TucJobArchives
+            await Context.TucJobs
                 .Where(j => j.UcjbId == jobId)
+                .Where(j => !clearingFlag
+                    || !Context.TucClients.Any(c => c.UcclId == j.UcjbClientId && c.ClientTypeId == clientDriverType))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
+            return;
         }
+
+        await Context.TucJobArchives
+            .Where(j => j.UcjbId == jobId)
+            .Where(j => !clearingFlag
+                || !Context.TucClients.Any(c => c.UcclId == j.UcjbClientId && c.ClientTypeId == clientDriverType))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.RatedManually, ratedManually));
     }
 
     /// <inheritdoc cref="IJobCommandRepository.SetManualMilesAsync" />
@@ -252,7 +273,7 @@ public partial class JobRepository
                 await Context.TucJobs
                     .Where(j => j.UcjbId == jobId)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistance, miles)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
                         .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
             }
@@ -274,6 +295,59 @@ public partial class JobRepository
 
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
+        });
+    }
+
+    /// <inheritdoc cref="IJobCommandRepository.SetStopMilesAsync" />
+    public async Task<int> SetStopMilesAsync(int stopJobId, decimal? miles, bool forDriverPay, string reason)
+    {
+        var strategy = Context.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+
+            var stop = await Context.TucJobs
+                .Where(j => j.UcjbId == stopJobId && j.JobRelationshipTypeId == LinkedStopType)
+                .Select(j => new { j.TotalDistance, j.TotalDistanceIsManual, j.DriverPayDistance, j.ParentId })
+                .FirstOrDefaultAsync();
+
+            if (stop?.ParentId is not { } parentId)
+            {
+                throw new InvalidOperationException($"Job {stopJobId} is not a live linked stop");
+            }
+
+            string fieldName;
+            string oldValue;
+            string newValue;
+            if (forDriverPay)
+            {
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == stopJobId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(j => j.DriverPayDistance, miles));
+                fieldName = "StopDriverPayMiles";
+                oldValue = stop.DriverPayDistance.HasValue ? FormatMilesJourneyValue(stop.DriverPayDistance, true) : "Same as billed";
+                newValue = miles.HasValue ? FormatMilesJourneyValue(miles, true) : "Same as billed";
+            }
+            else
+            {
+                var isManual = miles.HasValue;
+                await Context.TucJobs
+                    .Where(j => j.UcjbId == stopJobId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
+                        .SetProperty(j => j.TotalDistanceIsManual, isManual)
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+                fieldName = "StopMiles";
+                oldValue = FormatMilesJourneyValue(stop.TotalDistance, stop.TotalDistanceIsManual);
+                newValue = isManual ? FormatMilesJourneyValue(miles, true) : "Calculated";
+            }
+
+            StagePricingJourneyRow(stopJobId, false, fieldName, oldValue, newValue, reason);
+
+            await Context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return parentId;
         });
     }
 

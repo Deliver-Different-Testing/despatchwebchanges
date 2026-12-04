@@ -10,5 +10,6 @@ public enum ClientType
     NetworkPartner = 3,
     Tenant = 4,
     DfrntAdmin = 5,
-    ConnectedTenant = 6
+    ConnectedTenant = 6,
+    ClientDriver = 7
 }
