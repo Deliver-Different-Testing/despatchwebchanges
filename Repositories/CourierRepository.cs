@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+﻿﻿using System.Data.Common;
 using System.Diagnostics;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
@@ -314,10 +314,11 @@ public partial class CourierRepository(
             var query = Context.TucCouriers.ForCandidateList(Context)
                 .Where(c =>
                     c.Active == true
-                    && EF.Functions.Like(
-                        c.Code + " " + c.UccrName + " " + c.UccrSurname,
-                        $"%{searchTerm}%"
-                    )
+                    && (EF.Functions.Like(
+                            c.Code + " " + c.UccrName + " " + c.UccrSurname,
+                            $"%{searchTerm}%"
+                        )
+                        || EF.Functions.Like(c.UccrReg, $"%{searchTerm}%"))
                 );
 
             // Filter for DG-certified couriers if dgOnly is true
@@ -347,9 +348,10 @@ public partial class CourierRepository(
                 .Select(c => new Suggestion
                 {
                     Id = c.UccrId,
-                    Text = isUsTenant
+                    Text = (isUsTenant
                         ? c.UccrName + " " + c.UccrSurname
-                        : c.Code + " (" + c.UccrName + " " + c.UccrSurname + ")"
+                        : c.Code + " (" + c.UccrName + " " + c.UccrSurname + ")")
+                        + (c.UccrReg == null || c.UccrReg == "" ? "" : " (" + c.UccrReg + ")")
                 })
                 .ToListAsync();
 
@@ -767,7 +769,8 @@ public partial class CourierRepository(
             .Select(c => new Suggestion
             {
                 Id = c.UccrId,
-                Text = $"{c.Code} - {c.UccrName} {c.UccrSurname}"
+                Text = c.Code + " - " + c.UccrName + " " + c.UccrSurname
+                       + (c.UccrReg == null || c.UccrReg == "" ? "" : " (" + c.UccrReg + ")")
             })
             .ToListAsync();
 
