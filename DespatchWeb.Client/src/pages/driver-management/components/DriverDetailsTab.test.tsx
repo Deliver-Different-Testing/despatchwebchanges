@@ -74,7 +74,7 @@ describe('DriverDetailsTab', () => {
             expect(screen.getByText('Driver search')).toBeInTheDocument();
         });
 
-        it('collapses duplicate driver names from the search result instead of crashing', async () => {
+        it('lists drivers that share a name as separate rows instead of crashing', async () => {
             setupMocks({
                 searchResults: [
                     {id: 1, text: 'John Smith'},
@@ -85,8 +85,20 @@ describe('DriverDetailsTab', () => {
             renderWithProviders();
 
             await user.click(screen.getByRole('combobox', {name: 'Select driver'}));
-            const matches = await screen.findAllByText('John Smith');
-            expect(matches).toHaveLength(1);
+            expect(await screen.findAllByRole('option', {name: 'John Smith'})).toHaveLength(2);
+        });
+    });
+
+    describe('Plate search', () => {
+        it('lists a driver the server matched on number plate and loads their details when picked', async () => {
+            setupMocks({searchResults: [{id: 7, text: 'JS001 - John Smith'}]});
+            const user = setupUser();
+            renderWithProviders();
+
+            await user.type(screen.getByRole('combobox', {name: 'Select driver'}), 'ABC123');
+            await user.click(await screen.findByRole('option', {name: 'JS001 - John Smith'}));
+
+            expect(mockUseCourierDetails).toHaveBeenLastCalledWith(7);
         });
     });
 
@@ -109,15 +121,15 @@ describe('DriverDetailsTab', () => {
             expect(refetchSearch).toHaveBeenCalled();
         });
 
-        it('only shows the no-match hint once a search of 2+ characters ran', async () => {
+        it('says nothing matched once a search of 2+ characters ran', async () => {
             setupMocks();
             const user = setupUser();
             renderWithProviders();
 
             await user.type(screen.getByRole('combobox', {name: 'Select driver'}), 'j');
-            expect(screen.queryByText(/No drivers match that search/)).not.toBeInTheDocument();
+            expect(screen.queryByText(/No matches for/)).not.toBeInTheDocument();
             await user.type(screen.getByRole('combobox', {name: 'Select driver'}), 'o');
-            expect(screen.getByText(/No drivers match that search/)).toBeInTheDocument();
+            expect(await screen.findByText(/No matches for/)).toBeInTheDocument();
         });
     });
 
