@@ -131,6 +131,8 @@ build:tests:
   artifacts:
     paths:
       - DespatchWeb.Tests/bin/Debug/net10.0/
+      # The static web assets manifest in bin/ points at this content root; without it the host fails to start.
+      - obj/Debug/net10.0/compressed/
     expire_in: 1 hour
 
 # xUnit has no --shard: scripts/ci/shard-tests.sh splits the test classes by weight and
@@ -141,6 +143,7 @@ build:tests:
   parallel: 4
   cache: []
   before_script:
+    - mkdir -p obj/Debug/net10.0/compressed
     - export TEST_RUNNER="dotnet DespatchWeb.Tests/bin/Debug/net10.0/DespatchWeb.Tests.dll"
     # Class names contain no spaces, so the unquoted expansion in the script stays POSIX-sh safe.
     - SHARD_ARGS="$(bash scripts/ci/shard-tests.sh "$TEST_RUNNER" "$CI_NODE_INDEX" "$CI_NODE_TOTAL")"
