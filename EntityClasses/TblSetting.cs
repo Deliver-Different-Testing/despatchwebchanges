@@ -373,6 +373,8 @@ public partial class TblSetting
 
     public string DespatchNavStyle { get; set; }
 
+    public string PricingChangeReasonMode { get; set; }
+
     public bool PolygonZoneRatingEnabled { get; set; }
 
     public virtual TucStaff InternetJobStaff { get; set; }

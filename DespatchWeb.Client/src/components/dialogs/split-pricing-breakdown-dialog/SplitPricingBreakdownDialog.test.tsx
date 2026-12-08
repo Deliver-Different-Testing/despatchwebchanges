@@ -8,6 +8,9 @@ import {SplitPricingBreakdownDialog, type EditModeProps, type SplitModeProps} fr
 import type {SplitPriceBreakdown, SplitPricingPreview} from '../../../types/splitJobs';
 import {createProps, renderWithMantine} from '../../../test/utils';
 
+const reasonMode = vi.hoisted(() => ({value: 'required' as 'optional' | 'required'}));
+vi.mock('../../../hooks/usePricingReasonMode', () => ({usePricingReasonMode: () => reasonMode.value}));
+
 const workedExample: SplitPriceBreakdown = {
     jobId: 4071,
     totalRevenue: 73.00,

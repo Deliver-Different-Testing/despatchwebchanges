@@ -53,6 +53,7 @@ import {
     getMarginColor,
     PricingSummaryCards,
 } from '../shared/mantine';
+import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 export interface PriceBreakdown {
     chargeId: number;
@@ -135,6 +136,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
     onEditStopMiles,
     showToast,
 }) => {
+    const reasonMode = usePricingReasonMode();
     const readOnly = readOnlyProp || partnerView;
     const [priceBreakdowns, setPriceBreakdowns] = useState<PriceBreakdown[]>(initialBreakdowns);
 
@@ -339,7 +341,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
         onSave(totals.totalRevenue);
     };
 
-    const isFormValid = formName.trim().length > 0 && isReasonValid(formReason);
+    const isFormValid = formName.trim().length > 0 && isReasonValid(formReason, reasonMode);
     const itemCountLabel = `${priceBreakdowns.length} ${priceBreakdowns.length === 1 ? 'item' : 'items'}`;
 
     return (
@@ -680,7 +682,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                                         </Group>
                                     </Paper>
                                 )}
-                                <ReasonField value={formReason} onChange={setFormReason} disabled={isSaving}/>
+                                <ReasonField mode={reasonMode} value={formReason} onChange={setFormReason} disabled={isSaving}/>
                             </Stack>
 
                             {/* Form Actions */}
@@ -733,11 +735,11 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                             ? `"${confirmDelete.name}" will be removed from the breakdown and the job total will be recalculated.`
                             : ''}
                     </Text>
-                    <ReasonField value={deleteReason} onChange={setDeleteReason} disabled={isDeleting !== null}/>
+                    <ReasonField mode={reasonMode} value={deleteReason} onChange={setDeleteReason} disabled={isDeleting !== null}/>
                 </Box>
                 <DialogFooter
                     onCancel={handleCancelDelete}
-                    confirmDisabled={!isReasonValid(deleteReason)}
+                    confirmDisabled={!isReasonValid(deleteReason, reasonMode)}
                     onConfirm={handleConfirmDelete}
                     confirmLabel="Delete"
                     confirmColor="red"

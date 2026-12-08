@@ -3944,6 +3944,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.DefaultItemCodeFuel).HasMaxLength(50);
             entity.Property(e => e.DefaultRevenueAccount).HasMaxLength(50);
             entity.Property(e => e.DespatchNavStyle).HasMaxLength(20);
+            entity.Property(e => e.PricingChangeReasonMode).HasMaxLength(20);
             entity.Property(e => e.DespatchUniqueEmailNotifyAddress).HasMaxLength(200);
             entity.Property(e => e.DirectDebitBankAuthorisationCode).HasMaxLength(50);
             entity.Property(e => e.DpspayRoot)

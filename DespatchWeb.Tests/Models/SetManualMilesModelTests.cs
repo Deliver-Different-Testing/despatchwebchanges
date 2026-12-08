@@ -9,7 +9,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 92.5m, Reason = "Customer agreed route" };
 
-        Assert.Null(model.Validate());
+        Assert.Null(model.Validate(PricingReasonMode.Required));
     }
 
     [Fact]
@@ -17,7 +17,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = null, Reason = "Entered in error" };
 
-        Assert.Null(model.Validate());
+        Assert.Null(model.Validate(PricingReasonMode.Required));
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 0m, Reason = "Same-site move" };
 
-        Assert.Null(model.Validate());
+        Assert.Null(model.Validate(PricingReasonMode.Required));
     }
 
     [Theory]
@@ -38,7 +38,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 10m, Reason = reason };
 
-        Assert.NotNull(model.Validate());
+        Assert.NotNull(model.Validate(PricingReasonMode.Required));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 10m, Reason = new string('x', 201) };
 
-        Assert.NotNull(model.Validate());
+        Assert.NotNull(model.Validate(PricingReasonMode.Required));
     }
 
     [Fact]
@@ -54,7 +54,15 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 10m, Reason = new string('x', 200) };
 
-        Assert.Null(model.Validate());
+        Assert.Null(model.Validate(PricingReasonMode.Required));
+    }
+
+    [Fact]
+    public void Validate_OptionalMode_AcceptsBlankReason()
+    {
+        var model = new SetManualMilesModel { JobId = 1, Miles = 10m, Reason = null };
+
+        Assert.Null(model.Validate(PricingReasonMode.Optional));
     }
 
     [Theory]
@@ -64,7 +72,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = (decimal)miles, Reason = "Valid reason" };
 
-        Assert.NotNull(model.Validate());
+        Assert.NotNull(model.Validate(PricingReasonMode.Required));
     }
 
     [Fact]
@@ -72,7 +80,7 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 0, Miles = 10m, Reason = "Valid reason" };
 
-        Assert.NotNull(model.Validate());
+        Assert.NotNull(model.Validate(PricingReasonMode.Required));
     }
 
     [Theory]
@@ -82,6 +90,6 @@ public class SetManualMilesModelTests
     {
         var model = new SetManualMilesModel { JobId = 1, Miles = 10001m, Reason = "Valid reason" };
 
-        Assert.Equal(expected, model.Validate(unit));
+        Assert.Equal(expected, model.Validate(PricingReasonMode.Required, unit));
     }
 }

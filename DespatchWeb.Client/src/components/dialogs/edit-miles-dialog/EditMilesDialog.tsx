@@ -15,6 +15,7 @@ import {
     sectionPaperProps,
 } from '../shared/mantine';
 import {errorMessageOf} from '../../../utils/errorMessage';
+import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 const COPY: Record<EditMilesVariant, {
     title: string;
@@ -61,6 +62,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     onSubmit,
     showToast,
 }) => {
+    const reasonMode = usePricingReasonMode();
     const [value, setValue] = useState<number | string>(miles);
     const [reason, setReason] = useState('');
     const [isSaving, setIsSaving] = useState(false);
@@ -76,7 +78,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
     const shownUnit = unitLabel ?? unit;
     const noun = isKm ? 'distance' : 'miles';
     const trimmedReason = reason.trim();
-    const reasonValid = isReasonValid(reason);
+    const reasonValid = isReasonValid(reason, reasonMode);
     const milesValid = typeof value === 'number' && value >= 0 && value <= MILES_MAX;
     const unchanged = isManual && value === miles;
 
@@ -128,7 +130,7 @@ export const EditMilesDialog: React.FC<EditMilesDialogProps> = ({
                         data-autofocus
                     />
 
-                    <ReasonField value={reason} onChange={setReason} disabled={disabled}/>
+                    <ReasonField mode={reasonMode} value={reason} onChange={setReason} disabled={disabled}/>
 
                     <Alert variant="light" color="blue" icon={<Icon lucide={Info}/>}>
                         {variant === 'job' && isKm
