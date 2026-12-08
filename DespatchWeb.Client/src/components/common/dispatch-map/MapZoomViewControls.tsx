@@ -12,6 +12,7 @@ import {Check, Layers, Minus, Monitor, Moon, Mountain, Plus, Satellite, Sun, Tra
 import {IconMap} from '@tabler/icons-react';
 import {Icon} from '../icon/Icon';
 import {useMapTheme, type MapThemePreference} from '../../../hooks/useMapTheme';
+import {useSharedMapView} from '../../../hooks/useSharedMapView';
 import {useMapGlassClassName} from '../../../hooks/useMapGlassClassName';
 import {applyMapTheme} from '../here-map/hereMapUtils';
 
@@ -68,6 +69,11 @@ interface MapZoomViewControlsProps {
     defaultView?: ViewType;
     /** Whether the traffic layer should already be on at mount. Defaults to false (today's behaviour). */
     defaultTrafficEnabled?: boolean;
+    /**
+     * Follow and update the user's shared map view/traffic (the same on every map). A saved choice wins
+     * over `defaultView`/`defaultTrafficEnabled`. Defaults to true.
+     */
+    syncSharedView?: boolean;
 }
 
 /** Imperative controls for a parent that needs to drive this rail's state from outside — e.g. a
@@ -118,7 +124,9 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
         placement = 'right',
         defaultView = 'roadmap',
         defaultTrafficEnabled = false,
+        syncSharedView = true,
     }, ref) {
+    const shared = useSharedMapView();
     const {mode, preference: themePreference, setPreference: setThemePreference} = useMapTheme();
     const dark = mode === 'dark';
     const glassClassName = useMapGlassClassName();
@@ -169,8 +177,14 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
         setTrafficEnabled(enabled);
     };
 
-    const handleViewSelect = (view: ViewType) => applyView(view);
-    const handleToggleTraffic = () => applyTraffic(!trafficEnabled);
+    const handleViewSelect = (view: ViewType) => {
+        applyView(view);
+        if (syncSharedView) shared.setView(view);
+    };
+    const handleToggleTraffic = () => {
+        applyTraffic(!trafficEnabled);
+        if (syncSharedView) shared.setTraffic(!trafficEnabled);
+    };
 
     useImperativeHandle(ref, () => ({setView: applyView, setTrafficEnabled: applyTraffic}));
 
@@ -201,14 +215,17 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
         // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to mode only
     }, [dark]);
 
-    // Apply the initial view/traffic the parent asked for, once, when the map first mounts —
-    // e.g. a display-settings preset ("Live" = satellite + traffic) applied at page load.
+    // Apply the view/traffic once the map exists: the user's shared choice when they have one (and
+    // again whenever another map changes it), otherwise what the parent asked for — e.g. a
+    // display-settings preset ("Live" = satellite + traffic) applied at page load.
+    const targetView = (syncSharedView ? shared.view : undefined) ?? defaultView;
+    const targetTraffic = (syncSharedView ? shared.traffic : undefined) ?? defaultTrafficEnabled;
     useEffect(() => {
         if (!map) return;
-        applyView(defaultView);
-        applyTraffic(defaultTrafficEnabled);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once when the map becomes available
-    }, [map]);
+        applyView(targetView);
+        applyTraffic(targetTraffic);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- apply when the map appears or the target changes
+    }, [map, targetView, targetTraffic]);
 
     return (
         <Paper
