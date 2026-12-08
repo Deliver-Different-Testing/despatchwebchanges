@@ -3382,6 +3382,7 @@ public partial class JobRepository(
         r => new DispatchJobViewModel
         {
             Id = r.Job.BulkJobId,
+            LinkedJobId = r.Job.JobId,
             HasBeenRead = r.ReadTracker != null && r.ReadTracker.HasBeenRead,
             IsParentOrSingle = !r.Job.ParentId.HasValue || r.Job.ParentId == r.Job.JobId,
             ParentId = r.Job.ParentId,
