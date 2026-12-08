@@ -1,4 +1,6 @@
 #nullable enable
+using DespatchWeb.Models.RequestModels;
+
 namespace DespatchWeb.Interfaces;
 
 /// <summary>
@@ -32,4 +34,10 @@ public interface ITenantSettingsService
     /// secondary and body-text colours), or null when unconfigured. Validated client-side.
     /// </summary>
     Task<string?> GetAppearanceDefaultAsync();
+
+    /// <summary>
+    /// Returns whether manual price, charge and mileage changes need a reason. Unconfigured or any value
+    /// other than <c>required</c> means optional.
+    /// </summary>
+    Task<PricingReasonMode> GetPricingReasonModeAsync();
 }

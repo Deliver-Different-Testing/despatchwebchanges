@@ -402,7 +402,7 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
         await repository.DeleteJobPriceBreakdownAsync(chargeId, 200, isArchived: false, reason: "Entered twice");
 
         Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
-        Assert.Equal("Entered twice", Assert.Single(_context.PrebookPricingReasons).Reason);
+        Assert.Equal("Entered twice", Assert.Single(_context.PrebookPricingReasons.Where(p => p.NewValue == "0.00")).Reason);
     }
 
     [Fact]
@@ -607,7 +607,8 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
         Assert.Contains(notes, n => n.NoteText.Contains("Updated") && n.NoteText.Contains("charge amount changed"));
         Assert.Contains(notes, n => n.NoteText.Contains("Added"));
         Assert.Contains(notes, n => n.NoteText.Contains("Deleted") && n.NoteText.Contains("ToDelete"));
-        Assert.Equal(3, journeys.Count);
+        Assert.Equal(3, journeys.Count(j => j.FieldName == "PricingChangeReason" && j.Comments == string.Empty));
+        Assert.Equal(6, journeys.Count);
         Assert.All(journeys, j => Assert.Equal(nameof(DeliveryJourneyChangeType.JobUpdate), j.ChangeType));
         Assert.All(journeys, j => Assert.Equal(1, j.StaffId));
     }

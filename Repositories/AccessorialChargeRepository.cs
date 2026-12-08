@@ -108,18 +108,14 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
             throw new JobNotFoundException("Job not found.");
         }
 
-        AccessorialReasonEntry reasonEntry = null;
-        if (!string.IsNullOrWhiteSpace(request.Reason))
-        {
-            var chargeName = await Context.AccessorialCharges
-                .Where(c => c.AccessorialChargeId == request.AccessorialChargeId)
-                .Select(c => c.Name)
-                .FirstOrDefaultAsync() ?? $"Charge {request.AccessorialChargeId}";
-            var added = request.InputValue is null ? "added" : PricingJourney.FormatAmount(request.InputValue);
-            var newValue = $"{chargeName}: {added}";
-            reasonEntry = new AccessorialReasonEntry(jobId, "Not charged",
-                newValue.Length <= 200 ? newValue : newValue[..200], request.Reason, staffId);
-        }
+        var chargeName = await Context.AccessorialCharges
+            .Where(c => c.AccessorialChargeId == request.AccessorialChargeId)
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync() ?? $"Charge {request.AccessorialChargeId}";
+        var added = request.InputValue is null ? "added" : PricingJourney.FormatAmount(request.InputValue);
+        var newValue = $"{chargeName}: {added}";
+        var reasonEntry = new AccessorialReasonEntry(jobId, "Not charged",
+            newValue.Length <= 200 ? newValue : newValue[..200], request.Reason, staffId);
 
         await WithReasonEntryAsync(reasonEntry, async () =>
         {

@@ -15,7 +15,7 @@ public sealed class SetManualMilesModel
     public string? Reason { get; init; }
 
     /// <summary>Returns the first problem with the request, or null when it can be applied. <paramref name="unit"/> names the distance unit in messages.</summary>
-    public string? Validate(string unit = "miles")
+    public string? Validate(PricingReasonMode mode, string unit = "miles")
     {
         if (JobId <= 0)
         {
@@ -27,6 +27,6 @@ public sealed class SetManualMilesModel
             return $"{char.ToUpper(unit[0])}{unit[1..]} must be between 0 and {MaxMiles:0}";
         }
 
-        return PricingReason.Validate(Reason);
+        return PricingReason.Validate(Reason, mode);
     }
 }

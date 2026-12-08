@@ -31,3 +31,11 @@ export async function getTenantAppearanceDefault(): Promise<string | null> {
     const json = await apiClient.get<string | null>('TenantSettings/GetAppearanceDefault');
     return json ?? null;
 }
+
+export type PricingReasonMode = 'optional' | 'required';
+
+/** Returns whether manual price, charge and mileage changes need a reason; anything unrecognised is optional. */
+export async function getTenantPricingReasonMode(): Promise<PricingReasonMode> {
+    const mode = await apiClient.get<string | null>('TenantSettings/GetPricingChangeReasonMode');
+    return mode === 'required' ? 'required' : 'optional';
+}

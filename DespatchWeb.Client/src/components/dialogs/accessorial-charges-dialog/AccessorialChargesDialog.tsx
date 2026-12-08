@@ -54,6 +54,7 @@ import {useAiDraft} from '../../../hooks/useAiDraft';
 import {analyzePricing, recordPricingOutcome} from '../../../api/aiAssistantApi';
 import type {PricingAnalysisResponse} from '../../../types/ai';
 import {errorMessageOf} from '../../../utils/errorMessage';
+import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 interface AppliedRowState {
     inputValue: string;
@@ -214,6 +215,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
     job,
     showToast,
 }) => {
+    const reasonMode = usePricingReasonMode();
     // Driver pay on accessorials doesn't apply to NZ (NZ pays the courier a % of the whole job).
     const isNzTenant = isNzSession();
 
@@ -904,7 +906,7 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
     }, [getActiveJobId, autoSavePercentageCharges]);
 
     const confirmReasonPrompt = useCallback((): void => {
-        if (!reasonPrompt || !isReasonValid(reasonText)) return;
+        if (!reasonPrompt || !isReasonValid(reasonText, reasonMode)) return;
         const reason = reasonText.trim();
         setReasonPrompt(null);
         if (reasonPrompt.kind === 'add') void handleAddSelected(reason);
@@ -1425,14 +1427,14 @@ export const AccessorialChargesDialog: React.FC<AccessorialChargesDialogProps> =
                     variant={reasonPrompt?.kind === 'delete' ? 'error' : undefined}
                 />
                 <Box p="lg">
-                    <ReasonField value={reasonText} onChange={setReasonText} autoFocus/>
+                    <ReasonField mode={reasonMode} value={reasonText} onChange={setReasonText} autoFocus/>
                 </Box>
                 <DialogFooter
                     onCancel={() => setReasonPrompt(null)}
                     onConfirm={confirmReasonPrompt}
                     confirmLabel={reasonPrompt?.kind === 'delete' ? 'Remove' : reasonPrompt?.kind === 'add' ? 'Add' : 'Save'}
                     confirmColor={reasonPrompt?.kind === 'delete' ? 'red' : undefined}
-                    confirmDisabled={!isReasonValid(reasonText)}
+                    confirmDisabled={!isReasonValid(reasonText, reasonMode)}
                 />
             </DialogShell>
         </DialogShell>

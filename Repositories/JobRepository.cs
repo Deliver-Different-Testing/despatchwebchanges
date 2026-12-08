@@ -2504,7 +2504,7 @@ public partial class JobRepository(
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(j => j.RatedManually, true)
                     .SetProperty(j => j.UcbkAmount, newAmount));
-            if (rowsChanged > 0 && !string.IsNullOrWhiteSpace(reason))
+            if (rowsChanged > 0)
             {
                 PricingJourney.StagePrebook(Context, _infoService.GetStaffIdOrNull(), prebookJobId,
                     "PricingChangeReason", FormatAmountJourneyValue(amountBefore), FormatAmountJourneyValue(newAmount),
@@ -2836,7 +2836,7 @@ public partial class JobRepository(
     private async Task<T> WithPricingReasonAsync<T>(int? jobId, bool archived, string reason, Func<Task<T>> change,
         bool prebook = false)
     {
-        if (!jobId.HasValue || string.IsNullOrWhiteSpace(reason))
+        if (!jobId.HasValue)
         {
             return await change();
         }
