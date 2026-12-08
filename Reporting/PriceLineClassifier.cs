@@ -99,6 +99,7 @@ public static partial class PriceLineClassifier
     //   "Distance (20 mi incl., 65 mi charged)" -> (included: 20, charged: 65)
     //   "Distance (69 mi charged)"              -> (included: 0,  charged: 69)
     //   "Base (108 miles)" / "Pickup (12 miles)"-> (included: 0,  charged: 108)
+    //   NZ and AU lines say km ("Distance (20 km incl., 65 km charged)") and parse the same; the number is the line's own unit.
     // Returns null when the name carries no mileage.
     public static (decimal Included, decimal Charged)? ParseMiles(string chargeName)
     {
@@ -141,12 +142,12 @@ public static partial class PriceLineClassifier
     private static decimal ParseDec(string s) =>
         decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0m;
 
-    [GeneratedRegex(@"([\d.]+)\s*mi(?:les)?\s*incl", RegexOptions.IgnoreCase, "en-NZ")]
+    [GeneratedRegex(@"([\d.]+)\s*(?:mi(?:les)?|km)\s*incl", RegexOptions.IgnoreCase, "en-NZ")]
     private static partial Regex IncRegex();
 
-    [GeneratedRegex(@"([\d.]+)\s*mi(?:les)?\s*charged", RegexOptions.IgnoreCase, "en-NZ")]
+    [GeneratedRegex(@"([\d.]+)\s*(?:mi(?:les)?|km)\s*charged", RegexOptions.IgnoreCase, "en-NZ")]
     private static partial Regex ChgRegex();
 
-    [GeneratedRegex(@"\(([\d.]+)\s*mi(?:les)?\)", RegexOptions.IgnoreCase, "en-NZ")]
+    [GeneratedRegex(@"\(([\d.]+)\s*(?:mi(?:les)?|km)\)", RegexOptions.IgnoreCase, "en-NZ")]
     private static partial Regex PlainRegex();
 }

@@ -41,6 +41,14 @@ public class PriceDetailReportTests
         Assert.Null(PriceLineClassifier.ParseMiles("Congestion"));
     }
 
+    [Fact]
+    public void ParseMiles_reads_km_lines_from_NZ_and_AU_tenants()
+    {
+        Assert.Equal((2m, 4m), PriceLineClassifier.ParseMiles("Distance (2 km incl., 4 km charged)"));
+        Assert.Equal((0m, 12m), PriceLineClassifier.ParseMiles("Pickup (12.00 km)"));
+        Assert.Equal((0m, 12m), PriceLineClassifier.ParseMiles("Delivery (12.00 miles)"));
+    }
+
     // ---- as-booked reconstruction ----------------------------------------------------------
 
     [Fact]
