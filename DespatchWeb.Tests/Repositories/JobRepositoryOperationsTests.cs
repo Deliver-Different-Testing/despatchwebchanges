@@ -635,6 +635,26 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SimpleRepriceJobManualAsync_WithRegularJobAndNoReason_StillRecordsTheAmountChange()
+    {
+        await using (var context = CreateContext())
+        {
+            context.TucJobs.Add(CreateJobWithAmounts(100, "JOB001", amount: 50m));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CreateRepository().SimpleRepriceJobManualAsync(
+            new SimpleRepriceJobModel { JobId = 100, NewPrice = 150m });
+
+        await using var verifyContext = CreateContext();
+        var entry = Assert.Single(verifyContext.JobDeliveryJourneys.Where(j => j.JobId == 100));
+        Assert.Equal("PricingChangeReason", entry.FieldName);
+        Assert.Equal("50.00", entry.OldValue);
+        Assert.Equal("150.00", entry.NewValue);
+        Assert.Equal(string.Empty, entry.Comments);
+    }
+
+    [Fact]
     public async Task SimpleRepriceJobManualAsync_WithArchivedJob_UpdatesPriceInArchive()
     {
         // Arrange

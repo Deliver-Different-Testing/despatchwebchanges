@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Box, Button, Divider, Group, Loader, Radio, Stack, Text, TextInput, ThemeIcon, alpha, NumberInput} from '@mantine/core';
 import { ArrowRight, Check, CircleCheck, CirclePlus, Info, Lock, NotebookPen, RefreshCw, Tag } from 'lucide-react';
 import { IconTruck } from '@tabler/icons-react';
-import { DialogShell, DialogHeader, DialogFooter, ReasonField, isReasonValid } from '../shared/mantine';
+import { DialogShell, DialogHeader, DialogFooter, ReasonField } from '../shared/mantine';
 import { Icon } from '../../common/icon/Icon';
 import { pricingModeColors } from '../../../theme/designTokens';
 
@@ -140,7 +140,6 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
 
     const isSubmitDisabled = isLoading
         || (needsReason && (!amount || amount <= 0))
-        || (needsReason && !isReasonValid(reason))
         || hasChildSumMismatch;
 
     const handleSubmit = useCallback(async () => {
@@ -391,7 +390,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
 
             {needsReason && !readOnly && (
                 <Box mt="md">
-                    <ReasonField value={reason} onChange={setReason} disabled={isLoading} />
+                    <ReasonField value={reason} onChange={setReason} disabled={isLoading} optional />
                 </Box>
             )}
 

@@ -12,19 +12,22 @@ export interface ReasonFieldProps {
     disabled?: boolean;
     label?: string;
     autoFocus?: boolean;
+    optional?: boolean;
 }
 
-export const ReasonField: React.FC<ReasonFieldProps> = ({value, onChange, disabled, label = 'Reason', autoFocus}) => (
+export const ReasonField: React.FC<ReasonFieldProps> = ({value, onChange, disabled, label = 'Reason', autoFocus, optional = false}) => (
     <Textarea
-        label={label}
-        description={`${REASON_MIN_LENGTH}–${REASON_MAX_LENGTH} characters. Kept on the job's history.`}
+        label={optional ? `${label} (optional)` : label}
+        description={optional
+            ? `Up to ${REASON_MAX_LENGTH} characters. Kept on the job's history.`
+            : `${REASON_MIN_LENGTH}–${REASON_MAX_LENGTH} characters. Kept on the job's history.`}
         value={value}
         onChange={event => onChange(event.currentTarget.value)}
         maxLength={REASON_MAX_LENGTH}
         autosize
         minRows={2}
         maxRows={4}
-        required
+        required={!optional}
         disabled={disabled}
         data-autofocus={autoFocus ? true : undefined}
     />

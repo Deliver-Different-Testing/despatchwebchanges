@@ -245,16 +245,13 @@ describe('SimplePriceEditDialog', () => {
             expect(button).not.toBeDisabled();
         });
 
-        it('is disabled for base mode until a reason of 3 characters is given', async () => {
+        it('does not need a reason to apply a base amount, and labels the field optional', async () => {
             renderWithProviders(createDefaultProps({ currentCharge: 100 }));
 
             await userEvent.click(screen.getByText('Base Price (add surcharges)'));
-            expect(screen.getByRole('button', { name: /Apply base amount/i })).toBeDisabled();
 
-            await enterReason('ab');
-            expect(screen.getByRole('button', { name: /Apply base amount/i })).toBeDisabled();
-
-            await enterReason('c');
+            const reasonField = screen.getByLabelText(/Reason \(optional\)/);
+            expect(reasonField).not.toBeRequired();
             expect(screen.getByRole('button', { name: /Apply base amount/i })).not.toBeDisabled();
         });
 

@@ -4023,15 +4023,16 @@ public class JobControllerTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("  ")]
     [InlineData("ab")]
-    [InlineData("  a ")]
-    public async Task SimpleRepriceJobManual_MissingOrShortReason_ReturnsBadRequest(string? reason)
+    public async Task SimpleRepriceJobManual_BlankOrShortReason_Reprices(string? reason)
     {
-        var result = await CreateController().SimpleRepriceJobManual(
-            new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = reason });
+        var request = new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = reason };
 
-        Assert.IsType<BadRequestObjectResult>(result);
-        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SimpleRepriceJobManualAsync(null!);
+        var result = await CreateController().SimpleRepriceJobManual(request);
+
+        Assert.IsType<OkResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SimpleRepriceJobManualAsync(request);
     }
 
     [Theory]
@@ -4056,10 +4057,21 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task RepriceJobWithBaseAmount_MissingReason_ReturnsBadRequest()
+    public async Task RepriceJobWithBaseAmount_MissingReason_Reprices()
+    {
+        var request = new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m };
+
+        var result = await CreateController().RepriceJobWithBaseAmount(request);
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).RepriceJobWithBaseAmountAsync(request);
+    }
+
+    [Fact]
+    public async Task RepriceJobWithBaseAmount_ReasonOver200Characters_ReturnsBadRequest()
     {
         var result = await CreateController().RepriceJobWithBaseAmount(
-            new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m });
+            new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m, Reason = new string('x', 201) });
 
         Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().RepriceJobWithBaseAmountAsync(null!);

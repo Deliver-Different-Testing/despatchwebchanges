@@ -3065,7 +3065,7 @@ public class JobController(
     {
         try
         {
-            var reasonProblem = PricingReason.Validate(data.Reason);
+            var reasonProblem = PricingReason.ValidateOptional(data.Reason);
             if (reasonProblem is not null)
             {
                 return BadRequest(reasonProblem);
@@ -3100,7 +3100,7 @@ public class JobController(
     {
         try
         {
-            var reasonProblem = PricingReason.Validate(data.Reason);
+            var reasonProblem = PricingReason.ValidateOptional(data.Reason);
             if (reasonProblem is not null)
             {
                 return BadRequest(reasonProblem);
