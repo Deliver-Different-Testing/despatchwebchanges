@@ -55,10 +55,18 @@ export function matchModeLabel(notice: JobSearchNotice | null | undefined): stri
     if (!notice || !term) return null;
     switch (notice.matchMode) {
         case 'exact':
-            return `Job number ${term} from any date, and numbers starting with it`;
+            return exactMatchLabel(notice, term);
         case 'prefix':
             return `Job numbers starting with ${term}`;
         default:
             return null;
     }
+}
+
+function exactMatchLabel(notice: JobSearchNotice, term: string): string {
+    const older = notice.outsideWindowCount ?? 0;
+    if (older > 0) {
+        return `Newest job ${term} outside the dates; ${older} older ${pluralise(older, 'job shares', 'jobs share')} the number`;
+    }
+    return `Job number ${term}, and numbers starting with it`;
 }
