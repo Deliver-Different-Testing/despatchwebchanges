@@ -216,7 +216,7 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
     }, [dark]);
 
     // Apply the view/traffic once the map exists: the user's shared choice when they have one (and
-    // again whenever another map changes it), otherwise what the parent asked for — e.g. a
+    // again whenever another map changes it), otherwise what the parent asked for â€” e.g. a
     // display-settings preset ("Live" = satellite + traffic) applied at page load.
     const targetView = (syncSharedView ? shared.view : undefined) ?? defaultView;
     const targetTraffic = (syncSharedView ? shared.traffic : undefined) ?? defaultTrafficEnabled;
