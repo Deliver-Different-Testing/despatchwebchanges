@@ -14,7 +14,7 @@ public static class PricingReason
             ? $"A reason of {MinLength} to {MaxLength} characters is required"
             : null;
 
-    /// <summary>Returns the problem with a reason that may be left blank, or null when it is acceptable.</summary>
+    /// <summary>Returns the problem with a reason that may be left blank, or null when it is acceptable. Any non-blank reason up to <see cref="MaxLength"/> is accepted; the <see cref="MinLength"/> floor only applies where a reason is mandatory.</summary>
     public static string? ValidateOptional(string? reason) =>
         Normalize(reason).Length > MaxLength
             ? $"A reason can be at most {MaxLength} characters"
