@@ -17,7 +17,7 @@ public sealed record JobSearchResult
     public string MatchMode { get; init; }
 
     /// <summary>
-    /// Set on an empty job-number search: how many jobs starting with the term exist outside the date
+    /// Set on a job-number search that found nothing in the window, or only the newest job of an exact number: how many other jobs exist outside the date
     /// window, up to a cap of 50 (51 means "more than 50").
     /// </summary>
     public int? OutsideWindowCount { get; init; }

@@ -109,6 +109,41 @@ public class JobRepositoryPodSearchJobNumberTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ExactNumberSharedByJobsInAndOutOfTheWindow_ReturnsOnlyTheInWindowJob()
+    {
+        await SeedAsync(Archived(1, "E256T", OutOfWindow), Live(2, "E256T"), Archived(3, "E256T", new DateTime(2022, 3, 1)));
+
+        var result = await CreateRepository().PodSearchAsync(Request(job: "E256T"), Ct);
+
+        var job = Assert.Single(result.Jobs);
+        Assert.Equal(2, job.Id);
+        Assert.False(job.OutsideDateRange);
+        Assert.Equal("exact", result.MatchMode);
+        Assert.Equal(1, result.TotalCount);
+        Assert.Null(result.OutsideWindowCount);
+    }
+
+    [Fact]
+    public async Task ExactNumberSharedByJobsAllOutsideTheWindow_ReturnsOnlyTheNewestAndCountsTheOlderOnes()
+    {
+        await SeedAsync(
+            Archived(1, "E256T", new DateTime(2022, 3, 1)),
+            Archived(2, "E256T", OutOfWindow),
+            Archived(3, "E256T", new DateTime(2023, 1, 10)));
+
+        var result = await CreateRepository().PodSearchAsync(Request(job: "E256T"), Ct);
+
+        var job = Assert.Single(result.Jobs);
+        Assert.Equal(2, job.Id);
+        Assert.True(job.OutsideDateRange);
+        Assert.Equal("exact", result.MatchMode);
+        Assert.Equal(1, result.TotalCount);
+        Assert.Equal(2, result.OutsideWindowCount);
+        Assert.Equal(new DateTime(2022, 3, 1), result.OutsideWindowFrom);
+        Assert.Equal(OutOfWindow, result.OutsideWindowTo);
+    }
+
+    [Fact]
     public async Task ExactNumberOnAnOldJob_DoesNotHideInWindowNumbersStartingWithIt()
     {
         await SeedAsync(
