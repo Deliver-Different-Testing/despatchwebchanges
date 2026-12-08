@@ -6,7 +6,9 @@ using DespatchWeb.Repositories;
 using DespatchWeb.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using DespatchWeb.Tests.Helpers;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.NetworkPartnerScopeTestHelpers;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -44,34 +46,6 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
         await _db.DisposeAsync();
     }
 
-    private static ScopeContext NpScope() =>
-        new(ClientTypeId: (int)ClientType.NetworkPartner, ClientId: null, NpAgentId: OwnAgentId);
-
-    private static ScopeContext TenantScope() =>
-        new(ClientTypeId: (int)ClientType.Tenant, ClientId: null, NpAgentId: null);
-
-    private DespatchContext CreateContext(ScopeContext scope)
-    {
-        var provider = Substitute.For<IScopeProvider>();
-        provider.Scope.Returns(scope);
-        return new DespatchContext(_db.Options, provider);
-    }
-
-    private IDbContextFactory<DespatchContext> ScopedFactory(ScopeContext scope)
-    {
-        var factory = Substitute.For<IDbContextFactory<DespatchContext>>();
-        factory.CreateDbContext().Returns(_ => CreateContext(scope));
-        factory.CreateDbContextAsync(Arg.Any<CancellationToken>()).Returns(_ => CreateContext(scope));
-        return factory;
-    }
-
-    private static TucCourier Courier(int id, int agentId) => new()
-    {
-        UccrId = id, Code = $"C{id}", UccrName = $"N{id}", UccrSurname = "S", UccrEmail = "c@t.com", UccrMobile = "1",
-        Created = TestDates.Now, CreatedBy = "T", LastModified = TestDates.Now, LastModifiedBy = "T",
-        NpAgentId = agentId
-    };
-
     private static TucClient Client(int id, string code) => new()
     {
         UcclId = id, UcclCode = code, UcclName = code, UcclLegalName = code, Smsname = code, UcclActive = true,
@@ -102,7 +76,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     public async Task IsJobVisibleAsync_Np_SeesOwnLiveAndArchivedJobsOnly()
     {
         await SeedJobsAsync();
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
 
         Assert.True(await context.IsJobVisibleAsync(OwnJobId));
         Assert.True(await context.IsJobVisibleAsync(OwnArchivedJobId));
@@ -113,7 +87,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     [Fact]
     public async Task IsJobVisibleAsync_Tenant_SkipsTheLookup()
     {
-        await using var context = CreateContext(TenantScope());
+        await using var context = _db.CreateContextFor(TenantScope());
 
         Assert.True(await context.IsJobVisibleAsync(12345));
     }
@@ -127,7 +101,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     public async Task IsMediaKeyVisibleAsync_Np_FollowsTheJobNamedInTheKey(string key, bool visible)
     {
         await SeedJobsAsync();
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
 
         Assert.Equal(visible, await context.IsMediaKeyVisibleAsync(key));
     }
@@ -135,7 +109,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     [Fact]
     public async Task IsMediaKeyVisibleAsync_Tenant_AcceptsAnyKeyIncludingLegacyNames()
     {
-        await using var context = CreateContext(TenantScope());
+        await using var context = _db.CreateContextFor(TenantScope());
 
         Assert.True(await context.IsMediaKeyVisibleAsync("Legacy/odd_name_without_job.jpg"));
     }
@@ -144,7 +118,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     public async Task IsClientVisibleAsync_Np_SeesOnlyClientsOnItsOwnJobs()
     {
         await SeedJobsAsync();
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
 
         Assert.True(await context.IsClientVisibleAsync(OwnClientId));
         Assert.False(await context.IsClientVisibleAsync(OtherClientId));
@@ -153,7 +127,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
     [Fact]
     public async Task IsClientVisibleAsync_Customer_SeesItsOwnClientBeforeItHasAnyJobs()
     {
-        await using var context = CreateContext(
+        await using var context = _db.CreateContextFor(
             new ScopeContext(ClientTypeId: (int)ClientType.Customer, ClientId: 55, NpAgentId: null));
 
         Assert.True(await context.IsClientVisibleAsync(55));
@@ -175,7 +149,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var service = new DeliveryJourneyService(ScopedFactory(NpScope()), _infoService);
+        var service = new DeliveryJourneyService(_db.ScopedFactory(NpScope()), _infoService);
 
         Assert.Empty(await service.GetDeliveryJourneyForJobAsync(OtherJobId));
         Assert.NotEmpty(await service.GetDeliveryJourneyForJobAsync(OwnJobId));
@@ -202,7 +176,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var service = new DeliveryJourneyService(ScopedFactory(NpScope()), _infoService);
+        var service = new DeliveryJourneyService(_db.ScopedFactory(NpScope()), _infoService);
 
         Assert.Empty(await service.GetStatusHistoryForJobAsync(OtherArchivedJobId));
         Assert.Single(await service.GetStatusHistoryForJobAsync(OwnArchivedJobId));
@@ -224,7 +198,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new AccessorialChargeRepository(SqliteTestDatabase.CreateFactoryMock(context));
 
         Assert.Empty(await repository.GetAppliedChargesAsync(OtherJobId));
@@ -246,7 +220,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new NoteRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock);
 
         Assert.Empty(await repository.GetBulkJobNotesByBulkJobIdAsync(2));
@@ -272,7 +246,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new NoteRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock);
 
         Assert.Empty(await repository.GetNoteHistoryAsync(2, NoteHistorySource.Note));
@@ -293,7 +267,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
 
         var ids = await TaskRepository.ApplyScopeFilter(context.TucEvents, context)
             .Select(e => e.UcevId)
@@ -312,7 +286,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(TenantScope());
+        await using var context = _db.CreateContextFor(TenantScope());
 
         Assert.Equal(2, await TaskRepository.ApplyScopeFilter(context.TucEvents, context)
             .CountAsync(TestContext.Current.CancellationToken));
@@ -331,7 +305,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new ClientRepository(SqliteTestDatabase.CreateFactoryMock(context));
 
         var clients = await repository.ActiveClientsAsync("");
@@ -348,7 +322,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(
+        await using var context = _db.CreateContextFor(
             new ScopeContext(ClientTypeId: (int)ClientType.Customer, ClientId: OwnClientId, NpAgentId: null));
         var repository = new ClientRepository(SqliteTestDatabase.CreateFactoryMock(context));
 
@@ -366,7 +340,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
 
         Assert.True(await context.IsClientBookableAsync(OtherClientId));
         Assert.False(await context.IsClientBookableAsync(30));
@@ -384,7 +358,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(TenantScope());
+        await using var context = _db.CreateContextFor(TenantScope());
         var repository = new ClientRepository(SqliteTestDatabase.CreateFactoryMock(context));
 
         Assert.Equal(2, (await repository.ActiveClientsAsync("")).Count);
@@ -417,7 +391,7 @@ public class NetworkPartnerScopeLeakTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new MessageRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock,
             Substitute.For<IMessageHelperService>(), new MemoryCache(new MemoryCacheOptions()));
 

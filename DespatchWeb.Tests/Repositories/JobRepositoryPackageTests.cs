@@ -5,6 +5,7 @@ using DespatchWeb.Models;
 using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.JobSeedBuilders;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -1488,30 +1489,11 @@ public class JobRepositoryPackageTests : IAsyncDisposable
 
     // ── Helpers ──────────────────────────────────────────────────────
 
-    private static TucJob CreateJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
-    };
-
     private static TucJob CreateSentJob(int id, string jobNumber) => new()
     {
         UcjbId = id,
         UcjbNumber = jobNumber,
         UcjbMobileSend = true
-    };
-
-    private static TucJob CreateJobWithParent(int id, string jobNumber, int parentId) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber,
-        ParentId = parentId
-    };
-
-    private static TblBulkJob CreateBulkJob(int id, string jobNumber) => new()
-    {
-        BulkJobId = id,
-        JobNumber = jobNumber
     };
 
     private static TucJobArchive CreateArchiveJob(int id, string jobNumber) => new()

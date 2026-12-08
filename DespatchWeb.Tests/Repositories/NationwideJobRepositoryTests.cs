@@ -1331,25 +1331,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_WithValidRequest_CreatesFlightRecord()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1375,26 +1361,12 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_UpdatesJobStatusToDispatched()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.UcjbStatus = (int)JobStatus.New;
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1416,20 +1388,9 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.UcjbDate = TestDates.Now.AddDays(-1); // Original date
         flightJob.UcjbTime = TestDates.Now.AddDays(-1); // Original time
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1447,25 +1408,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         var currentTime = new DateTime(2024, 6, 10, 9, 0, 0);
         _clock = new FakeTenantClock(currentTime);
 
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1482,11 +1429,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         // Arrange
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
 
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.FromAirportId = 1;
 
         // Create pickup job (ends with '1' and has Agent speed grouping)
@@ -1689,25 +1633,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_CreatesJobDeliveryJourneyRecord()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1726,11 +1656,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_CreatesFlightUpdateNote()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         _context.TucJobs.AddRange(parentJob, flightJob);
 
         var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
@@ -1796,11 +1723,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_ThrowsOnNullWebhookIds()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         _context.TucJobs.AddRange(parentJob, flightJob);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -1819,25 +1743,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_UpdatesFlightJobDeliverByTime()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1851,25 +1761,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_UsesTransactionForAtomicOperation()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -1893,11 +1789,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         // Arrange - verifies the '1' suffix is used for pickup jobs
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
 
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.FromAirportId = 1;
 
         // Create shared grouping to avoid EF tracking conflicts
@@ -1941,11 +1834,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         // Arrange - verifies the '3' suffix is used for delivery jobs
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
 
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.ToAirportId = 1;
 
         // Create shared grouping to avoid EF tracking conflicts
@@ -1994,25 +1884,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_UsesPrimaryFlightLegNumberConstant()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -2235,11 +2111,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         // Arrange - Airport without processing time set (should default to 60)
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
 
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.ToAirportId = 2;
 
         var deliveryJob = CreateAgentJob(102, "JOB0013", parentJob, (int)SpeedGrouping.Agent);
@@ -2505,20 +2378,9 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         flightJob.FromAirportId = 1;
         // Note: No pickup job created - only flight job
 
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         var exception = await Record.ExceptionAsync(Act);
         Assert.Null(exception);
@@ -2646,20 +2508,9 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
 
         var parentJob = CreateJobWithParent(1, "JOB001");
         var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -2685,20 +2536,9 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.UcjbDate = TestDates.Now.AddDays(-5); // Original date
         flightJob.UcjbTime = TestDates.Now.AddDays(-5);
-        _context.TucJobs.AddRange(parentJob, flightJob);
+        var (request, webhookIds, repository) =
+            await PersistFlightScenarioAsync(parentJob, flightJob, departureTime, arrivalTime);
 
-        var airport = CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60);
-        _context.TblAirports.Add(airport);
-
-        var timeZone = CreateTimeZone(1, "Pacific/Auckland", "NZST");
-        _context.TimeZones.Add(timeZone);
-
-        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
-        var webhookIds = new List<string> { "webhook-123" };
-
-        var repository = CreateRepository();
 
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
@@ -3484,6 +3324,32 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         Assert.True(await repository.CanAssignAgentToJobAsync(101));
     }
 
+    private static (DateTimeOffset Departure, DateTimeOffset Arrival, TucJob Parent, TucJob Flight)
+        CreateFlightScenario()
+    {
+        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
+        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var parentJob = CreateJobWithParent(1, "JOB001");
+        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
+        return (departureTime, arrivalTime, parentJob, flightJob);
+    }
+
+    private async Task<(AssignFlightToJobRequest Request, List<string> WebhookIds, NationwideJobRepository Repository)>
+        PersistFlightScenarioAsync(
+            TucJob parentJob,
+            TucJob flightJob,
+            DateTimeOffset departureTime,
+            DateTimeOffset arrivalTime)
+    {
+        _context.TucJobs.AddRange(parentJob, flightJob);
+        _context.TblAirports.Add(CreateAirportWithProcessingTime(1, "Auckland Airport", "AKL", true, 60));
+        _context.TimeZones.Add(CreateTimeZone(1, "Pacific/Auckland", "NZST"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var request = CreateFlightRequest(100, 1, 1, departureTime, arrivalTime);
+        return (request, ["webhook-123"], CreateRepository());
+    }
+
     private static TucJob CreateJobWithParent(int id, string jobNumber) => new()
     {
         UcjbId = id,
@@ -3926,11 +3792,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_JobAlreadyHasFlight_ThrowsInvalidOperationException()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         _context.TucJobs.AddRange(parentJob, flightJob);
 
         // Pre-existing flight record for this job
@@ -3963,11 +3826,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     public async Task AddJobNationwideAsync_JobHasNoFlight_Succeeds()
     {
         // Arrange
-        var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
-        var arrivalTime = new DateTimeOffset(2024, 6, 15, 14, 0, 0, TimeSpan.Zero);
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
 
-        var parentJob = CreateJobWithParent(1, "JOB001");
-        var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         _context.TucJobs.AddRange(parentJob, flightJob);
 
         // Flight exists on a DIFFERENT job - should not block

@@ -107,6 +107,8 @@ public sealed class IntegrationManagerTokenProvider(
                 Content = new FormUrlEncodedContent(form)
             };
 
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
             using var response = await httpClient.SendAsync(request, timeout.Token);

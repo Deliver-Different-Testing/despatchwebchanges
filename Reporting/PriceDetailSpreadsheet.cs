@@ -268,15 +268,7 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
             ws.Cell(r++, 1).Value = string.Create(data.Culture, $"   Total header-over-lines across these jobs: {section1Total:C}");
             r++;
             WriteTableHeader(ws, r++, "Job", "Customer", "Header Amount", "Lines Sum", "Gap (25%)");
-            foreach (var j in fuelGapJobs.OrderBy(j => j.Header.ClientName).ThenBy(j => j.Header.JobNo))
-            {
-                ws.Cell(r, 1).Value = j.Header.JobNo;
-                ws.Cell(r, 2).Value = j.Header.ClientName;
-                Money(ws.Cell(r, 3), j.Header.HeaderAmount ?? 0m);
-                Money(ws.Cell(r, 4), j.CurrentLinesTotal);
-                Money(ws.Cell(r, 5), j.HeaderVsLinesGap);
-                r++;
-            }
+            r = WriteMismatchRows(ws, r, fuelGapJobs);
         }
 
         r++;
@@ -288,15 +280,7 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
         if (otherMismatchJobs.Count > 0)
         {
             WriteTableHeader(ws, r++, "Job", "Customer", "Header Amount", "Lines Sum", "Gap");
-            foreach (var j in otherMismatchJobs.OrderBy(j => j.Header.ClientName).ThenBy(j => j.Header.JobNo))
-            {
-                ws.Cell(r, 1).Value = j.Header.JobNo;
-                ws.Cell(r, 2).Value = j.Header.ClientName;
-                Money(ws.Cell(r, 3), j.Header.HeaderAmount ?? 0m);
-                Money(ws.Cell(r, 4), j.CurrentLinesTotal);
-                Money(ws.Cell(r, 5), j.HeaderVsLinesGap);
-                r++;
-            }
+            r = WriteMismatchRows(ws, r, otherMismatchJobs);
         }
 
         r++;
@@ -447,6 +431,21 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
             cell.Style.Fill.BackgroundColor = XLColor.FromHtml(bg);
             cell.Style.Alignment.WrapText = true;
         }
+    }
+
+    private static int WriteMismatchRows(IXLWorksheet ws, int r, IEnumerable<PriceDetailJob> jobs)
+    {
+        foreach (var j in jobs.OrderBy(j => j.Header.ClientName).ThenBy(j => j.Header.JobNo))
+        {
+            ws.Cell(r, 1).Value = j.Header.JobNo;
+            ws.Cell(r, 2).Value = j.Header.ClientName;
+            Money(ws.Cell(r, 3), j.Header.HeaderAmount ?? 0m);
+            Money(ws.Cell(r, 4), j.CurrentLinesTotal);
+            Money(ws.Cell(r, 5), j.HeaderVsLinesGap);
+            r++;
+        }
+
+        return r;
     }
 
     private static void Money(IXLCell cell, decimal v)
