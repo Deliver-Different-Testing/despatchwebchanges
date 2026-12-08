@@ -10,6 +10,9 @@ import { SimplePriceEditDialog } from './SimplePriceEditDialog';
 import { SimplePriceEditDialogProps } from './types';
 import { pricingModeColors } from '../../../theme/designTokens';
 
+const reasonMode = vi.hoisted(() => ({value: 'required' as 'optional' | 'required'}));
+vi.mock('../../../hooks/usePricingReasonMode', () => ({usePricingReasonMode: () => reasonMode.value}));
+
 // Shared fast userEvent instance (see setupUser).
 const userEvent = setupUser();
 
@@ -256,6 +259,20 @@ describe('SimplePriceEditDialog', () => {
 
             await enterReason('c');
             expect(screen.getByRole('button', { name: /Apply base amount/i })).not.toBeDisabled();
+        });
+
+        it('enables base mode with no reason when the tenant makes the reason optional', async () => {
+            reasonMode.value = 'optional';
+            try {
+                renderWithProviders(createDefaultProps({ currentCharge: 100 }));
+
+                await userEvent.click(screen.getByText('Base Price (add surcharges)'));
+
+                expect(screen.getByLabelText('Reason (optional)')).toBeInTheDocument();
+                expect(screen.getByRole('button', { name: /Apply base amount/i })).not.toBeDisabled();
+            } finally {
+                reasonMode.value = 'required';
+            }
         });
 
         it('does not ask for a reason in recalculate mode', () => {

@@ -89,7 +89,8 @@ public class JobRepositoryBulkSearchTests : IDisposable
         Substitute.For<IAccessorialChargeRepository>(),
         Substitute.For<ISwapPodService>(),
         Substitute.For<IScopeProvider>(),
-        Substitute.For<ILinkedStopMilesService>());
+        Substitute.For<ILinkedStopMilesService>(),
+        Substitute.For<ITenantSettingsService>());
 
     [Fact]
     public async Task BulkSearch_WithBulkJobId_IgnoresOtherFilters()

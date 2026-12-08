@@ -1,5 +1,6 @@
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
+using DespatchWeb.Models.RequestModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Serilog;
@@ -53,6 +54,20 @@ public class TenantSettingsController(ITenantSettingsService tenantSettingsServi
         catch (Exception e)
         {
             Log.Error(e, "Error getting tenant navigation style default: {Error}", e.Message);
+            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
+        }
+    }
+
+    public async Task<IActionResult> GetPricingChangeReasonMode()
+    {
+        try
+        {
+            var mode = await tenantSettingsService.GetPricingReasonModeAsync();
+            return Json(mode == PricingReasonMode.Required ? PricingReason.RequiredValue : PricingReason.OptionalValue);
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "Error getting tenant pricing change reason mode: {Error}", e.Message);
             return StatusCode(500, ErrorMessageStringFormatter.Format(e));
         }
     }

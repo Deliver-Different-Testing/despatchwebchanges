@@ -1,4 +1,5 @@
 using DespatchWeb.Interfaces;
+using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models;
 using DespatchWeb.Models.Accessorial;
 using DespatchWeb.Services;
@@ -14,9 +15,10 @@ public class AccessorialChargeServiceTests
 {
     private readonly IAccessorialChargeRepository _repositoryMock = Substitute.For<IAccessorialChargeRepository>();
     private readonly ITenantInfoService _tenantInfoServiceMock = Substitute.For<ITenantInfoService>();
+    private readonly ITenantSettingsService _tenantSettingsServiceMock = Substitute.For<ITenantSettingsService>();
 
     private AccessorialChargeService CreateService() =>
-        new(_repositoryMock, _tenantInfoServiceMock);
+        new(_repositoryMock, _tenantInfoServiceMock, _tenantSettingsServiceMock);
 
     private void SetupStaffInfo(string name = "Test User") =>
         _tenantInfoServiceMock.GetStaffInfoAsync()
@@ -499,7 +501,7 @@ public class AccessorialChargeServiceTests
             .AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith", Arg.Any<int?>());
     }
 
-[Theory]    [InlineData(null)]    [InlineData("ab")]    public async Task AddChargesAsync_MissingOrShortReason_ThrowsAndAddsNothing(string? reason)    {        var charges = new List<JobAccessorialChargeCreateRequest>        {            new() { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" },            new() { AccessorialChargeId = 2, ItemCount = 1, Reason = reason }        };        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().AddChargesAsync(500, charges));        await _repositoryMock.DidNotReceiveWithAnyArgs().AddChargeAsync(default, default!, default!, default);    }    [Fact]    public async Task AddChargesAsync_PassesStaffIdForTheJourneyRow()    {        SetupStaffInfo("Jane Smith");        _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);        await CreateService().AddChargesAsync(500,            [new JobAccessorialChargeCreateRequest { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" }]);        await _repositoryMock.Received(1).AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith", 5);    }
+[Theory]    [InlineData(null)]    [InlineData("ab")]    public async Task AddChargesAsync_MissingOrShortReason_ThrowsAndAddsNothing(string? reason)    { _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);        var charges = new List<JobAccessorialChargeCreateRequest>        {            new() { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" },            new() { AccessorialChargeId = 2, ItemCount = 1, Reason = reason }        };        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().AddChargesAsync(500, charges));        await _repositoryMock.DidNotReceiveWithAnyArgs().AddChargeAsync(default, default!, default!, default);    }    [Fact]    public async Task AddChargesAsync_PassesStaffIdForTheJourneyRow()    {        SetupStaffInfo("Jane Smith");        _tenantInfoServiceMock.GetStaffIdOrNull().Returns(5);        await CreateService().AddChargesAsync(500,            [new JobAccessorialChargeCreateRequest { AccessorialChargeId = 1, ItemCount = 1, Reason = "Customer agreed price" }]);        await _repositoryMock.Received(1).AddChargeAsync(500, Arg.Any<JobAccessorialChargeCreateRequest>(), "Jane Smith", 5);    }
     [Fact]
     public async Task AddChargesAsync_UsesUnknownWhenStaffInfoIsNull()
     {
@@ -519,7 +521,7 @@ public class AccessorialChargeServiceTests
 
     [Fact]
     public async Task UpdateChargeAsync_OverrideChangeWithoutReason_Throws()
-    {
+    { _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var jac = new JobAccessorialChargeDto { ChargeType = "flat", BaseRate = 10m, ItemCount = 1 };
 
         await Assert.ThrowsAsync<ArgumentException>(() => CallUpdate(jac,
@@ -560,7 +562,7 @@ public class AccessorialChargeServiceTests
     [InlineData(null)]
     [InlineData("ab")]
     public async Task DeleteChargeAsync_MissingOrShortReason_Throws(string? reason)
-    {
+    { _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         await Assert.ThrowsAsync<ArgumentException>(() => CreateService().DeleteChargeAsync(1, reason!));
 
         await _repositoryMock.DidNotReceiveWithAnyArgs().DeleteChargeAsync(default, default);

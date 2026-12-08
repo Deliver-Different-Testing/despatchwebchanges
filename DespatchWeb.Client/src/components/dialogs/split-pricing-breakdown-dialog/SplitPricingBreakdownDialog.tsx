@@ -49,6 +49,7 @@ import type {
 import type {SplitPricingBasis} from '../../../api/splitJobApi';
 import {computeDialogWidth, distributeAmount, normalizeShares} from './splitPricingBreakdownCalc';
 import classes from './SplitPricingBreakdownDialog.module.css';
+import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 export type SplitPricingResult =
     | {
@@ -217,6 +218,7 @@ const LEG_HUES: Record<string, string> = {
 const DEFAULT_LEG_HUE = 'var(--mantine-color-gray-6)';
 
 export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogProps> = (props) => {
+    const reasonMode = usePricingReasonMode();
     const {open, showToast} = props;
     const isEdit = props.mode === 'edit';
     const readOnly = props.mode === 'edit' && !!props.readOnly;
@@ -710,7 +712,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 style={{flex: 1, minWidth: 140}}
                             />
                             <Box style={{flexBasis: '100%'}}>
-                                <ReasonField value={addReason} onChange={setAddReason} disabled={isAddSaving}/>
+                                <ReasonField mode={reasonMode} value={addReason} onChange={setAddReason} disabled={isAddSaving}/>
                             </Box>
                             <Group gap="xs">
                                 <Button variant="default" onClick={() => setIsAdding(false)} disabled={isAddSaving}>
@@ -718,7 +720,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 </Button>
                                 <Button
                                     onClick={handleAddItem}
-                                    disabled={!addName.trim() || !isReasonValid(addReason)}
+                                    disabled={!addName.trim() || !isReasonValid(addReason, reasonMode)}
                                     loading={isAddSaving}
                                 >
                                     Add
@@ -933,7 +935,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 ? `"${deletingItemName}" will be removed from every leg and the totals recalculated.`
                                 : ''}
                         </Text>
-                        <ReasonField value={deleteReason} onChange={setDeleteReason} disabled={isDeleting}/>
+                        <ReasonField mode={reasonMode} value={deleteReason} onChange={setDeleteReason} disabled={isDeleting}/>
                     </Box>
                     <DialogFooter
                         onCancel={closeDeletePrompt}
@@ -941,7 +943,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                         confirmLabel="Delete"
                         confirmColor="red"
                         confirmIcon={<Icon lucide={Trash2}/>}
-                        confirmDisabled={!isReasonValid(deleteReason)}
+                        confirmDisabled={!isReasonValid(deleteReason, reasonMode)}
                         submitting={isDeleting}
                     />
                 </DialogShell>
@@ -949,7 +951,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
 
             {canEdit && hasPendingEdits && (
                 <Box px="lg" py="md" style={{borderTop: '1px solid var(--mantine-color-gray-3)'}}>
-                    <ReasonField value={reason} onChange={setReason} disabled={isSaving}/>
+                    <ReasonField mode={reasonMode} value={reason} onChange={setReason} disabled={isSaving}/>
                 </Box>
             )}
 
@@ -988,7 +990,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                                 onClick={isEdit ? handleSaveEdit : handleConfirmSplit}
                                 leftSection={<Icon lucide={isEdit ? CircleCheck : Split}/>}
                                 loading={isSaving}
-                                disabled={isEdit && (!hasPendingEdits || !isReasonValid(reason))}
+                                disabled={isEdit && (!hasPendingEdits || !isReasonValid(reason, reasonMode))}
                                 miw={140}
                             >
                                 {isEdit ? 'Save & close' : 'Confirm & split'}

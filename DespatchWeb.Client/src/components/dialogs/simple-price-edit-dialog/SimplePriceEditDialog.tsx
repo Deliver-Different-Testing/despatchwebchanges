@@ -9,6 +9,7 @@ import { pricingModeColors } from '../../../theme/designTokens';
 
 import { SimplePriceEditDialogProps, PricingMode, ChildPriceUpdate } from './types';
 import {errorMessageOf} from '../../../utils/errorMessage';
+import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 interface ModeOption {
     mode: PricingMode;
@@ -93,6 +94,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
     onSubmit,
     showToast,
 }) => {
+    const reasonMode = usePricingReasonMode();
     // Bulk jobs only support gross-amount editing — tblBulkJob has no fuel/PPD breakdown
     // and no SuburbID for the rating pipeline. Auto-Calculate/Base Price remain visible but disabled.
     const availableModes = hideRecalculate
@@ -140,7 +142,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
 
     const isSubmitDisabled = isLoading
         || (needsReason && (!amount || amount <= 0))
-        || (needsReason && !isReasonValid(reason))
+        || (needsReason && !isReasonValid(reason, reasonMode))
         || hasChildSumMismatch;
 
     const handleSubmit = useCallback(async () => {
@@ -391,7 +393,7 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
 
             {needsReason && !readOnly && (
                 <Box mt="md">
-                    <ReasonField value={reason} onChange={setReason} disabled={isLoading} />
+                    <ReasonField mode={reasonMode} value={reason} onChange={setReason} disabled={isLoading} />
                 </Box>
             )}
 
