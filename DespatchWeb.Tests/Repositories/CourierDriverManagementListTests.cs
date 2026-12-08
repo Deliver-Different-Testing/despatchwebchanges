@@ -585,4 +585,73 @@ public class CourierDriverManagementListTests : IAsyncDisposable
         Assert.Equal(["Aroha Ngata"], afterHours.Items.Select(i => i.CourierName));
         Assert.Equal([1], suggestions.Select(s => s.Id));
     }
+
+    [Fact]
+    public async Task AllActive_MatchesThePlate()
+    {
+        await SeedPlatesAsync();
+        var repo = CreateRepository();
+
+        var suggestions = await repo.AllActiveCouriersAsync("NZX");
+
+        Assert.Equal([1], suggestions.Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task AllActive_LabelAppendsThePlateWhenSet()
+    {
+        await SeedPlatesAsync();
+        var repo = CreateRepository();
+
+        var suggestions = await repo.AllActiveCouriersAsync("A01");
+
+        Assert.EndsWith(" (NZX123)", Assert.Single(suggestions).Text);
+    }
+
+    [Fact]
+    public async Task AllActive_LabelHasNoPlateSuffixWhenPlateIsBlank()
+    {
+        await SeedAsync(Courier(3, "C03", "Cara", "Lee", configure: c => c.UccrReg = ""));
+        var repo = CreateRepository();
+
+        var suggestions = await repo.AllActiveCouriersAsync("C03");
+
+        Assert.DoesNotContain("()", Assert.Single(suggestions).Text);
+        Assert.EndsWith("Cara Lee)", Assert.Single(suggestions).Text);
+    }
+
+    [Fact]
+    public async Task AllActive_StillMatchesByNameAndCode()
+    {
+        await SeedPlatesAsync();
+        var repo = CreateRepository();
+
+        var byName = await repo.AllActiveCouriersAsync("Ben");
+        var byCode = await repo.AllActiveCouriersAsync("A01");
+
+        Assert.Equal([2], byName.Select(s => s.Id));
+        Assert.Equal([1], byCode.Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task SearchAll_LabelAppendsThePlateWhenSet()
+    {
+        await SeedPlatesAsync();
+        var repo = CreateRepository();
+
+        var suggestions = await repo.SearchAllCouriersAsync("A01");
+
+        Assert.Equal("A01 - Aroha Ngata (NZX123)", Assert.Single(suggestions).Text);
+    }
+
+    [Fact]
+    public async Task SearchAll_LabelHasNoPlateSuffixWhenPlateIsBlank()
+    {
+        await SeedAsync(Courier(3, "C03", "Cara", "Lee", configure: c => c.UccrReg = ""));
+        var repo = CreateRepository();
+
+        var suggestions = await repo.SearchAllCouriersAsync("C03");
+
+        Assert.Equal("C03 - Cara Lee", Assert.Single(suggestions).Text);
+    }
 }
