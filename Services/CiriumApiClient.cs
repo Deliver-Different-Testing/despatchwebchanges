@@ -107,7 +107,7 @@ public sealed class CiriumApiClient(
         var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(CiriumApiClient), ct);
         if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(bearerToken))
         {
-            throw new InvalidOperationException(
+            throw new IntegrationManagerUnavailableException(
                 baseUrl is null
                     ? "Integration Manager URL is not configured."
                     : "Unable to authenticate with Integration Manager.");

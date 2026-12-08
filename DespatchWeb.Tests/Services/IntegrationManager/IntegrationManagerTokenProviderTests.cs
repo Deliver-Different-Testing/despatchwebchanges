@@ -45,6 +45,14 @@ public sealed class IntegrationManagerTokenProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task TheExchange_CarriesTheHeaderIntegrationManagersCsrfCheckRequires()
+    {
+        await Sut().GetTokenAsync(BaseUrl, Context(), CancellationToken.None);
+
+        Assert.Equal("XMLHttpRequest", Assert.Single(_handler.Requests).RequestedWith);
+    }
+
+    [Fact]
     public async Task ReusesAToken_ForTheSameTenantAndUser_ButNeverAcrossEither()
     {
         var sut = Sut();
@@ -116,7 +124,7 @@ public sealed class IntegrationManagerTokenProviderTests : IDisposable
         ], Assert.Single(_handler.Requests).Form);
     }
 
-    private sealed record Captured(string Uri, string[] Form);
+    private sealed record Captured(string Uri, string[] Form, string? RequestedWith);
 
     private sealed class StubHandler : HttpMessageHandler
     {
@@ -136,7 +144,8 @@ public sealed class IntegrationManagerTokenProviderTests : IDisposable
         {
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
             Requests.Add(new Captured(request.RequestUri!.ToString(),
-                body.Length == 0 ? [] : body.Split('&').Select(p => Uri.UnescapeDataString(p.Replace('+', ' '))).ToArray()));
+                body.Length == 0 ? [] : body.Split('&').Select(p => Uri.UnescapeDataString(p.Replace('+', ' '))).ToArray(),
+                request.Headers.TryGetValues("X-Requested-With", out var values) ? values.Single() : null));
             return Responder();
         }
     }

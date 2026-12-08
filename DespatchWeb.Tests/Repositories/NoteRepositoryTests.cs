@@ -1,4 +1,4 @@
-﻿using DespatchWeb.EntityClasses;
+using DespatchWeb.EntityClasses;
 using DespatchWeb.Exceptions;
 using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
@@ -6,6 +6,7 @@ using DespatchWeb.Models;
 using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.JobSeedBuilders;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -1629,12 +1630,6 @@ public class NoteRepositoryTests : IAsyncDisposable
         IsSystemDefined = true
     };
 
-    private static TblBulkJob CreateBulkJob(int id, string jobNumber) => new()
-    {
-        BulkJobId = id,
-        JobNumber = jobNumber
-    };
-
     private static TblBulkJobNote CreateBulkJobNote(int noteId, int bulkJobId, string noteText,
         DateTime? createdDate = null) => new()
     {
@@ -1644,18 +1639,6 @@ public class NoteRepositoryTests : IAsyncDisposable
         NoteTypeId = 1,
         IsImportant = false,
         CreatedDate = createdDate ?? TestDates.Now
-    };
-
-    private static TucJob CreateJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
-    };
-
-    private static TucJobArchive CreateArchivedJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
     };
 
     private static TucNoteArchive CreateArchivedNote(int noteId, int jobId, string noteText,

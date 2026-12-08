@@ -64,25 +64,8 @@ public partial class JobRepository
             _ => query
         };
 
-        // Apply region filter if provided
-        if (parameters.Regions.Count > 0)
-        {
-            query = query.Where(j =>
-                j.TblBulkJobs.Any(b => parameters.Regions.Contains(b.Region.BulkRegionId))
-            );
-        }
+        query = ApplyRegionSpeedCourierFilters(query, parameters);
 
-        // Apply speed filter if provided
-        if (parameters.Speeds.Count > 0)
-        {
-            query = query.Where(j => parameters.Speeds.Contains(j.UcjbSpeedNavigation.UcjtId));
-        }
-
-        // Apply courier filter if provided
-        if (parameters.Couriers.Count > 0)
-        {
-            query = query.Where(j => parameters.Couriers.Contains(j.UcjbCourier.UccrId));
-        }
 
         // Apply search filter if provided
         if (!string.IsNullOrWhiteSpace(parameters.Search))
@@ -283,25 +266,8 @@ public partial class JobRepository
             query = query.Where(j => j.UcjbDate < parameters.EndDate.Value.Date.AddDays(1));
         }
 
-        // Apply region filter if provided
-        if (parameters.Regions.Count > 0)
-        {
-            query = query.Where(j =>
-                j.TblBulkJobs.Any(b => parameters.Regions.Contains(b.Region.BulkRegionId))
-            );
-        }
+        query = ApplyRegionSpeedCourierFilters(query, parameters);
 
-        // Apply speed filter if provided
-        if (parameters.Speeds.Count > 0)
-        {
-            query = query.Where(j => parameters.Speeds.Contains(j.UcjbSpeedNavigation.UcjtId));
-        }
-
-        // Apply courier filter if provided
-        if (parameters.Couriers.Count > 0)
-        {
-            query = query.Where(j => parameters.Couriers.Contains(j.UcjbCourier.UccrId));
-        }
 
         // Order by nullable column directly — EF Core handles null ordering in SQL
         query = query.OrderBy(j => j.PickUpTime);
@@ -406,6 +372,29 @@ public partial class JobRepository
         return openJobs;
     }
 
+    private static IQueryable<TucJob> ApplyRegionSpeedCourierFilters(
+        IQueryable<TucJob> query,
+        BaseOverviewRequest parameters)
+    {
+        if (parameters.Regions.Count > 0)
+        {
+            query = query.Where(j =>
+                j.TblBulkJobs.Any(b => parameters.Regions.Contains(b.Region.BulkRegionId))
+            );
+        }
+
+        if (parameters.Speeds.Count > 0)
+        {
+            query = query.Where(j => parameters.Speeds.Contains(j.UcjbSpeedNavigation.UcjtId));
+        }
+
+        if (parameters.Couriers.Count > 0)
+        {
+            query = query.Where(j => parameters.Couriers.Contains(j.UcjbCourier.UccrId));
+        }
+
+        return query;
+    }
     private static IQueryable<TucJob> ApplySorting(
         IQueryable<TucJob> query,
         string orderBy,
