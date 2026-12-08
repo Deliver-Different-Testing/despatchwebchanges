@@ -1,4 +1,5 @@
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Services;
 using DespatchWeb.Tests.Helpers;
 
@@ -85,6 +86,25 @@ public class TenantSettingsServiceTests : IAsyncDisposable
         var service = CreateService();
 
         Assert.Equal(expected, await service.GetNavStyleDefaultAsync());
+    }
+
+    [Theory]
+    [InlineData("required", PricingReasonMode.Required)]
+    [InlineData("optional", PricingReasonMode.Optional)]
+    [InlineData(null, PricingReasonMode.Optional)]
+    [InlineData("", PricingReasonMode.Optional)]
+    [InlineData("mandatory", PricingReasonMode.Optional)]
+    public async Task GetPricingReasonModeAsync_OnlyRequiredIsRequired(string? stored, PricingReasonMode expected)
+    {
+        await using (var context = _db.CreateContext())
+        {
+            var setting = CreateMinimalSetting();
+            setting.PricingChangeReasonMode = stored;
+            context.TblSettings.Add(setting);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(expected, await CreateService().GetPricingReasonModeAsync());
     }
 
     [Fact]

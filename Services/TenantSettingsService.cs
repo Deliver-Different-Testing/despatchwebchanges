@@ -1,6 +1,7 @@
 #nullable enable
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Interfaces;
+using DespatchWeb.Models.RequestModels;
 using Microsoft.EntityFrameworkCore;
 
 namespace DespatchWeb.Services;
@@ -44,5 +45,12 @@ public sealed class TenantSettingsService(IDbContextFactory<DespatchContext> con
         return await ctx.TblSettings
             .Select(s => s.AppearanceDefaultsJson)
             .FirstOrDefaultAsync();
+    }
+
+    public async Task<PricingReasonMode> GetPricingReasonModeAsync()
+    {
+        await using var ctx = await contextFactory.CreateDbContextAsync();
+        var mode = await ctx.TblSettings.Select(s => s.PricingChangeReasonMode).FirstOrDefaultAsync();
+        return PricingReason.ParseMode(mode);
     }
 }

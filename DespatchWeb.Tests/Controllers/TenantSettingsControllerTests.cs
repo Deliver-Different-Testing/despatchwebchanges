@@ -1,5 +1,6 @@
 using DespatchWeb.Controllers;
 using DespatchWeb.Interfaces;
+using DespatchWeb.Models.RequestModels;
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -70,6 +71,29 @@ public class TenantSettingsControllerTests
         var controller = CreateController();
 
         var result = await controller.GetNavStyleDefault();
+
+        Assert.Equal(500, Assert.IsType<ObjectResult>(result).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(PricingReasonMode.Required, "required")]
+    [InlineData(PricingReasonMode.Optional, "optional")]
+    public async Task GetPricingChangeReasonMode_ReturnsTheResolvedMode(PricingReasonMode mode, string expected)
+    {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(mode);
+
+        var result = await CreateController().GetPricingChangeReasonMode();
+
+        Assert.Equal(expected, Assert.IsType<JsonResult>(result).Value);
+    }
+
+    [Fact]
+    public async Task GetPricingChangeReasonMode_WhenTheReadFails_Returns500()
+    {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync()
+            .Returns(Task.FromException<PricingReasonMode>(new InvalidOperationException("Invalid column name")));
+
+        var result = await CreateController().GetPricingChangeReasonMode();
 
         Assert.Equal(500, Assert.IsType<ObjectResult>(result).StatusCode);
     }

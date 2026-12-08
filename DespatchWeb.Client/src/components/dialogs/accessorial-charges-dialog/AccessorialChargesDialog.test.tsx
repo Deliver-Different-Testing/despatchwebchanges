@@ -21,6 +21,9 @@ import type {
     JobAccessorialChargeDto,
 } from './types';
 
+const reasonMode = vi.hoisted(() => ({value: 'required' as 'optional' | 'required'}));
+vi.mock('../../../hooks/usePricingReasonMode', () => ({usePricingReasonMode: () => reasonMode.value}));
+
 vi.mock('../../../api/accessorialChargesApi', async () =>
     (await import('./accessorialChargesApiMock.testHelpers')).createAccessorialChargesApiMock(),
 );
