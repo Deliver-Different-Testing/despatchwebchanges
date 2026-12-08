@@ -74,33 +74,7 @@ public sealed class AddStopJobService(
             newStopJob.UcjbKm = 0;
             newStopJob.UcjbFlightDetails = null;
             newStopJob.UcjbWeight = extras.Weight;
-            // A finished parent status does not carry over onto a leg created not-done.
-            newStopJob.UcjbStatus = JobStatusGroups.Completed.Contains(job.UcjbStatus ?? (int)JobStatus.New)
-                ? (int)JobStatus.New
-                : job.UcjbStatus;
-            newStopJob.UcjbCourierId = null;
-            newStopJob.UcjbJobDone = false;
-            newStopJob.UcjbOpId = job.UcjbOpId;
-            newStopJob.UcjbDispId = null;
-            newStopJob.UcjbVan = job.UcjbVan;
-            newStopJob.UcjbReturn = job.UcjbReturn;
-            newStopJob.UcjbVoid = false;
-            newStopJob.UcjbAttention = true;
-            newStopJob.UcjbPickUpFrom = job.UcjbPickUpFrom;
-            newStopJob.UcjbPaged = false;
-            newStopJob.UcjbClientCode = job.UcjbClientCode;
-            newStopJob.UcjbRefJobId = job.UcjbId;
-            newStopJob.UcjbDispDate = null;
-            newStopJob.UcjbDispTime = null;
-            newStopJob.SaturdayDelivery = false;
-            newStopJob.ClientNotes = job.ClientNotes;
-            newStopJob.UcjbContactPhone = job.UcjbContactPhone;
-            newStopJob.ContactId = job.ContactId;
-            newStopJob.DeliverToPrivateBusiness = null;
-            newStopJob.DeliverToLeaveId = null;
-            newStopJob.ProofOfDelivery = null;
-            newStopJob.ProofOfDeliveryEmail = null;
-            newStopJob.ParentId = parentId;
+            StopLegDefaults.ApplyParentCarryOver(newStopJob, job, parentId);
             newStopJob.JobRelationshipTypeId = JobRelationshipTypeId;
             newStopJob.Dgdocument = job.Dgdocument;
             newStopJob.RawAmount = await CalculateRawAmountAsync(job);

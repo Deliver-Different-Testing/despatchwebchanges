@@ -213,7 +213,7 @@ public class NationwideJobController(
         catch (Exception e) when (e is HttpRequestException or IntegrationManagerUnavailableException)
         {
             stopwatch.Stop();
-            Log.Error(e, "FlightStats API error for job {JobId}", jobId);
+            Log.Error(e, "Flight search dependency unavailable for job {JobId}", jobId);
             return Json(new FlightSearchResponse
             {
                 Flights = [],

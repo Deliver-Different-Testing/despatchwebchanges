@@ -16,7 +16,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using DespatchWeb.Tests.Helpers;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.NetworkPartnerScopeTestHelpers;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -47,27 +49,6 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
         await _db.DisposeAsync();
     }
 
-    private static ScopeContext NpScope() =>
-        new(ClientTypeId: (int)ClientType.NetworkPartner, ClientId: null, NpAgentId: OwnAgentId);
-
-    private static ScopeContext TenantScope() =>
-        new(ClientTypeId: (int)ClientType.Tenant, ClientId: null, NpAgentId: null);
-
-    private DespatchContext CreateContext(ScopeContext scope)
-    {
-        var provider = Substitute.For<IScopeProvider>();
-        provider.Scope.Returns(scope);
-        return new DespatchContext(_db.Options, provider);
-    }
-
-    private IDbContextFactory<DespatchContext> ScopedFactory(ScopeContext scope)
-    {
-        var factory = Substitute.For<IDbContextFactory<DespatchContext>>();
-        factory.CreateDbContext().Returns(_ => CreateContext(scope));
-        factory.CreateDbContextAsync(Arg.Any<CancellationToken>()).Returns(_ => CreateContext(scope));
-        return factory;
-    }
-
     private async Task SeedJobsAsync()
     {
         await using var seed = _db.CreateContext();
@@ -84,19 +65,12 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
         await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private static TucCourier Courier(int id, int agentId) => new()
-    {
-        UccrId = id, Code = $"C{id}", UccrName = $"N{id}", UccrSurname = "S", UccrEmail = "c@t.com", UccrMobile = "1",
-        Created = TestDates.Now, CreatedBy = "T", LastModified = TestDates.Now, LastModifiedBy = "T",
-        NpAgentId = agentId
-    };
-
     // ---- RequireScope filter ------------------------------------------------------
 
     private async Task<(ActionExecutingContext Context, bool NextCalled)> RunFilterAsync(
         ScopeContext scope, RequireScopeAttribute filter, Dictionary<string, object> arguments)
     {
-        var services = new ServiceCollection().AddSingleton(ScopedFactory(scope)).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(_db.ScopedFactory(scope)).BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         var actionContext = new ActionContext(http, new RouteData(), new ActionDescriptor());
         var context = new ActionExecutingContext(actionContext, [], arguments, controller: null!);
@@ -286,7 +260,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new AccessorialChargeRepository(SqliteTestDatabase.CreateFactoryMock(context));
 
         Assert.Null(await repository.GetAppliedChargeWithDetailsAsync(2));
@@ -311,7 +285,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new TaskRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock);
 
         await Assert.ThrowsAsync<ArgumentException>(() => repository.SetEventAsClosedAsync(1, true));
@@ -331,7 +305,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new NoteRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock);
 
         Assert.Null(await repository.GetBulkNoteByIdAsync(1));
@@ -362,7 +336,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new CourierRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService, _clock,
             Substitute.For<IClearListEnvelopeService>(), new MemoryCache(new MemoryCacheOptions()));
 
@@ -382,7 +356,7 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
             await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var context = CreateContext(NpScope());
+        await using var context = _db.CreateContextFor(NpScope());
         var repository = new NationwideJobRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService,
             _clock, Substitute.For<IClearListEnvelopeService>(), Substitute.For<IInboundAgentLinkService>());
 
