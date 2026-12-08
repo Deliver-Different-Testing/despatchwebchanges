@@ -8,7 +8,8 @@ namespace DespatchWeb.Services;
 
 public sealed class AccessorialChargeService(
     IAccessorialChargeRepository repository,
-    ITenantInfoService tenantInfoService)
+    ITenantInfoService tenantInfoService,
+    ITenantSettingsService tenantSettingsService)
     : IAccessorialChargeService
 {
     public Task<IReadOnlyList<AccessorialChargeDto>> GetAvailableChargesAsync(int accessorialChargeGroupId, int jobId)
@@ -22,9 +23,10 @@ public sealed class AccessorialChargeService(
         var staffInfo = await tenantInfoService.GetStaffInfoAsync();
         var userName = staffInfo?.Text ?? "Unknown";
 
+        var reasonMode = await tenantSettingsService.GetPricingReasonModeAsync();
         foreach (var charge in charges)
         {
-            var reasonProblem = PricingReason.Validate(charge.Reason);
+            var reasonProblem = PricingReason.Validate(charge.Reason, reasonMode);
             if (reasonProblem is not null)
             {
                 throw new ArgumentException(reasonProblem);
@@ -62,7 +64,7 @@ public sealed class AccessorialChargeService(
         var driverOverrideChanged = request.DriverOverrideAmount != existing.DriverOverrideAmount;
         if (overrideChanged || driverOverrideChanged)
         {
-            var reasonProblem = PricingReason.Validate(request.Reason);
+            var reasonProblem = PricingReason.Validate(request.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
             if (reasonProblem is not null)
             {
                 throw new ArgumentException(reasonProblem);
@@ -109,7 +111,7 @@ public sealed class AccessorialChargeService(
 
     public async Task DeleteChargeAsync(int jobAccessorialChargeId, string reason)
     {
-        var reasonProblem = PricingReason.Validate(reason);
+        var reasonProblem = PricingReason.Validate(reason, await tenantSettingsService.GetPricingReasonModeAsync());
         if (reasonProblem is not null)
         {
             throw new ArgumentException(reasonProblem);

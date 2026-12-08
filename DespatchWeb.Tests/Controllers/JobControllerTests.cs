@@ -34,6 +34,7 @@ public class JobControllerTests : IDisposable
     private readonly ISwapPodService _swapPodServiceMock = Substitute.For<ISwapPodService>();
     private readonly IScopeProvider _scopeProviderMock = Substitute.For<IScopeProvider>();
     private readonly ILinkedStopMilesService _linkedStopMilesServiceMock = Substitute.For<ILinkedStopMilesService>();
+    private readonly ITenantSettingsService _tenantSettingsServiceMock = Substitute.For<ITenantSettingsService>();
     private readonly HttpClient _httpClient = new();
     private readonly IJobCommandRepository _jobCommandRepositoryMock = Substitute.For<IJobCommandRepository>();
     private readonly IJobPhotoService _jobPhotoServiceMock = Substitute.For<IJobPhotoService>();
@@ -130,7 +131,8 @@ public class JobControllerTests : IDisposable
             _accessorialChargeRepositoryMock,
             _swapPodServiceMock,
             _scopeProviderMock,
-            _linkedStopMilesServiceMock);
+            _linkedStopMilesServiceMock,
+            _tenantSettingsServiceMock);
     }
 
     /// <summary>
@@ -756,6 +758,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task AddPriceComponent_WithoutReason_ReturnsBadRequest()
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var controller = CreateController();
 
         var result = await controller.AddPriceComponent(new ChargeViewModel { Name = "Hotel", Amount = 5m, ChildJobId = 1 });
@@ -767,6 +770,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task UpdatePriceComponent_WithoutReason_ReturnsBadRequest()
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var controller = CreateController();
 
         var result = await controller.UpdatePriceComponent(new ChargeViewModel { ChargeId = 2, JobId = 1, Amount = 1m, Reason = "ab" });
@@ -778,6 +782,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task DeletePriceComponent_WithoutReason_ReturnsBadRequest()
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var controller = CreateController();
 
         var result = await controller.DeletePriceComponent(new DeletePriceComponentRequest { ChargeId = 2, JobId = 1 });
@@ -4027,6 +4032,7 @@ public class JobControllerTests : IDisposable
     [InlineData("  a ")]
     public async Task SimpleRepriceJobManual_MissingOrShortReason_ReturnsBadRequest(string? reason)
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var result = await CreateController().SimpleRepriceJobManual(
             new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = reason });
 
@@ -4039,12 +4045,62 @@ public class JobControllerTests : IDisposable
     [InlineData("ab")]
     public async Task UpdateSplitPricingBreakdown_MissingOrShortReason_ReturnsBadRequest(string? reason)
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var result = await CreateController().UpdateSplitPricingBreakdown(
             new UpdateSplitPricingBreakdownRequest { JobId = 1, Reason = reason });
 
         Assert.IsType<BadRequestObjectResult>(result);
         await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().UpdateSplitPricingBreakdownAsync(null!);
     }
+    [Fact]
+    public async Task SimpleRepriceJobManual_OptionalMode_BlankReason_Saves()
+    {
+        var request = new SimpleRepriceJobModel { JobId = 1, NewPrice = 100m, Reason = null };
+
+        var result = await CreateController().SimpleRepriceJobManual(request);
+
+        Assert.IsType<OkResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SimpleRepriceJobManualAsync(request);
+    }
+
+    [Fact]
+    public async Task AddPriceComponent_OptionalMode_BlankReason_Saves()
+    {
+        var result = await CreateController().AddPriceComponent(
+            new ChargeViewModel { Name = "Hotel", Amount = 5m, ChildJobId = 1 });
+
+        Assert.IsNotType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.ReceivedWithAnyArgs(1).AddJobPriceBreakdownAsync(default);
+    }
+
+    [Fact]
+    public async Task SetManualMiles_OptionalMode_BlankReason_Saves()
+    {
+        _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
+        _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
+            .Returns(new Dictionary<int, JobCurrentAmountInfo>());
+
+        var result = await CreateController().SetManualMiles(ManualMiles(reason: " "));
+
+        Assert.IsType<OkObjectResult>(result);
+        await _jobCommandRepositoryMock.Received(1).SetManualMilesAsync(42, Arg.Any<decimal?>(), "");
+    }
+
+    [Theory]
+    [InlineData(PricingReasonMode.Optional)]
+    [InlineData(PricingReasonMode.Required)]
+    public async Task SimpleRepriceJobManual_ReasonOver200Characters_ReturnsBadRequest_InEitherMode(PricingReasonMode mode)
+    {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(mode);
+
+        var result = await CreateController().SimpleRepriceJobManual(
+            new SimpleRepriceJobModel { JobId = 1, NewPrice = 10m, Reason = new string('x', 201) });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _jobCommandRepositoryMock.DidNotReceiveWithAnyArgs().SimpleRepriceJobManualAsync(null!);
+    }
+
     [Fact]
     public async Task SimpleRepriceJobManual_ReasonOver200Characters_ReturnsBadRequest()
     {
@@ -4058,6 +4114,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task RepriceJobWithBaseAmount_MissingReason_ReturnsBadRequest()
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var result = await CreateController().RepriceJobWithBaseAmount(
             new RepriceJobWithBaseAmountModel { JobId = 1, BaseAmount = 50m });
 
@@ -5234,6 +5291,7 @@ public class JobControllerTests : IDisposable
     [Fact]
     public async Task SetManualMiles_MissingReason_ReturnsBadRequestAndChangesNothing()
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var result = await CreateController().SetManualMiles(ManualMiles(reason: " "));
 
         Assert.IsType<BadRequestObjectResult>(result);
@@ -5431,6 +5489,7 @@ public class JobControllerTests : IDisposable
     [InlineData("ab")]
     public async Task SetStopMiles_InvalidReason_ReturnsBadRequestAndChangesNothing(string? reason)
     {
+        _tenantSettingsServiceMock.GetPricingReasonModeAsync().Returns(PricingReasonMode.Required);
         var result = await CreateController().SetStopMiles(StopMiles(reason: reason));
 
         Assert.IsType<BadRequestObjectResult>(result);

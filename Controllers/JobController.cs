@@ -50,7 +50,8 @@ public class JobController(
     IAccessorialChargeRepository accessorialChargeRepository,
     ISwapPodService swapPodService,
     IScopeProvider scopeProvider,
-    ILinkedStopMilesService linkedStopMilesService
+    ILinkedStopMilesService linkedStopMilesService,
+    ITenantSettingsService tenantSettingsService
 ) : Controller
 {
     private const string JobNotFound = "Job not found. Refresh the list and try again.";
@@ -222,7 +223,7 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> AddPriceComponent([FromBody] ChargeViewModel breakdown)
     {
-        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        var reasonProblem = PricingReason.Validate(breakdown.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
         if (reasonProblem is not null)
         {
             return BadRequest(reasonProblem);
@@ -289,7 +290,7 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdatePriceComponent([FromBody] ChargeViewModel breakdown)
     {
-        var reasonProblem = PricingReason.Validate(breakdown.Reason);
+        var reasonProblem = PricingReason.Validate(breakdown.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
         if (reasonProblem is not null)
         {
             return BadRequest(reasonProblem);
@@ -354,7 +355,7 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> DeletePriceComponent([FromBody] DeletePriceComponentRequest request)
     {
-        var reasonProblem = PricingReason.Validate(request.Reason);
+        var reasonProblem = PricingReason.Validate(request.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
         if (reasonProblem is not null)
         {
             return BadRequest(reasonProblem);
@@ -411,7 +412,7 @@ public class JobController(
     [HttpPost]
     public async Task<IActionResult> UpdateSplitPricingBreakdown([FromBody] UpdateSplitPricingBreakdownRequest request)
     {
-        var reasonProblem = PricingReason.Validate(request.Reason);
+        var reasonProblem = PricingReason.Validate(request.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
         if (reasonProblem is not null)
         {
             return BadRequest(reasonProblem);
@@ -3065,7 +3066,7 @@ public class JobController(
     {
         try
         {
-            var reasonProblem = PricingReason.Validate(data.Reason);
+            var reasonProblem = PricingReason.Validate(data.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
             if (reasonProblem is not null)
             {
                 return BadRequest(reasonProblem);
@@ -3100,7 +3101,7 @@ public class JobController(
     {
         try
         {
-            var reasonProblem = PricingReason.Validate(data.Reason);
+            var reasonProblem = PricingReason.Validate(data.Reason, await tenantSettingsService.GetPricingReasonModeAsync());
             if (reasonProblem is not null)
             {
                 return BadRequest(reasonProblem);
@@ -3265,7 +3266,7 @@ public class JobController(
         {
             var distanceUnit = infoService.IsUsTenant() ? "miles" : "km";
 
-            var problem = data.Validate(distanceUnit);
+            var problem = data.Validate(await tenantSettingsService.GetPricingReasonModeAsync(), distanceUnit);
             if (problem is not null)
             {
                 return BadRequest(problem);
@@ -3325,7 +3326,7 @@ public class JobController(
     {
         try
         {
-            var problem = data.Validate();
+            var problem = data.Validate(await tenantSettingsService.GetPricingReasonModeAsync());
             if (problem is not null)
             {
                 return BadRequest(problem);

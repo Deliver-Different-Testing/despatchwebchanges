@@ -15,7 +15,7 @@ public sealed class SetStopMilesModel
 
     public string? Reason { get; init; }
 
-    public string? Validate()
+    public string? Validate(PricingReasonMode mode)
     {
         if (JobId <= 0)
         {
@@ -27,6 +27,6 @@ public sealed class SetStopMilesModel
             return $"Miles must be between 0 and {SetManualMilesModel.MaxMiles:0}";
         }
 
-        return PricingReason.Validate(Reason);
+        return PricingReason.Validate(Reason, mode);
     }
 }

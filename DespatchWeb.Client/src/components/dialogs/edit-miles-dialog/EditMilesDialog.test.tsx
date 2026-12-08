@@ -5,6 +5,9 @@ import {renderWithMantine} from '../../../test/utils';
 import {EditMilesDialog} from './EditMilesDialog';
 import type {EditMilesDialogProps} from './types';
 
+const reasonMode = vi.hoisted(() => ({value: 'required' as 'optional' | 'required'}));
+vi.mock('../../../hooks/usePricingReasonMode', () => ({usePricingReasonMode: () => reasonMode.value}));
+
 function renderDialog(overrides?: Partial<EditMilesDialogProps>) {
     const props: EditMilesDialogProps = {
         open: true,
@@ -28,6 +31,22 @@ async function enterMilesAndReason(user: ReturnType<typeof setupUser>, miles: st
 }
 
 describe('EditMilesDialog', () => {
+    afterEach(() => {
+        reasonMode.value = 'required';
+    });
+
+    it('lets Save through with no reason when the tenant makes the reason optional', async () => {
+        reasonMode.value = 'optional';
+        const user = setupUser();
+        renderDialog();
+
+        await user.clear(screen.getByRole('textbox', {name: 'Miles'}));
+        await user.type(screen.getByRole('textbox', {name: 'Miles'}), '90');
+
+        expect(screen.getByLabelText('Reason (optional)')).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Save miles'})).toBeEnabled();
+    });
+
     it('shows kilometres for non-US tenants', () => {
         renderDialog({miles: 92, isManual: true, unit: 'km'});
 
