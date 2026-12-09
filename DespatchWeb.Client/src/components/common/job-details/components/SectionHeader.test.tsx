@@ -8,6 +8,7 @@ import {ActionIcon} from '@mantine/core';
 import {Repeat} from 'lucide-react';
 import {SectionHeader, sectionHeaderColors} from './SectionHeader';
 import {renderWithMantine} from '../../../../test/utils';
+import {inlineStyle} from '../../../../test/utils/inlineStyle';
 
 describe('SectionHeader', () => {
     it('renders title and the leading icon', () => {
@@ -65,7 +66,7 @@ describe('SectionHeader', () => {
 
         it('renders the default section as a card bar with a keyline', () => {
             const {bar} = renderVariant('primary');
-            expect(bar).toHaveStyle({backgroundColor: 'var(--dd-surface-container)'});
+            expect(inlineStyle(bar, 'background-color')).toBe('var(--dd-surface-container)');
             expect(bar).toHaveStyle({borderBottomWidth: '1px', borderBottomStyle: 'solid'});
             expect(bar.style.borderBottomColor).toBe('var(--mantine-color-default-border)');
         });

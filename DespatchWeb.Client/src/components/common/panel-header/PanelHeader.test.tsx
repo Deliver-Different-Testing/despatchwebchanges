@@ -14,6 +14,7 @@ import {PanelHeader} from './PanelHeader';
 import {Icon} from '../icon/Icon';
 import {SymbolIcon} from '../symbol-icon';
 import {renderWithMantine} from '../../../test/utils';
+import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 // SymbolIcon is still MUI, so one MUI theme has to remain in scope for that case.
 const renderPanel = (ui: React.ReactElement) => renderWithMantine(ui);
@@ -74,14 +75,12 @@ describe('PanelHeader', () => {
         renderPanel(<PanelHeader icon={tune} title="Filters" />);
 
         const bar = screen.getByTestId('panel-header');
-        expect(bar).toHaveStyle({
-            backgroundColor: 'var(--dd-surface-container)',
-            color: 'var(--mantine-color-text)',
-        });
+        expect(inlineStyle(bar, 'background-color')).toBe('var(--dd-surface-container)');
+        expect(inlineStyle(bar, 'color')).toBe('var(--mantine-color-text)');
         // The keyline itself is unassertable here: `headerChromeStyle` writes the
         // `border-bottom` *shorthand*, and jsdom drops any shorthand carrying a
         // `var()`. The variant tokens above are what select it.
-        expect(bar).not.toHaveStyle({backgroundColor: 'var(--mantine-primary-color-filled)'});
+        expect(inlineStyle(bar, 'background-color')).not.toBe('var(--mantine-primary-color-filled)');
     });
 
     /**

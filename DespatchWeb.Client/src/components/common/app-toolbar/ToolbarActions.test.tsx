@@ -15,6 +15,7 @@ import {
     View,
     ViewsMenu,
 } from './ToolbarActions';
+import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 
 describe('Shell icon buttons', () => {
@@ -34,7 +35,7 @@ describe('Shell icon buttons', () => {
         renderWithMantine(element);
 
         const button = screen.getByRole('button', {name});
-        expect(button).toHaveStyle({color: 'var(--dd-on-shell)'});
+        expect(inlineStyle(button, 'color')).toBe('var(--dd-on-shell)');
     });
 
     it.each([
@@ -162,7 +163,7 @@ describe('ViewsMenu', () => {
         // 2 views are selected
         expect(screen.getByText('2')).toBeInTheDocument();
         // Digits take the bar colour so they read against the pill in both colour modes.
-        expect(screen.getByText('2').closest('.mantine-Indicator-indicator')).toHaveStyle({color: 'var(--dd-shell-bar)'});
+        expect(inlineStyle(screen.getByText('2').closest('.mantine-Indicator-indicator'), 'color')).toBe('var(--dd-shell-bar)');
     });
 
     it('should open menu with views and a selection header that clears', async () => {

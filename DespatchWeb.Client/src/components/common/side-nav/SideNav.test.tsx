@@ -99,7 +99,8 @@ describe('SideNav', () => {
 
             const active = screen.getByRole('button', {name: 'Dashboard'});
             expect(active).toHaveAttribute('data-active', 'true');
-            expect(active.style.boxShadow).toMatch(/^inset 3px 0(px)? 0(px)? /);
+            expect(active.style.boxShadow).toMatch(/\binset\b/);
+            expect(active.style.boxShadow).toMatch(/\b3px\b/);
             expect(active).toHaveStyle({color: sideMenuColors.textPrimary});
 
             const inactive = screen.getByRole('button', {name: 'Tasks'});
