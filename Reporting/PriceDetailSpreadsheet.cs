@@ -154,7 +154,7 @@ public sealed class PriceDetailSpreadsheet(PriceDetailReportData data, ReportBra
             ws.Cell(r, 1).Value = j.Header.ClientName;
             ws.Cell(r, 2).Value = j.Header.JobNo;
             ws.Cell(r, 3).Value = l.ChargeName;
-            ws.Cell(r, 4).Value = PriceLineClassifier.Classify(l.ChargeName).ToString();
+            ws.Cell(r, 4).Value = PriceLineClassifier.Classify(l.PricingBreakdownTypeId, l.ChargeName).ToString();
             Money(ws.Cell(r, 5), l.ChargeAmount);
             Money(ws.Cell(r, 6), l.CourierPay ?? 0);
             r++;

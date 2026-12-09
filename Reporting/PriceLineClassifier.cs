@@ -3,10 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace DespatchWeb.Reporting;
 
-// Classifies pricing charge-line NAMES into audit buckets, and parses distance from
-// distance-line names. Name-based on purpose: PricingBreakdown.IsAccessorial is a dead flag
-// (0 on every engine line - confirmed on DFRNT 671/671). Never read RawBaseAmount here
-// (it lumps accessorials into base - audit invariant #3).
+// Classifies pricing charge lines into audit buckets, and parses distance from distance-line names.
+// Fuel is decided by the line's PricingBreakdownType when it has one (see Classify / IsFuel); the other buckets are
+// still read from the name on purpose: the type list has no Congestion / Tolls types yet, and
+// PricingBreakdown.IsAccessorial is a dead flag (0 on every engine line - confirmed on DFRNT 671/671).
+// Never read RawBaseAmount here (it lumps accessorials into base - audit invariant #3).
 public static partial class PriceLineClassifier
 {
     public enum Bucket
@@ -33,15 +34,41 @@ public static partial class PriceLineClassifier
 
     public static bool IsAccessorial(Bucket b) => Array.IndexOf(AccessorialBuckets, b) >= 0;
 
+    /// <summary>
+    /// Whether a line is fuel. The line's type decides when it has one (<c>PricingBreakdownType.IsFuel</c>); only a line
+    /// with no type yet (archive lines before the M6 backfill, or any line written by an old writer) is read by name.
+    /// </summary>
+    public static bool IsFuel(int? pricingBreakdownTypeId, string chargeName) =>
+        pricingBreakdownTypeId is { } typeId
+            ? Helpers.PricingBreakdownTypes.IsFuelType(typeId)
+            : Classify(chargeName) == Bucket.Fuel;
+
+    /// <summary>
+    /// The bucket for a current line. Fuel is decided by the line's type when it has one (a typed line that is not a
+    /// fuel type is never Fuel, whatever its name says); every other bucket, and any line with no type yet, is read
+    /// from the name, as before.
+    /// </summary>
+    public static Bucket Classify(int? pricingBreakdownTypeId, string chargeName)
+    {
+        if (pricingBreakdownTypeId is not { } typeId)
+        {
+            return Classify(chargeName);
+        }
+
+        return Helpers.PricingBreakdownTypes.IsFuelType(typeId) ? Bucket.Fuel : ClassifyNonFuel(chargeName);
+    }
+
     public static Bucket Classify(string chargeName)
     {
         var n = (chargeName ?? string.Empty).Trim().ToLowerInvariant();
 
         // Fuel is always a separate " Fuel"-suffixed row - bucket to Fuel regardless of parent.
-        if (n.Contains("fuel"))
-        {
-            return Bucket.Fuel;
-        }
+        return n.Contains("fuel") ? Bucket.Fuel : ClassifyNonFuel(chargeName);
+    }
+
+    private static Bucket ClassifyNonFuel(string chargeName)
+    {
+        var n = (chargeName ?? string.Empty).Trim().ToLowerInvariant();
 
         if (n.StartsWith("base") || n.StartsWith("distance"))
         {

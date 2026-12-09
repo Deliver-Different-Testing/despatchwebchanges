@@ -773,7 +773,8 @@ public class SplitJobService(
                 JobId = effectiveParentId,
                 ChargeName = SplitPricingAllocator.ManuallyRatedChargeName,
                 ChargeAmount = parentAmount,
-                CostAmount = parent.CourierPayment
+                CostAmount = parent.CourierPayment,
+                PricingBreakdownTypeId = PricingBreakdownTypes.Manual
             };
             context.PricingBreakdowns.Add(manualItem);
             await context.SaveChangesAsync(ct);
@@ -864,15 +865,15 @@ public class SplitJobService(
     private readonly record struct LegHeaderTotals(decimal Revenue, decimal Fuel, decimal? Cost);
 
     /// <summary>
-    /// Sums a leg's lines into the three header columns the leg carries. Fuel is recognised by
-    /// charge name, the same way the rest of the pricing code classifies lines.
+    /// Sums a leg's lines into the three header columns the leg carries. Fuel is a line whose type is a fuel
+    /// type, or (a line with no type yet) one recognised by charge name.
     /// </summary>
     private static LegHeaderTotals SummariseLegLines(
-        IReadOnlyList<(string ChargeName, decimal ChargeAmount, decimal? CostAmount)> legLines) =>
+        IReadOnlyList<(int? TypeId, string ChargeName, decimal ChargeAmount, decimal? CostAmount)> legLines) =>
         new(
             legLines.Sum(l => l.ChargeAmount),
             legLines
-                .Where(l => PriceLineClassifier.Classify(l.ChargeName) == PriceLineClassifier.Bucket.Fuel)
+                .Where(l => PriceLineClassifier.IsFuel(l.TypeId, l.ChargeName))
                 .Sum(l => l.ChargeAmount),
             legLines.Any(l => l.CostAmount.HasValue)
                 ? legLines.Sum(l => l.CostAmount ?? 0m)
@@ -891,7 +892,7 @@ public class SplitJobService(
         CancellationToken ct)
     {
         var totals = SummariseLegLines(
-            [.. rows.Select(r => (r.ChargeName ?? string.Empty, r.ChargeAmount, r.CostAmount))]);
+            [.. rows.Select(r => (r.PricingBreakdownTypeId, r.ChargeName ?? string.Empty, r.ChargeAmount, r.CostAmount))]);
 
         await context.TucJobs
             .Where(j => j.UcjbId == legJobId)

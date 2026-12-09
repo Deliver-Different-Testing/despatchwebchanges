@@ -200,6 +200,10 @@ public partial class JobRepository
             noteType: NoteType.PricingUpdate);
     }
 
+    /// <inheritdoc cref="IJobCommandRepository.ResolvePricingBreakdownTypeIdAsync" />
+    public Task<int?> ResolvePricingBreakdownTypeIdAsync(string chargeName, bool isAccessorial) =>
+        PricingBreakdownTypes.ResolveAsync(Context, chargeName, isAccessorial);
+
     /// <inheritdoc cref="IJobCommandRepository.SetJobRatedManuallyAsync" />
     public async Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually)
     {

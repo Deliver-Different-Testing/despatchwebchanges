@@ -93,7 +93,7 @@ public static partial class PriceExplainComposer
         JobDownloadModel? download, PriceDetailHeaderRow? header, decimal? amount, decimal? linesTotal, decimal? gap,
         IReadOnlyList<PriceDetailLineRow> current, PriceExplainDepth depth)
     {
-        var hasFuelLine = current.Any(l => PriceLineClassifier.Classify(l.ChargeName) == PriceLineClassifier.Bucket.Fuel);
+        var hasFuelLine = current.Any(l => PriceLineClassifier.IsFuel(l.PricingBreakdownTypeId, l.ChargeName));
         decimal? observedRatio = gap is { } g && g > Tolerance && linesTotal is > 0 && amount is { } a && !hasFuelLine
             ? Math.Round(a / linesTotal.Value, 4, MidpointRounding.AwayFromZero)
             : null;
@@ -139,7 +139,7 @@ public static partial class PriceExplainComposer
         List<JsonNode> rows = [];
         foreach (var line in current)
         {
-            var bucket = PriceLineClassifier.Classify(line.ChargeName);
+            var bucket = PriceLineClassifier.Classify(line.PricingBreakdownTypeId, line.ChargeName);
             buckets[bucket] += line.ChargeAmount;
             var miles = PriceLineClassifier.ParseMiles(line.ChargeName);
             rows.Add(new JsonObject
