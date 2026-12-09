@@ -10,8 +10,8 @@ vi.mock('./layoutSync', () => ({
 
 import * as layoutSync from './layoutSync';
 import {useBoxLayout} from './useBoxLayout';
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
-import {IBox} from '../../../types/interfaces/layout.interfaces';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox} from '../../../types/interfaces/layout.interfaces';
 import {
     loadBoxVisibility,
     loadLayouts,

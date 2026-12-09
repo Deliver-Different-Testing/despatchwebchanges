@@ -5,7 +5,7 @@
  */
 
 import {apiClient} from './client';
-import {CourierSuggestion, TimeZoneOption} from '../types';
+import {type CourierSuggestion, type TimeZoneOption} from '../types';
 import type {IAvailableCourierPosition, ITruckCourierStatus} from '../types/interfaces/courier.interface';
 import type {IClearListViewModel} from '../types/interfaces/job.interface';
 import type {ClearListEnvelopeData} from '../components/common/dispatch-map/DispatchMap.types';
@@ -13,7 +13,7 @@ import type {FleetOption} from '../types/driverManagement';
 import type {IDriverWorkOverview} from '../components/common/current-work-all-drivers';
 import {formatDateForApiWithTzs} from '../utils/dateUtils';
 import type {Dayjs} from 'dayjs';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 export interface EarlyFinishReason {
     id: number;
@@ -54,7 +54,7 @@ export async function searchActiveCouriersExtended(
     searchText: string,
     options?: { dgOnly?: boolean; loggedInOnly?: boolean } & RequestOptions
 ): Promise<CourierSuggestion[]> {
-    const params: Record<string, any> = { searchTerm: searchText };
+    const params: Record<string, string | boolean> = { searchTerm: searchText };
     if (options?.dgOnly) params.dgOnly = true;
     if (options?.loggedInOnly) params.loggedInOnly = true;
     return apiClient.get<CourierSuggestion[]>('courier/AllActiveSearch', params, options);

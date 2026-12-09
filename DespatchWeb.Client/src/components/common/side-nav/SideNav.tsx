@@ -12,7 +12,7 @@ import {useMediaQuery} from '@mantine/hooks';
 import {CalendarDays, Heart} from 'lucide-react';
 import dayjs from 'dayjs';
 import {Icon} from '../icon/Icon';
-import {NavItem, SideNavProps} from "./SideNav.types";
+import {type NavItem, type SideNavProps} from "./SideNav.types";
 import {ColorModeSwitcher} from './ColorModeSwitcher';
 import {getInitials, rowStyle} from './navRow';
 import {useNavItems} from '../../../hooks/useNavItems';

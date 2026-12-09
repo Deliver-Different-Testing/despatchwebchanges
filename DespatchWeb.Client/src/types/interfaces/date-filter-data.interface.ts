@@ -9,5 +9,4 @@ export interface IDateFilterData {
     endDate: Dayjs;
     useTime?: boolean;
 }
-
-export default IDateFilterData;
+

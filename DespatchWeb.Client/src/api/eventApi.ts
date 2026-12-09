@@ -6,7 +6,7 @@
  */
 
 import {apiClient} from './client';
-import {EventType, JobEventData} from '../types';
+import {type EventType, type JobEventData} from '../types';
 
 /**
  * Event API Service Class

@@ -40,14 +40,14 @@ import {Icon} from '../../components/common/icon/Icon';
 import classes from './TaskDashboardPage.module.css';
 import dayjs from 'dayjs';
 import {
-    DateFilterData,
-    ExtendedTask,
-    StatusCounts,
+    type DateFilterData,
+    type ExtendedTask,
+    type StatusCounts,
     StatusFilter,
-    TaskDashboardPageProps,
+    type TaskDashboardPageProps,
     ViewMode,
 } from './TaskDashboardPage.interfaces';
-import {TaskFiltersRequest} from '../../types';
+import {type TaskFiltersRequest} from '../../types';
 import {TaskItem} from '../../components/common/task-item/TaskItem';
 import {TaskCalendarView} from '../../components/common/task-calendar-view/TaskCalendarView';
 import {JobDetails} from '../../components/common/job-details/JobDetails';
@@ -353,39 +353,35 @@ export const TaskDashboardPage: React.FC<TaskDashboardPageProps> = ({
         const tomorrowEnd = todayStart.add(1, 'day').endOf('day');
         const weekEnd = todayStart.add(7, 'day').endOf('day');
 
-        const groups: Record<string, ExtendedTask[]> = {
-            overdue: [],
-            today: [],
-            tomorrow: [],
-            thisWeek: [],
-            later: [],
-        };
+        const overdue: ExtendedTask[] = [];
+        const today: ExtendedTask[] = [];
+        const tomorrow: ExtendedTask[] = [];
+        const thisWeek: ExtendedTask[] = [];
+        const later: ExtendedTask[] = [];
 
         for (const task of filteredTasks) {
             if (!task.closed && task.dueDate.isBefore(now)) {
-                groups.overdue.push(task);
+                overdue.push(task);
             } else if (task.dueDate.isBefore(todayEnd) || task.dueDate.isSame(todayEnd)) {
-                groups.today.push(task);
+                today.push(task);
             } else if (task.dueDate.isBefore(tomorrowEnd) || task.dueDate.isSame(tomorrowEnd)) {
-                groups.tomorrow.push(task);
+                tomorrow.push(task);
             } else if (task.dueDate.isBefore(weekEnd) || task.dueDate.isSame(weekEnd)) {
-                groups.thisWeek.push(task);
+                thisWeek.push(task);
             } else {
-                groups.later.push(task);
+                later.push(task);
             }
         }
 
-        const definitions: Array<{ key: string; label: string; accent: string; accentText: string }> = [
-            {key: 'overdue', label: 'Overdue', accent: STAT_COLORS.error.main, accentText: STAT_COLORS.error.dark},
-            {key: 'today', label: 'Today', accent: STAT_COLORS.primary.main, accentText: STAT_COLORS.primary.dark},
-            {key: 'tomorrow', label: 'Tomorrow', accent: STAT_COLORS.warning.main, accentText: STAT_COLORS.warning.dark},
-            {key: 'thisWeek', label: 'This week', accent: STAT_COLORS.info.dark, accentText: STAT_COLORS.info.dark},
-            {key: 'later', label: 'Later', accent: STAT_COLORS.secondary.main, accentText: STAT_COLORS.secondary.dark},
+        const groups: TaskGroup[] = [
+            {key: 'overdue', label: 'Overdue', accent: STAT_COLORS.error.main, accentText: STAT_COLORS.error.dark, tasks: overdue},
+            {key: 'today', label: 'Today', accent: STAT_COLORS.primary.main, accentText: STAT_COLORS.primary.dark, tasks: today},
+            {key: 'tomorrow', label: 'Tomorrow', accent: STAT_COLORS.warning.main, accentText: STAT_COLORS.warning.dark, tasks: tomorrow},
+            {key: 'thisWeek', label: 'This week', accent: STAT_COLORS.info.dark, accentText: STAT_COLORS.info.dark, tasks: thisWeek},
+            {key: 'later', label: 'Later', accent: STAT_COLORS.secondary.main, accentText: STAT_COLORS.secondary.dark, tasks: later},
         ];
 
-        return definitions
-            .filter(d => groups[d.key].length > 0)
-            .map(d => ({...d, tasks: groups[d.key]}));
+        return groups.filter(g => g.tasks.length > 0);
     }, [filteredTasks, statusFilter, nowTick]);
 
     // Handle view mode change

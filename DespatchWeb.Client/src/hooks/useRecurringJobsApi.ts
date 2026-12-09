@@ -8,7 +8,7 @@
 import {useQuery, keepPreviousData} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {recurringJobsApi} from '../api/recurringJobsApi';
-import {PaginatedRecurringJobsResponse, RecurringJobQuery, RouteOption, SpeedOption} from '../types';
+import {type PaginatedRecurringJobsResponse, type RecurringJobQuery, type RouteOption, type SpeedOption} from '../types';
 import type {RecurringJourney} from '../components/common/recurring-delivery-journey/RecurringDeliveryJourney.types';
 
 /**

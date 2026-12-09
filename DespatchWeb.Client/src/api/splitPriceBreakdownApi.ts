@@ -6,7 +6,7 @@
  */
 
 import {apiClient} from './client';
-import {RequestOptions} from './requestOptions';
+import {type RequestOptions} from './requestOptions';
 import type {SplitPriceBreakdown, UpdateSplitPricingBreakdownRequest} from '../types/splitJobs';
 
 /**

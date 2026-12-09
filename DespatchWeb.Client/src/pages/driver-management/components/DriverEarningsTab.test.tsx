@@ -5,7 +5,7 @@ import {MantineTestProvider} from '../../../test/utils';
 import {createTestQueryClient} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {DriverEarningsTab} from './DriverEarningsTab';
-import {CourierDailyEarningsPaginated} from '../../../types';
+import {type CourierDailyEarningsPaginated} from '../../../types';
 import {useDriverEarnings} from '../../../hooks/useDriverManagementApi';
 
 // Mock the hooks

@@ -26,7 +26,7 @@ import {TaskItem} from '../task-item/TaskItem';
 import {
     buildFilterRequest,
     getTasksStatusCount,
-    TaskFilterType,
+    type TaskFilterType,
     AppPage as TasksAppPage,
     initializePageFilters,
     saveStaffFilter,

@@ -8,7 +8,7 @@
  */
 
 import {apiClient} from './client';
-import {DispatchLayoutDto} from "../types/dispatchLayout";
+import {type DispatchLayoutDto} from "../types/dispatchLayout";
 
 /** Returns the staff member's saved layouts for the page (excludes the client Default). */
 export async function getLayouts(page: string): Promise<DispatchLayoutDto[]> {

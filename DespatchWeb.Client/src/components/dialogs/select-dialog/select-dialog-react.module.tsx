@@ -2,7 +2,7 @@
 import React from 'react';
 import { SelectDialog } from './SelectDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
-import { SelectDialogResult, SelectDialogOptions } from './types';
+import { type SelectDialogResult, type SelectDialogOptions } from './types';
 import type { ToastService } from '../../../services/toastService';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

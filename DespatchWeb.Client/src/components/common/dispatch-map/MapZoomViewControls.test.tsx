@@ -1,3 +1,4 @@
+import type {Mock} from 'vitest';
 
 import React from 'react';
 import {screen, fireEvent, act} from '@testing-library/react';
@@ -27,7 +28,7 @@ function createMockMap() {
         setBaseLayer: vi.fn(),
         addLayer: vi.fn(),
         removeLayer: vi.fn(),
-    };
+    } as unknown as H.Map & {setBaseLayer: Mock; addLayer: Mock; removeLayer: Mock; setZoom: Mock};
 }
 
 function createMockLayers(opts: {includeTraffic?: boolean} = {}) {
@@ -39,7 +40,7 @@ function createMockLayers(opts: {includeTraffic?: boolean} = {}) {
             satellite: {map: {id: 'satellite-layer'}},
             terrain: {map: {id: 'terrain-layer'}},
         },
-    };
+    } as unknown as H.service.DefaultLayers & {vector: {traffic: {map: H.map.layer.Layer; litenight: H.map.layer.Layer}}};
 }
 
 const inMode = (mode: 'light' | 'dark', ui: React.ReactElement) => (
@@ -109,7 +110,7 @@ describe('MapZoomViewControls', () => {
         it('pins the map dark while the app is light, and tints its surfaces', async () => {
             const user = setupUser();
             const el = document.createElement('div');
-            const map = {...createMockMap(), getElement: () => el};
+            const map = {...createMockMap(), getElement: () => el} as unknown as ReturnType<typeof createMockMap>;
             renderWithTheme(<ColorModeContext.Provider value={{mode: 'light', preference: 'light', setPreference: vi.fn()}}>
                 <MapZoomViewControls map={map} platform={null} defaultLayers={createMockLayers()}/>
             </ColorModeContext.Provider>);

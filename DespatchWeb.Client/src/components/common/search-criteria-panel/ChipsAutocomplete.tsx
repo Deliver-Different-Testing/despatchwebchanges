@@ -13,7 +13,7 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {Loader, MultiSelect} from '@mantine/core';
 import {useDebouncedValue} from '@mantine/hooks';
-import {ISuggestion} from '../../../types/interfaces/job.interface';
+import {type ISuggestion} from '../../../types/interfaces/job.interface';
 
 export interface ChipsAutocompleteProps {
     label: string;

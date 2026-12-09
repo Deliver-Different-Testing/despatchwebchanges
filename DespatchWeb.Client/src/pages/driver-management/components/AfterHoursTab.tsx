@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {useAfterHoursSchedule, useCreateAfterHoursSchedule, useUpdateAfterHoursSchedule, useDeleteAfterHoursSchedule} from '../../../hooks/useDriverManagementApi';
-import {AfterHoursCourierScheduleItem, AfterHoursFilter, PaginatedRequest} from '../../../types';
-import {AfterHoursCourierSchedule} from '../../../types';
+import {type AfterHoursCourierScheduleItem, type AfterHoursFilter, type PaginatedRequest} from '../../../types';
+import {type AfterHoursCourierSchedule} from '../../../types';
 import {driverManagementApi} from '../../../api/driverManagementApi';
 import {CalendarDays, Car, Download, Moon, Pencil, Plus, RefreshCw, Trash2} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
@@ -19,7 +19,7 @@ import {
     dialogContentBg,
     dialogSize,
 } from '../../../components/dialogs/shared/mantine';
-import {DataTable, DataTableColumn, FilterToolbar, ListEmptyState, SearchField, SortState, StatCard, getDayChipColor} from './shared';
+import {DataTable, type DataTableColumn, FilterToolbar, ListEmptyState, SearchField, type SortState, StatCard, getDayChipColor} from './shared';
 import type {ShowToastFn} from '../../../services/toastService';
 import dayjs from 'dayjs';
 import {dataTablePagingProps} from './dataTablePaging';

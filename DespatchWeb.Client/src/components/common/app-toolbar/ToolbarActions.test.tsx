@@ -7,12 +7,12 @@ import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
 import {renderWithMantine} from '../../../test/utils';
 import {
-    Layout,
+    type Layout,
     LayoutsMenu,
     MessagesButton,
     RefreshButton,
     SettingsButton,
-    View,
+    type View,
     ViewsMenu,
 } from './ToolbarActions';
 import {inlineStyle} from '../../../test/utils/inlineStyle';

@@ -1,4 +1,4 @@
-﻿import {Coordinates} from "./coordinates.interface";
+﻿import type {Coordinates} from "./coordinates.interface";
 
 export interface HereMapCredentials {
     apiKey: string;
@@ -24,6 +24,8 @@ export interface IHereMapJob {
     childJobs?: IHereMapChildJob[];
     flight?: boolean;
     timestamp?: number; // For forcing updates
+    /** Index of the child leg currently being routed; set while drawing, read by `centerMap`. */
+    index?: number;
 }
 
 export interface CourierLocation {

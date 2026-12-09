@@ -3,8 +3,8 @@ const DEPENDENT_MODULES = ['mapsjs-service.js', 'mapsjs-ui.js', 'mapsjs-mapevent
 
 let pending: Promise<void> | null = null;
 
-function hereGlobal(): any {
-    return (window as unknown as Record<string, any>).H;
+function hereGlobal(): Partial<Record<string, unknown>> | undefined {
+    return (window as unknown as {H?: Partial<Record<string, unknown>>}).H;
 }
 
 function isSdkReady(): boolean {

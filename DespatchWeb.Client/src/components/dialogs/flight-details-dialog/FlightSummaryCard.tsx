@@ -9,7 +9,7 @@ import {Box, Group, Paper, Stack, Text} from '@mantine/core';
 import {Clock} from 'lucide-react';
 import {IconPlane} from '@tabler/icons-react';
 import {Icon} from '../../common/icon/Icon';
-import { FlightSummaryCardProps } from './types';
+import { type FlightSummaryCardProps } from './types';
 
 export const FlightSummaryCard: React.FC<FlightSummaryCardProps> = ({
     segment,
@@ -23,8 +23,8 @@ export const FlightSummaryCard: React.FC<FlightSummaryCardProps> = ({
 
     // For arrival in overview mode with multi-segment, show the final destination
     const getArrivalInfo = () => {
-        if (isOverview && flight.isMultiSegment && flight.flightSegments && flight.flightSegments.length > 0) {
-            const lastSegment = flight.flightSegments[flight.flightSegments.length - 1];
+        const lastSegment = flight.flightSegments?.[flight.flightSegments.length - 1];
+        if (isOverview && flight.isMultiSegment && lastSegment) {
             return {
                 code: lastSegment.arrivalAirportFsCode || flight.arrivalAirport,
                 time: lastSegment.arrivalTime || flight.arrivalTime,

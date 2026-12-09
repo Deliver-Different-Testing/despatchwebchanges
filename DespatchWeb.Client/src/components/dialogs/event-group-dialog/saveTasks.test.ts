@@ -7,7 +7,7 @@ import type {MockedFunction} from 'vitest';
 import {saveTasks} from './saveTasks';
 import {addTasks} from '../../../api/tasksApi';
 import {queryClient, queryKeys} from '../../../api';
-import {EventGroupViewModel} from '../../../types';
+import {type EventGroupViewModel} from '../../../types';
 
 vi.mock('../../../api/tasksApi', () => ({
     addTasks: vi.fn(),

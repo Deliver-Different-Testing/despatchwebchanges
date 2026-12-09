@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.FileProviders;
 
 namespace DespatchWeb.Extensions;
@@ -13,7 +10,7 @@ public static class SpaExtensions
     /// Serves the Vite SPA's index.html for extensionless GET paths no endpoint claimed, so
     /// client-side routes survive a reload. Never cached: it names the hashed bundles to load.
     /// </summary>
-    public static IEndpointConventionBuilder MapSpaFallback(this IEndpointRouteBuilder endpoints, string distPath)
+    public static void MapSpaFallback(this IEndpointRouteBuilder endpoints, string distPath)
     {
         var pipeline = endpoints.CreateApplicationBuilder();
         pipeline.Use(next => context =>
@@ -36,7 +33,7 @@ public static class SpaExtensions
             OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-store"
         });
 
-        return endpoints.MapFallback("{*path:nonfile}", pipeline.Build());
+        endpoints.MapFallback("{*path:nonfile}", pipeline.Build());
     }
 
     /// <summary>
@@ -44,7 +41,8 @@ public static class SpaExtensions
     /// bundle from a constant-named file, so Vite's hashed output is marked immutable here and the
     /// service worker entry points are kept out of every cache.
     /// </summary>
-    public static IApplicationBuilder UseSpaAssetHeaders(this IApplicationBuilder app, bool immutableAssets) =>
+    public static void UseSpaAssetHeaders(this IApplicationBuilder app, bool immutableAssets)
+    {
         app.Use(async (context, next) =>
         {
             var path = context.Request.Path;
@@ -77,6 +75,7 @@ public static class SpaExtensions
 
             await next();
         });
+    }
 
     private static bool IsServiceWorkerEntryPoint(string file) =>
         file.Equals("sw.js", StringComparison.OrdinalIgnoreCase)

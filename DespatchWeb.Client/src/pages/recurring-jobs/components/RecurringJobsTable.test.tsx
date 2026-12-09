@@ -6,7 +6,7 @@
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
 import {renderWithMantine} from '../../../test/utils';
-import {RecurringJobsTable, RecurringJobsTableProps} from './RecurringJobsTable';
+import {RecurringJobsTable, type RecurringJobsTableProps} from './RecurringJobsTable';
 import {createMockJob} from '../recurringJobs.fixtures';
 
 

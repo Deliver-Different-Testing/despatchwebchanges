@@ -8,13 +8,13 @@
  */
 
 import {
-    AiDraftResponse,  AiEmailDraftResponse,
-    ChangeRequestTriageResponse,
-    DraftEmailRequest, DraftMessageRequest, DraftNoteRequest, ExtractBlockersResponse,
-    PricingAnalysisResponse, StructuredSummaryResponse
+    type AiDraftResponse,  type AiEmailDraftResponse,
+    type ChangeRequestTriageResponse,
+    type DraftEmailRequest, type DraftMessageRequest, type DraftNoteRequest, type ExtractBlockersResponse,
+    type PricingAnalysisResponse, type StructuredSummaryResponse
 } from "../types/ai";
 import {apiClient} from './client';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 export type SummarySeverity = 'Ok' | 'Info' | 'Caution' | 'Urgent' | 'Critical';
 export type TimelineStatus = 'Ok' | 'Pending' | 'Warning' | 'Late';

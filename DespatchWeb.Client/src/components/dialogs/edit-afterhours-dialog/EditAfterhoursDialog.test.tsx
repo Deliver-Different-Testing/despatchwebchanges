@@ -9,8 +9,8 @@ import React from 'react';
 import { setupUser } from '../../../test/utils/setupUser';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {renderWithMantineProviders} from '../../../test/utils';
-import {EditAfterhoursDialog, EditAfterhoursDialogProps} from './EditAfterhoursDialog';
-import {AfterHoursCourierSchedule, CourierSuggestion, TimeZoneOption} from '../../../types';
+import {EditAfterhoursDialog, type EditAfterhoursDialogProps} from './EditAfterhoursDialog';
+import {type AfterHoursCourierSchedule, type CourierSuggestion, type TimeZoneOption} from '../../../types';
 import {useCourierSearch, useTimeZoneOptions} from '../../../hooks/useCourierApi';
 
 vi.mock('../../../hooks/useCourierApi', () => ({

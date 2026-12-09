@@ -7,9 +7,9 @@
 import type {Mock} from 'vitest';
 import React from 'react';
 import {screen, act, waitFor} from '@testing-library/react';
-import {UserEvent} from '@testing-library/user-event';
+import {type UserEvent} from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import {SearchCriteriaPanel, SearchCriteriaPanelProps} from './SearchCriteriaPanel';
+import {SearchCriteriaPanel, type SearchCriteriaPanelProps} from './SearchCriteriaPanel';
 import { renderWithMantine as renderWithTheme } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

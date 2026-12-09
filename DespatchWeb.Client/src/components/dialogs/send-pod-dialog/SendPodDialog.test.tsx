@@ -1,7 +1,7 @@
 import type {Mock} from 'vitest';
 import React from 'react';
 import {screen} from '@testing-library/react';
-import {SendPodDialog, SendPodJobData} from './SendPodDialog';
+import {SendPodDialog, type SendPodJobData} from './SendPodDialog';
 import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 import {draftPodEmail} from '../../../api/aiAssistantApi';

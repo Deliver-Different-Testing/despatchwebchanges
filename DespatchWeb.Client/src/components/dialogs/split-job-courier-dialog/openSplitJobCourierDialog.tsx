@@ -8,7 +8,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {DfrntMantineProvider} from '../../../theme/DfrntMantineProvider';
-import {SplitJobCourierDialog, SplitJobCourierResult} from './SplitJobCourierDialog';
+import {SplitJobCourierDialog, type SplitJobCourierResult} from './SplitJobCourierDialog';
 
 export function openSplitJobCourierDialog(): Promise<SplitJobCourierResult> {
     return new Promise((resolve) => {

@@ -6,7 +6,7 @@
  */
 
 import {apiClient} from './client';
-import {AgentInfo} from '../types';
+import {type AgentInfo} from '../types';
 
 /**
  * Agent API Service Class

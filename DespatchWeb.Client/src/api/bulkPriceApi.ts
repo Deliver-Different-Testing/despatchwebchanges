@@ -5,7 +5,7 @@
  */
 
 import { apiClient } from './client';
-import { BulkPricePreviewResponse, PricingMode } from '../components/dialogs/bulk-price-upload-dialog';
+import { type BulkPricePreviewResponse, type PricingMode } from '../components/dialogs/bulk-price-upload-dialog';
 
 export class BulkPriceApiService {
     /**

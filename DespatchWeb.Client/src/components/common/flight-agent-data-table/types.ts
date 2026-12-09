@@ -5,7 +5,6 @@
  * from them, so these extend the models rather than restating every field.
  */
 
-import { Dayjs } from 'dayjs';
 import type {
     FlightSegment as FlightSegmentModel,
     FlightViewModel,

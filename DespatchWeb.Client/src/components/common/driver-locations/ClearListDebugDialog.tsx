@@ -116,7 +116,7 @@ function SectionCard({
     children: React.ReactNode;
 }) {
     const theme = useMantineTheme();
-    const ramp = theme.colors[color] ?? theme.colors[theme.primaryColor];
+    const ramp = theme.colors[color] ?? theme.colors[theme.primaryColor] ?? theme.colors.gray;
 
     return (
         <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>

@@ -17,8 +17,8 @@ import {
     getDeliveryJourney,
 } from './tasksApi';
 import {apiClient} from './client';
-import {TaskApiResponse, StaffSuggestion, EventTypeSuggestion} from '../types';
-import {DeliveryJourneyDto} from '../components/common/task-history/TaskHistory.interfaces';
+import {type TaskApiResponse, type StaffSuggestion, type EventTypeSuggestion} from '../types';
+import {type DeliveryJourneyDto} from '../components/common/task-history/TaskHistory.interfaces';
 
 // Mock the apiClient
 vi.mock('./client', () => ({

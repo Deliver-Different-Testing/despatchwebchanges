@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { BulkPriceUploadDialog } from './BulkPriceUploadDialog';
-import { OpenBulkPriceUploadDialogOptions, PricingMode } from './types';
+import { type OpenBulkPriceUploadDialogOptions, type PricingMode } from './types';
 import { bulkPriceApi } from '../../../api/bulkPriceApi';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';

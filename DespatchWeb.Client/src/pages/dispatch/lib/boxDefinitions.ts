@@ -1,5 +1,5 @@
 import DispatchBoxes from './dispatchBoxes';
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
 
 /**
  * Box definitions for the React Dispatch page (V2). Mirrors

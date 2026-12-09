@@ -17,8 +17,8 @@ export function computeMapView(
     npCenter?: {lat: number; lng: number} | null,
 ): MapView {
     if (views.length === 1) {
-        const v = views[0];
-        if (Number.isFinite(v.centerLatitude) && Number.isFinite(v.centerLongitude)) {
+        const [v] = views;
+        if (v && Number.isFinite(v.centerLatitude) && Number.isFinite(v.centerLongitude)) {
             return {center: {lat: v.centerLatitude, lng: v.centerLongitude}, zoom: 7};
         }
     }

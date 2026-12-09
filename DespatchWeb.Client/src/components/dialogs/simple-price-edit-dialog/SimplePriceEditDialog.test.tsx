@@ -7,7 +7,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { setupUser } from '../../../test/utils/setupUser';
 import { renderWithMantine } from '../../../test/utils';
 import { SimplePriceEditDialog } from './SimplePriceEditDialog';
-import { SimplePriceEditDialogProps } from './types';
+import { type SimplePriceEditDialogProps } from './types';
 import { pricingModeColors } from '../../../theme/designTokens';
 
 const reasonMode = vi.hoisted(() => ({value: 'required' as 'optional' | 'required'}));

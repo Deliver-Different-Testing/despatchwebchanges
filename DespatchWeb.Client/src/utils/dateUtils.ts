@@ -40,8 +40,9 @@ export function getIanaTimezone(timezone?: string): string {
     // Try to find IANA equivalent using windows-iana
     try {
         const ianaTimezones = findIana(timezone);
-        if (ianaTimezones && ianaTimezones.length > 0) {
-            return ianaTimezones[0];
+        const firstIana = ianaTimezones?.[0];
+        if (firstIana) {
+            return firstIana;
         }
     } catch {
         // If conversion fails, assume it's already in IANA format
@@ -103,11 +104,12 @@ export function parseDateFromApi(dateString: string): Dayjs {
     // Extract timezone offset (e.g., "-08:00", "+05:30", or "Z")
     const offsetMatch = dateString.match(/([+-]\d{2}:\d{2}|Z)$/);
 
-    if (!offsetMatch) {
+    const offsetPart = offsetMatch?.[1];
+    if (!offsetPart) {
         return dayjs(dateString);
     }
 
-    const originalOffset = offsetMatch[1] === 'Z' ? '+00:00' : offsetMatch[1];
+    const originalOffset = offsetPart === 'Z' ? '+00:00' : offsetPart;
 
     // Keep the real instant and show it in the API's offset. Not utcOffset(offset, true):
     // on a dayjs.utc() value that shifts the instant by the browser's own UTC offset.
@@ -192,6 +194,7 @@ export function parseInputDate(input: string, isUs?: boolean): Dayjs | null {
     if (!match) return null;
     const useUs = isUs ?? isUsCustomer();
     const [, first, second, yyyy] = match;
+    if (first === undefined || second === undefined || yyyy === undefined) return null;
     const dd = useUs ? second : first;
     const mm = useUs ? first : second;
     const d = dayjs(`${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`);

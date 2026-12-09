@@ -1,7 +1,7 @@
 import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {MantineTestProvider} from '../../../test/utils';
-import {OpenJobsList, OpenJobsListProps} from './OpenJobsList';
+import {OpenJobsList, type OpenJobsListProps} from './OpenJobsList';
 import type {IOpenJobResponse} from './OpenJobsList.types';
 import {createMockOpenJob} from './openJob.fixtures';
 

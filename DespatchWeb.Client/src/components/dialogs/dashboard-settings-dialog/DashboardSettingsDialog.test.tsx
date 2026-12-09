@@ -7,10 +7,10 @@
 import React from 'react';
 import {act, screen} from '@testing-library/react';
 import {
-    DashboardSettingsConfig,
+    type DashboardSettingsConfig,
     DashboardSettingsDialog,
-    DashboardSettingsDialogProps,
-    RefreshOption,
+    type DashboardSettingsDialogProps,
+    type RefreshOption,
 } from './DashboardSettingsDialog';
 import { createProps, renderWithMantine as renderWithTheme } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';

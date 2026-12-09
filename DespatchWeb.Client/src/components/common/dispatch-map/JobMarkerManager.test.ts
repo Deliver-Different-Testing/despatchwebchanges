@@ -110,7 +110,7 @@ describe('JobMarkerManager', () => {
     beforeEach(() => {
         mockMap = createMockMap();
         mockUI = createMockUI();
-        manager = new JobMarkerManager(mockMap, mockUI);
+        manager = new JobMarkerManager(mockMap as unknown as H.Map, mockUI);
     });
 
     afterEach(() => {
@@ -144,7 +144,7 @@ describe('JobMarkerManager', () => {
 
         it('stores onMarkerClick callback when provided', () => {
             const callback = vi.fn();
-            const managerWithCallback = new JobMarkerManager(mockMap, mockUI, callback);
+            const managerWithCallback = new JobMarkerManager(mockMap as unknown as H.Map, mockUI, callback);
             expect(managerWithCallback).toBeDefined();
             managerWithCallback.dispose();
         });
@@ -340,7 +340,7 @@ describe('JobMarkerManager', () => {
                 })),
             };
 
-            manager.fitMapToMarkers(courierGroup);
+            manager.fitMapToMarkers(courierGroup as unknown as H.map.Group);
 
             expect(courierGroup.getBoundingBox).toHaveBeenCalled();
         });
@@ -592,7 +592,7 @@ describe('JobMarkerManager', () => {
 
         it('tap handler calls onMarkerClick with job data', async () => {
             const onMarkerClick = vi.fn();
-            const managerWithCallback = new JobMarkerManager(mockMap, mockUI, onMarkerClick);
+            const managerWithCallback = new JobMarkerManager(mockMap as unknown as H.Map, mockUI, onMarkerClick);
 
             const jobs = [createMockJob()];
             await managerWithCallback.updateMarkers(jobs);
@@ -615,7 +615,7 @@ describe('JobMarkerManager', () => {
 
         it('tap handler does nothing when marker has no data', async () => {
             const onMarkerClick = vi.fn();
-            const managerWithCallback = new JobMarkerManager(mockMap, mockUI, onMarkerClick);
+            const managerWithCallback = new JobMarkerManager(mockMap as unknown as H.Map, mockUI, onMarkerClick);
 
             const mockGroup = mockH.map.Group.mock.results[1].value;
             const tapHandler = mockGroup.addEventListener.mock.calls.find(
@@ -725,7 +725,7 @@ describe('JobMarkerManager', () => {
             };
 
             // Should not throw
-            expect(() => manager.fitMapToMarkers(mockCourierGroup)).not.toThrow();
+            expect(() => manager.fitMapToMarkers(mockCourierGroup as unknown as H.map.Group)).not.toThrow();
             expect(mockCourierGroup.getBoundingBox).toHaveBeenCalled();
         });
     });

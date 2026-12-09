@@ -73,7 +73,7 @@ export function lastDeliveryMinutes(lastDeliveryTime: string | null | undefined)
 
 /** The flag's identifying text for the given label mode, falling back to whichever of name/code is available. */
 function courierFlagLabel(courier: IAvailableCourierPosition, mode: MarkerLabelMode): string {
-    const firstName = (courier.courierName || '').split(' ')[0];
+    const firstName = (courier.courierName || '').split(' ')[0] ?? '';
     const code = courier.code || '';
 
     switch (mode) {

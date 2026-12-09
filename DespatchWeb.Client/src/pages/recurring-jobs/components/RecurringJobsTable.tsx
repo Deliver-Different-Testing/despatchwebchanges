@@ -4,7 +4,7 @@ import {Power, Repeat} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
 import {DataTable, type DataTableColumn} from '../../../components/common/data-table';
 import type {Dayjs} from 'dayjs';
-import {AddressViewModel, PrebookListModel, RecurringJobColumn, RecurringJobSort,} from '../../../types';
+import {type AddressViewModel, type PrebookListModel, type RecurringJobColumn, type RecurringJobSort,} from '../../../types';
 
 export interface RecurringJobsTableProps {
     jobs: PrebookListModel[];

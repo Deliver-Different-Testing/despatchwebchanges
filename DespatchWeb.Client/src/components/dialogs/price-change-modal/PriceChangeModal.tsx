@@ -105,8 +105,8 @@ export const PriceChangeModal: React.FC<PriceChangeModalProps> = ({
                             borderRadius: 'var(--mantine-radius-md)',
                         }}
                     >
-                        {description.split(/\r|\n/).filter(Boolean).map((line, i) => (
-                            <Text key={i} size="xs" c="dimmed" style={{lineHeight: 1.8}}>
+                        {description.split(/\r|\n/).filter(Boolean).map((line) => (
+                            <Text key={line} size="xs" c="dimmed" style={{lineHeight: 1.8}}>
                                 {line}
                             </Text>
                         ))}

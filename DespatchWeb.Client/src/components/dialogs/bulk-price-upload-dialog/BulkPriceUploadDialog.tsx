@@ -36,11 +36,11 @@ import {
 import styles from './BulkPriceUploadDialog.module.css';
 import {formatCurrency} from '../../../utils/currencyUtils';
 import {
-    BulkPriceUploadDialogProps,
-    BulkPricePreviewRow,
-    BulkPricePreviewResponse,
-    PricingMode,
-    DialogState,
+    type BulkPriceUploadDialogProps,
+    type BulkPricePreviewRow,
+    type BulkPricePreviewResponse,
+    type PricingMode,
+    type DialogState,
 } from './types';
 import {errorMessageOf} from '../../../utils/errorMessage';
 
@@ -120,9 +120,9 @@ export const BulkPriceUploadDialog: React.FC<BulkPriceUploadDialogProps> = ({
         event.stopPropagation();
         setIsDragOver(false);
 
-        const files = event.dataTransfer?.files;
-        if (files && files.length > 0) {
-            handleFileSelect(files[0]);
+        const file = event.dataTransfer?.files[0];
+        if (file) {
+            handleFileSelect(file);
         }
     }, [handleFileSelect]);
 
@@ -131,9 +131,9 @@ export const BulkPriceUploadDialog: React.FC<BulkPriceUploadDialogProps> = ({
     }, []);
 
     const handleFileInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
-        const files = event.target.files;
-        if (files && files.length > 0) {
-            handleFileSelect(files[0]);
+        const file = event.target.files?.[0];
+        if (file) {
+            handleFileSelect(file);
         }
         // Reset input so same file can be selected again
         if (fileInputRef.current) {

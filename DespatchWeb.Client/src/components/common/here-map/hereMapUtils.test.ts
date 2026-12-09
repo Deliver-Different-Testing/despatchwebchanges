@@ -2,7 +2,7 @@ import {applyMapTheme, createMapTooltipElement, removeStaleMarkers, safeRemoveOb
 
 describe('safeRemoveObject', () => {
     it('does nothing when target is null', () => {
-        expect(() => safeRemoveObject(null, {})).not.toThrow();
+        expect(() => safeRemoveObject(null, {} as H.map.Object)).not.toThrow();
     });
 
     it('does nothing when object is null', () => {
@@ -13,7 +13,7 @@ describe('safeRemoveObject', () => {
 
     it('delegates to target.removeObject when both are set', () => {
         const target = {removeObject: vi.fn()};
-        const obj = {id: 'x'};
+        const obj = {id: 'x'} as unknown as H.map.Object;
         safeRemoveObject(target, obj);
         expect(target.removeObject).toHaveBeenCalledWith(obj);
     });
@@ -28,7 +28,7 @@ describe('safeRemoveObject', () => {
             }),
         };
 
-        expect(() => safeRemoveObject(target, {})).not.toThrow();
+        expect(() => safeRemoveObject(target, {} as H.map.Object)).not.toThrow();
         expect(warnSpy).toHaveBeenCalled();
         warnSpy.mockRestore();
     });
@@ -36,26 +36,26 @@ describe('safeRemoveObject', () => {
 
 describe('safeRemoveObjects', () => {
     it('does nothing when target is null', () => {
-        expect(() => safeRemoveObjects(null, [{}])).not.toThrow();
+        expect(() => safeRemoveObjects(null, [{} as H.map.Object])).not.toThrow();
     });
 
     it('does nothing for empty array', () => {
         const target = {removeObjects: vi.fn()};
-        safeRemoveObjects(target, []);
+        safeRemoveObjects(target as never, []);
         expect(target.removeObjects).not.toHaveBeenCalled();
     });
 
     it('does nothing when objs is null/undefined', () => {
         const target = {removeObjects: vi.fn()};
-        safeRemoveObjects(target, null);
-        safeRemoveObjects(target, undefined);
+        safeRemoveObjects(target as never, null);
+        safeRemoveObjects(target as never, undefined);
         expect(target.removeObjects).not.toHaveBeenCalled();
     });
 
     it('delegates to removeObjects for non-empty arrays', () => {
         const target = {removeObjects: vi.fn()};
         const items = [{id: 'a'}, {id: 'b'}];
-        safeRemoveObjects(target, items);
+        safeRemoveObjects(target as never, items as never);
         expect(target.removeObjects).toHaveBeenCalledWith(items);
     });
 
@@ -70,7 +70,7 @@ describe('safeRemoveObjects', () => {
         };
         const items = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
 
-        safeRemoveObjects(target, items);
+        safeRemoveObjects(target as never, items as never);
 
         expect(removeObject).toHaveBeenCalledTimes(3);
         expect(removeObject).toHaveBeenNthCalledWith(1, items[0]);
@@ -96,7 +96,7 @@ describe('safeRemoveObjects', () => {
         };
 
         const items = [{id: 'a'}, {id: 'b'}, {id: 'c'}];
-        safeRemoveObjects(target, items);
+        safeRemoveObjects(target as never, items as never);
 
         expect(removeObject).toHaveBeenCalledTimes(3);
         warnSpy.mockRestore();
@@ -130,7 +130,7 @@ describe('removeStaleMarkers', () => {
             [3, {marker: 'three'}],
         ]);
 
-        removeStaleMarkers(markers, new Set([2]), group);
+        removeStaleMarkers(markers as never, new Set([2]), group as never);
 
         expect(group.removeObjects).toHaveBeenCalledTimes(1);
         expect(group.removeObjects).toHaveBeenCalledWith(['one', 'three']);
@@ -141,7 +141,7 @@ describe('removeStaleMarkers', () => {
         const group = {removeObjects: vi.fn()};
         const markers = new Map<number, {marker?: unknown}>([[1, {}]]);
 
-        removeStaleMarkers(markers, new Set<number>(), group);
+        removeStaleMarkers(markers as never, new Set<number>(), group as never);
 
         expect(group.removeObjects).not.toHaveBeenCalled();
         expect(markers.size).toBe(0);
@@ -151,7 +151,7 @@ describe('removeStaleMarkers', () => {
         const group = {removeObjects: vi.fn()};
         const markers = new Map<number, {marker?: unknown}>([[1, {marker: 'one'}]]);
 
-        removeStaleMarkers(markers, new Set([1]), group);
+        removeStaleMarkers(markers as never, new Set([1]), group as never);
 
         expect(group.removeObjects).not.toHaveBeenCalled();
         expect(markers.size).toBe(1);

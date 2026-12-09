@@ -3,7 +3,7 @@ import {Badge, Box, Button, Group, Stack, Text, Textarea, TextInput} from '@mant
 import {Mail} from 'lucide-react';
 import {Icon} from '../../common/icon/Icon';
 import {DialogShell, DialogHeader, DialogFooter, dialogContentBg} from '../shared/mantine';
-import {DriverEmail, GroupEmailData} from '../../../types';
+import {type DriverEmail, type GroupEmailData} from '../../../types';
 import {AiDraftButton} from '../../common/ai-draft-button/mantine/AiDraftButton';
 import {useAiDraft} from '../../../hooks/useAiDraft';
 import {draftEmail} from '../../../api/aiAssistantApi';

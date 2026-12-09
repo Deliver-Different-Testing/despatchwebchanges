@@ -39,11 +39,11 @@ import {SearchSelect} from '../../common/search-select/SearchSelect';
 import {MARKER_COLORS} from '../../common/dispatch-map/DispatchMap.types';
 import type {CourierSuggestion} from '../../../types';
 import {
-    AddressViewModel,
-    CreateJobRequest,
-    HereMapsLocationResult,
-    HereMapsLookupResponse,
-    Suggestion,
+    type AddressViewModel,
+    type CreateJobRequest,
+    type HereMapsLocationResult,
+    type HereMapsLookupResponse,
+    type Suggestion,
 } from '../../../types';
 import {useAddressSearch} from '../../../hooks/useAddressApi';
 import {useClientSearch, useVehicleSizes} from '../../../hooks/useJobApi';
@@ -324,7 +324,7 @@ export const CreateJobDialog: React.FC<CreateJobDialogProps> = ({
                 }
                 // ZIP: first 5 digits
                 const zipMatch = addr.postalCode?.match(/^(\d{5})/);
-                line7 = zipMatch ? zipMatch[1] : (addr.postalCode || '');
+                line7 = zipMatch?.[1] ?? (addr.postalCode || '');
             } else {
                 [line5, line6, line7] = hereNonUsLocalityLines(addr, isAuSession());
             }

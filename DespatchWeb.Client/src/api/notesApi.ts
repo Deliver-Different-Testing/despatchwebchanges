@@ -6,9 +6,9 @@
  */
 
 import {apiClient} from './client';
-import {CreateNoteRequest, JobNote, JobNoteDto, NoteHistoryDto, NoteHistoryEntry, NoteType, UpdateNoteRequest} from '../types';
+import {type CreateNoteRequest, type JobNote, type JobNoteDto, type NoteHistoryDto, type NoteHistoryEntry, type NoteType, type UpdateNoteRequest} from '../types';
 import {parseDateFromApi} from '../utils/dateUtils';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 /**
  * Transform a JobNoteDto from API to JobNote with Dayjs dates

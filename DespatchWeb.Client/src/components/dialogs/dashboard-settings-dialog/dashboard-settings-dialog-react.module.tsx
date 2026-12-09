@@ -7,10 +7,10 @@
 import React from 'react';
 import {
     DashboardSettingsDialog,
-    DashboardSettingsConfig,
-    DashboardSettingsResult,
-    DashboardBox,
-    RefreshOption,
+    type DashboardSettingsConfig,
+    type DashboardSettingsResult,
+    type DashboardBox,
+    type RefreshOption,
 } from './DashboardSettingsDialog';
 import {CustomizePanelsDialog} from '../customize-panels-dialog/CustomizePanelsDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';

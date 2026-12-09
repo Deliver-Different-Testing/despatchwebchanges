@@ -3,7 +3,7 @@ import {Badge, Box, Button, Collapse, Group, Loader, Paper, Stack, Text} from '@
 import {useDisclosure} from '@mantine/hooks';
 import {ChevronDown, ChevronUp, History, Pencil} from 'lucide-react';
 import {Icon} from '../../common/icon/Icon';
-import {NoteHistoryProps} from "./NoteHistoryProps";
+import {type NoteHistoryProps} from "./NoteHistoryProps";
 
 const captionProps = {size: 'xs', c: 'dimmed', tt: 'uppercase', style: {letterSpacing: 0.5}} as const;
 

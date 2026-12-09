@@ -242,7 +242,7 @@ describe('hereMapUtils', () => {
                 },
             ];
 
-            const points = getAllVisiblePoints(job, courierLocation, extraMarkers);
+            const points = getAllVisiblePoints(job, courierLocation, extraMarkers as unknown as H.map.Marker[]);
 
             expect(points.length).toBe(5); // pickup + delivery + courier + 2 extra
         });

@@ -3,7 +3,6 @@ using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
-using DespatchWeb.Models.RequestModels;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 

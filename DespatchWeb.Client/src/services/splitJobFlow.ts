@@ -24,7 +24,7 @@ import {openEditAddressDialog} from '../components/dialogs/edit-address-dialog/e
 import {openSplitJobCourierDialog} from '../components/dialogs/split-job-courier-dialog/openSplitJobCourierDialog';
 import {openSplitPricingDialog} from '../components/dialogs/split-pricing-dialog/openSplitPricingDialog';
 import type {SplitPricingResult} from '../components/dialogs/split-pricing-dialog/SplitPricingDialog';
-import {SplitPricingAllocationItem, SplitPricingLineAllocationItem, SplitPricingPreview} from "../types/splitJobs";
+import {type SplitPricingAllocationItem, type SplitPricingLineAllocationItem, type SplitPricingPreview} from "../types/splitJobs";
 
 export interface SplitJobFlowOptions {
     job: DispatchJob;

@@ -5,7 +5,7 @@
  * Displays job markers and courier positions on HERE Maps.
  */
 
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useQuery} from '@tanstack/react-query';
 import {Box, Progress, Text} from '@mantine/core';
@@ -22,7 +22,6 @@ import {getAvailableCourierLocations, getClearListEnvelope} from '../../../api/c
 import {queryKeys} from '../../../api/queryClient';
 import styles from './DispatchMap.module.css';
 
-declare const H: any;
 
 export function DispatchMap({
     jobs,
@@ -39,10 +38,10 @@ export function DispatchMap({
     // Refs for managers
     const jobMarkerManagerRef = useRef<JobMarkerManager | null>(null);
     const courierMarkerManagerRef = useRef<DispatchCourierMarkerManager | null>(null);
-    const uiRef = useRef<any>(null);
-    const mapInstanceRef = useRef<any>(null);
-    const [defaultLayers, setDefaultLayers] = useState<any>(null);
-    const [platformInstance, setPlatformInstance] = useState<any>(null);
+    const uiRef = useRef<H.ui.UI | null>(null);
+    const mapInstanceRef = useRef<H.Map | null>(null);
+    const [defaultLayers, setDefaultLayers] = useState<H.service.DefaultLayers | null>(null);
+    const [platformInstance, setPlatformInstance] = useState<H.service.Platform | null>(null);
 
     // Map preferences (auto zoom, couriers only, etc.)
     const {
@@ -55,7 +54,7 @@ export function DispatchMap({
 
     // Handle map ready
     const handleMapReady = useCallback(
-        (map: any, platform: any, ui: any, layers: any) => {
+        (map: H.Map, platform: H.service.Platform, ui: H.ui.UI, layers: H.service.DefaultLayers) => {
             uiRef.current = ui;
             setDefaultLayers(layers);
             setPlatformInstance(platform);
@@ -227,19 +226,21 @@ export function DispatchMap({
     });
 
     // Apply envelope bounds to map when data arrives
-    useEffect(() => {
-        if (!envelope || !mapInstanceRef.current) return;
+    const applyEnvelope = useEffectEvent((data: NonNullable<typeof envelope>) => {
+        if (!mapInstanceRef.current) return;
 
         const bounds = new H.geo.Rect(
-            envelope.maximumLatitude,
-            envelope.minimumLongitude,
-            envelope.minimumLatitude,
-            envelope.maximumLongitude
+            data.maximumLatitude,
+            data.minimumLongitude,
+            data.minimumLatitude,
+            data.maximumLongitude
         );
 
         mapInstanceRef.current.getViewModel().setLookAtData({ bounds });
-        onEnvelopeUpdate?.(envelope);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- onEnvelopeUpdate is a callback prop; only apply when envelope data changes
+        onEnvelopeUpdate?.(data);
+    });
+    useEffect(() => {
+        if (envelope) applyEnvelope(envelope);
     }, [envelope]);
 
     // Update marker click callback when it changes

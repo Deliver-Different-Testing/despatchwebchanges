@@ -19,9 +19,9 @@ import {
     getFromLocalStorage,
     AppPage,
     StatusFilterValue,
-    TaskFilterType,
+    type TaskFilterType,
 } from './tasksService';
-import {Task} from '../types';
+import {type Task} from '../types';
 import dayjs from 'dayjs';
 
 // Mock window.ContactID

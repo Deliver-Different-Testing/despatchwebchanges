@@ -6,7 +6,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 
-import { EditDateTimeDialogProps, EditDateTimeDialogResult } from './types';
+import { type EditDateTimeDialogProps, type EditDateTimeDialogResult } from './types';
 import { getIanaTimezone, getTimezoneName } from '../../../utils/dateUtils';
 import { Icon } from '../../common/icon/Icon';
 import {
@@ -100,7 +100,7 @@ export const EditDateTimeDialog: React.FC<EditDateTimeDialogProps> = ({
      */
     const handleTimeChange = useCallback((value: string) => {
         const [hours, minutes] = (value ?? '').split(':').map(Number);
-        if (Number.isFinite(hours) && Number.isFinite(minutes)) {
+        if (hours !== undefined && minutes !== undefined && Number.isFinite(hours) && Number.isFinite(minutes)) {
             setDateTime(prev => prev.hour(hours).minute(minutes).second(0));
         }
     }, []);

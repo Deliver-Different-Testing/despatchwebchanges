@@ -1,6 +1,6 @@
 import React from 'react';
 import {fireEvent, screen, within} from '@testing-library/react';
-import {AddressFormatEditor, AddressFormatEditorProps} from './AddressFormatEditor';
+import {AddressFormatEditor, type AddressFormatEditorProps} from './AddressFormatEditor';
 import {renderWithMantine} from '../../test/utils';
 import {setupUser} from '../../test/utils/setupUser';
 import type {AddressLineFormat} from '../../types/address';

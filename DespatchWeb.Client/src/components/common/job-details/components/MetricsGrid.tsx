@@ -1,3 +1,4 @@
+import type {Dayjs} from 'dayjs';
 import {getSession} from '../../../../api/session';
 /**
  * MetricsGrid - Two rows of timing and pricing metric cards
@@ -21,7 +22,7 @@ interface MetricsGridProps {
     job: IJob;
     dense?: boolean;
     showToast: (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
-    onEditDateAndTime: (field: string, title: string, dateTime?: unknown, timezone?: string | {text?: string}) => void;
+    onEditDateAndTime: (field: string, title: string, dateTime?: Dayjs, timezone?: string | {text?: string}) => void;
     onEditPodName: () => void;
     onEditCompletedTime: () => void;
     onClientClick: () => void;

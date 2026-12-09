@@ -1,6 +1,6 @@
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
-import {JobListColumnEditor, JobListColumnEditorProps} from './JobListColumnEditor';
+import {JobListColumnEditor, type JobListColumnEditorProps} from './JobListColumnEditor';
 import {availableColumns, DEFAULT_COLUMN_WIDTHS} from './jobListColumns';
 import {createProps, renderWithMantine} from '../../test/utils';
 import {setupUser} from '../../test/utils/setupUser';

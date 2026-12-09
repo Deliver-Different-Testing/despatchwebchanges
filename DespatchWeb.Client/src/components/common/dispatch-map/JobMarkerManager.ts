@@ -14,21 +14,20 @@ import {
     MAX_JOBS_TO_DISPLAY,
 } from './DispatchMap.types';
 import {AddressType} from '../../../types/enums/address-type.enum';
-import {createMapTooltipElement, safeRemoveObject} from '../here-map/hereMapUtils';
+import {createMapTooltipElement, eventMarker, safeRemoveObject} from '../here-map/hereMapUtils';
 
-declare const H: any;
 
 export class JobMarkerManager {
-    private readonly map: any;
-    private readonly markerGroup: any;
+    private readonly map: H.Map;
+    private readonly markerGroup: H.map.Group;
     private markers: JobMarkerData[] = [];
-    private iconCache: Map<string, any> = new Map();
+    private iconCache: Map<string, H.map.Icon> = new Map();
     private onMarkerClick?: (job: IDispatchMapItem) => void;
     private tooltipElement: HTMLDivElement | null = null;
 
     constructor(
-        map: any,
-        _ui?: any,
+        map: H.Map,
+        _ui?: unknown,
         onMarkerClick?: (job: IDispatchMapItem) => void
     ) {
         this.map = map;
@@ -40,8 +39,8 @@ export class JobMarkerManager {
         this.createTooltipElement();
 
         // Add group tap listener for marker clicks
-        this.markerGroup.addEventListener('tap', (evt: any) => {
-            const marker = evt.target;
+        this.markerGroup.addEventListener('tap', (evt: Event) => {
+            const marker = eventMarker(evt);
             if (marker && marker.getData && this.onMarkerClick) {
                 const data = marker.getData();
                 if (data?.job) {
@@ -51,8 +50,8 @@ export class JobMarkerManager {
         });
 
         // Add pointer enter/leave for tooltips and hover effect
-        this.markerGroup.addEventListener('pointerenter', (evt: any) => {
-            const marker = evt.target;
+        this.markerGroup.addEventListener('pointerenter', (evt: Event) => {
+            const marker = eventMarker(evt);
             if (marker && marker.getData) {
                 const data = marker.getData();
                 if (data?.job && data?.color) {
@@ -65,8 +64,8 @@ export class JobMarkerManager {
             }
         }, true);
 
-        this.markerGroup.addEventListener('pointerleave', (evt: any) => {
-            const marker = evt.target;
+        this.markerGroup.addEventListener('pointerleave', (evt: Event) => {
+            const marker = eventMarker(evt);
             if (marker && marker.getData) {
                 const data = marker.getData();
                 if (data?.job && data?.color) {
@@ -105,7 +104,7 @@ export class JobMarkerManager {
 
         let markersAdded = 0;
         const currentJobId = currentJob?.jobId;
-        const markersToAdd: any[] = [];
+        const markersToAdd: H.map.Marker[] = [];
 
         // Add current job first (highlighted)
         if (currentJob) {
@@ -147,7 +146,7 @@ export class JobMarkerManager {
         job: IDispatchMapItem,
         isCurrentJob: boolean,
         useAlternateColors: boolean,
-        markersToAdd: any[]
+        markersToAdd: H.map.Marker[]
     ): number {
         let count = 0;
 
@@ -171,7 +170,7 @@ export class JobMarkerManager {
         job: IDispatchMapItem,
         isCurrentJob: boolean,
         useAlternateColors: boolean,
-        markersToAdd: any[]
+        markersToAdd: H.map.Marker[]
     ): void {
         const position = {
             lat: job.pickupAddress.latitude ?? 0,
@@ -199,7 +198,7 @@ export class JobMarkerManager {
         job: IDispatchMapItem,
         isCurrentJob: boolean,
         useAlternateColors: boolean,
-        markersToAdd: any[]
+        markersToAdd: H.map.Marker[]
     ): void {
         const position = {
             lat: job.deliveryAddress.latitude ?? 0,
@@ -229,7 +228,7 @@ export class JobMarkerManager {
         job: IDispatchMapItem,
         locationType: string,
         isCurrentJob: boolean
-    ): any {
+    ): H.map.Marker {
         const icon = this.getOrCreateIcon(color);
         const point = new H.geo.Point(position.lat, position.lng);
 
@@ -247,11 +246,12 @@ export class JobMarkerManager {
     /**
      * Get or create a cached icon
      */
-    private getOrCreateIcon(color: string, isHovered: boolean = false): any {
+    private getOrCreateIcon(color: string, isHovered: boolean = false): H.map.Icon {
         const cacheKey = `${color}_${isHovered ? 'hover' : 'normal'}`;
 
-        if (this.iconCache.has(cacheKey)) {
-            return this.iconCache.get(cacheKey);
+        const cachedIcon = this.iconCache.get(cacheKey);
+        if (cachedIcon) {
+            return cachedIcon;
         }
 
         const svgMarkup = this.createMarkerSvg(color, isHovered);
@@ -292,7 +292,7 @@ export class JobMarkerManager {
      * Show tooltip on marker hover (Google Maps InfoWindow style)
      */
     private showTooltip(
-        marker: any,
+        marker: H.map.Marker,
         job: IDispatchMapItem,
         locationType: string
     ): void {
@@ -310,7 +310,7 @@ export class JobMarkerManager {
 
         // Get screen position of marker
         const position = marker.getGeometry();
-        const screenPos = this.map.geoToScreen(position);
+        const screenPos = this.map.geoToScreen(position as H.geo.Point);
 
         if (screenPos) {
             // Position tooltip above the marker
@@ -332,7 +332,7 @@ export class JobMarkerManager {
     /**
      * Fit map to show all markers with padding (matches Google Maps fitBounds behavior)
      */
-    fitMapToMarkers(courierMarkerGroup?: any): void {
+    fitMapToMarkers(courierMarkerGroup?: H.map.Group): void {
         const bounds = this.markerGroup.getBoundingBox();
 
         if (!bounds && !courierMarkerGroup) return;
@@ -368,7 +368,7 @@ export class JobMarkerManager {
     /**
      * Add padding to bounds (expands bounds by a percentage)
      */
-    private addPaddingToBounds(bounds: any, paddingFactor: number): any {
+    private addPaddingToBounds(bounds: H.geo.Rect, paddingFactor: number): H.geo.Rect {
         const top = bounds.getTop();
         const bottom = bounds.getBottom();
         const left = bounds.getLeft();

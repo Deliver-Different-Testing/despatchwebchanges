@@ -5,7 +5,7 @@ import {createTestQueryClient, MantineTestProvider} from '../../../test/utils';
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {QueryClientProvider} from '@tanstack/react-query';
 import {DriverComplianceTab} from './DriverComplianceTab';
-import {CourierCompliancePaginated} from '../../../types';
+import {type CourierCompliancePaginated} from '../../../types';
 import {useComplianceList, useComplianceReminderPreview, useSendComplianceReminders} from '../../../hooks/useDriverManagementApi';
 
 vi.mock('../../../hooks/useDriverManagementApi', () => ({

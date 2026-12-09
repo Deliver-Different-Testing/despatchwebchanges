@@ -7,13 +7,13 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useIsMutating, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
-    ChatMessage,
-    ConversationKey,
+    type ChatMessage,
+    type ConversationKey,
     DEFAULT_QUICK_RESPONSES,
-    MessageContactOption,
+    type MessageContactOption,
     OtherMessagePartyType,
-    QuickResponse,
-    RecentConversation
+    type QuickResponse,
+    type RecentConversation
 } from "../components/dialogs/messaging-dialog/types";
 import messagingApi from "../api/messagingApi";
 import {errorMessageOf} from "../utils/errorMessage";

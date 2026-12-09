@@ -5,10 +5,10 @@
 
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
-import {RecurringJobsContextMenu, RecurringJobsContextMenuProps} from './RecurringJobsContextMenu';
+import {RecurringJobsContextMenu, type RecurringJobsContextMenuProps} from './RecurringJobsContextMenu';
 import {renderWithMantine, createProps} from '../../../test/utils';
-import {PrebookListModel} from '../../../types';
-import {AddressViewModel} from '../../../types';
+import {type PrebookListModel} from '../../../types';
+import {type AddressViewModel} from '../../../types';
 import dayjs from 'dayjs';
 
 const mockAddress: AddressViewModel = {

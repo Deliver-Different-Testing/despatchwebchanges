@@ -5,16 +5,16 @@ import {Icon} from '../../../components/common/icon/Icon';
 import {HeaderActionIcon, PANEL_CONTROL_GLYPH_SIZE} from '../../../components/common/panel-controls';
 import {FILTER_CONTROL_HEIGHT} from '../../../components/common/filter-fields';
 import {useDriverEmails, useSendEmailToCouriers} from '../../../hooks/useDriverManagementApi';
-import {DriverEmail, GroupEmailData, PaginatedRequest} from '../../../types';
+import {type DriverEmail, type GroupEmailData, type PaginatedRequest} from '../../../types';
 import {driverManagementApi} from '../../../api/driverManagementApi';
 import {
     DataTable,
-    DataTableColumn,
+    type DataTableColumn,
     FilterToolbar,
     getFleetChipStyle,
     ListEmptyState,
     SearchField,
-    SortState,
+    type SortState,
 } from './shared';
 import type {ShowToastFn} from '../../../services/toastService';
 import {dataTablePagingProps} from './dataTablePaging';

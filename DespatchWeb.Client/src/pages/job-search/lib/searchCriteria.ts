@@ -2,7 +2,7 @@ import dayjs, {Dayjs} from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import JobSearchDateRange from './jobSearchDateRange';
-import {ISuggestion} from '../../../types/interfaces/job.interface';
+import {type ISuggestion} from '../../../types/interfaces/job.interface';
 import {getIanaTimezone} from '../../../utils/dateUtils';
 
 dayjs.extend(utc);

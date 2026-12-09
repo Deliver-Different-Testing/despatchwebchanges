@@ -78,8 +78,9 @@ export function resolveInitialViewSelection(
     if (serverViews.length === 0) return [];
     const stored = new Set(storedIds);
     const selected = serverViews.filter(v => stored.has(v.id)).map(v => v.id);
-    if (selected.length === 0 && (!hasStoredState || storedIds.length > 0)) {
-        return [serverViews[0].id];
+    const first = serverViews[0];
+    if (first && selected.length === 0 && (!hasStoredState || storedIds.length > 0)) {
+        return [first.id];
     }
     return selected;
 }

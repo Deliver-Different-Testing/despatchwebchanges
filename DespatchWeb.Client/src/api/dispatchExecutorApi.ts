@@ -11,7 +11,7 @@ import type {ActiveCourierViewModel} from '../types/interfaces/courier.interface
 import type {IDispatchJobDto} from '../types/interfaces/job.interface';
 import {transformDispatchJobDTO} from '../utils/dtoMappings';
 import type {DispatchJob} from '../types/dispatchJob';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 // ── Courier Lookup ──────────────────────────────────────────────────
 

@@ -5,10 +5,10 @@ import { setupUser } from '../../../test/utils/setupUser';
 import {screen, waitFor} from '@testing-library/react';
 import dayjs from 'dayjs';
 
-import {InsertToLiveDialog, InsertToLiveDialogProps} from './InsertToLiveDialog';
-import {InsertRecurringToLiveResult, InsertToLiveScope, PrebookListModel} from '../../../types';
+import {InsertToLiveDialog, type InsertToLiveDialogProps} from './InsertToLiveDialog';
+import {type InsertRecurringToLiveResult, InsertToLiveScope, type PrebookListModel} from '../../../types';
 import {insertScopeColors} from '../../../theme/designTokens';
-import {AddressViewModel} from '../../../types/address';
+import {type AddressViewModel} from '../../../types/address';
 
 vi.mock('../../../api/recurringJobsApi', () => ({
     recurringJobsApi: {

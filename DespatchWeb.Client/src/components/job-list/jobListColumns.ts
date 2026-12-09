@@ -83,7 +83,7 @@ export function orderColumns(
     for (const col of available) {
         if (seen.has(col.key)) continue;
         let at = ordered.length;
-        while (at > 0 && catalogueIndex.get(ordered[at - 1].key)! > catalogueIndex.get(col.key)!) at--;
+        for (let prev = ordered[at - 1]; prev && catalogueIndex.get(prev.key)! > catalogueIndex.get(col.key)!; prev = ordered[at - 1]) at--;
         ordered.splice(at, 0, col);
         seen.add(col.key);
     }

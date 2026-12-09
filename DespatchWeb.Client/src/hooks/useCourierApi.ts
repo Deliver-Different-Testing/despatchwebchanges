@@ -8,7 +8,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {courierApi} from '../api/courierApi';
-import {CourierSuggestion, TimeZoneOption} from '../types';
+import {type CourierSuggestion, type TimeZoneOption} from '../types';
 
 /**
  * Hook to search for active couriers

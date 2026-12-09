@@ -9,6 +9,7 @@
 import React, {useState, useCallback, useRef} from 'react';
 import type {ShowToastFn} from '../../../services/toastService';
 import type {JobFile, UploadingFile, FileUploadType} from './types';
+import type {Is3PhotoInfo} from '../../../types/interfaces/aws.interfaces';
 import {
     getAttachedFiles,
     getJobDeliveryPhotos,
@@ -109,7 +110,7 @@ export function useFileUpload({jobId, initialUploadType, completedTime, showToas
                     setPodFiles(prev => {
                         const existingKeys = new Set(prev.map(f => f.s3Key));
                         const newPhotos: JobFile[] = podPhotos
-                            .map((photo: any) => {
+                            .map((photo: Is3PhotoInfo & {uploadDate?: string; podDescription?: string}) => {
                                 let fileName = photo.fileName;
                                 if (!fileName) {
                                     const ext = photo.contentType
@@ -166,13 +167,13 @@ export function useFileUpload({jobId, initialUploadType, completedTime, showToas
 
         let completed = 0;
 
-        for (let i = 0; i < selectedFiles.length; i++) {
-            const file = selectedFiles[i];
+        for (const [i, file] of selectedFiles.entries()) {
             try {
                 const onProgress = (percent: number) => {
                     setUploadingFiles(prev => {
                         const updated = [...prev];
-                        if (updated[i]) updated[i] = {...updated[i], progress: percent};
+                        const current = updated[i];
+                        if (current) updated[i] = {...current, progress: percent};
                         return updated;
                     });
                     setOverallProgress(Math.round(((completed * 100) + percent) / total));

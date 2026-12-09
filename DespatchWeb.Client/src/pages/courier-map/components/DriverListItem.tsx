@@ -25,17 +25,19 @@ import {formatCurrency} from '../../../utils/currencyUtils';
 function getStatusColor(driver: IAvailableCourierPosition, theme: MantineTheme): string {
     const status = getDriverStatus(driver);
     if (status === 'overdue') return theme.colors.red[5];
-    if (status === 'active') return theme.colors[theme.primaryColor][5];
+    if (status === 'active') return theme.colors[theme.primaryColor]?.[5] ?? theme.colors.green[5];
     return theme.colors.green[5];
 }
 
 function getDriverInitials(name: string | undefined): string {
     if (!name) return '?';
     const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) {
-        return parts[0].substring(0, 2).toUpperCase();
+    const [first = '', ...rest] = parts;
+    const last = rest[rest.length - 1];
+    if (last === undefined) {
+        return first.substring(0, 2).toUpperCase();
     }
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase();
 }
 
 export function DriverListItem({ driver, onClick, isSelected, showTopUpDetail = false, nowMs = 0 }: DriverListItemProps) {

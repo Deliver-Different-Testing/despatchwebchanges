@@ -6,7 +6,7 @@
  */
 
 import {apiClient} from './client';
-import {SplitJobRequest, SplitPricingPreview, SplitPricingPreviewRequest} from "../types/splitJobs";
+import {type SplitJobRequest, type SplitPricingPreview, type SplitPricingPreviewRequest} from "../types/splitJobs";
 
 
 /** How the proposed per-leg shares were derived. */

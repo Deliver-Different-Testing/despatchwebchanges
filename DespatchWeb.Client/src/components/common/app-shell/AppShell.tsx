@@ -13,7 +13,7 @@ import {AppToolbar} from '../app-toolbar/AppToolbar';
 import {SideNav} from '../side-nav/SideNav';
 import {SidebarShell} from '../sidebar-shell/SidebarShell';
 import {useNavStyle} from '../../../hooks/useNavStyle';
-import {AppShellProps} from './app-shell.types';
+import {type AppShellProps} from './app-shell.types';
 
 export const AppShell: React.FC<AppShellProps> = ({
     title,

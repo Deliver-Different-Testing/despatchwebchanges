@@ -2,7 +2,7 @@
  * Agent-related interfaces for React components
  */
 
-import {AddressViewModel} from './address';
+import {type AddressViewModel} from './address';
 
 export interface AirportViewModel {
     code: string;

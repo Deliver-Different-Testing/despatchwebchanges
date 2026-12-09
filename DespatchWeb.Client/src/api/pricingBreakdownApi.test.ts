@@ -7,7 +7,7 @@ import type {Mocked} from 'vitest';
 import {pricingBreakdownApi,} from './pricingBreakdownApi';
 import {apiClient} from './client';
 import {createMockApiError} from '../test/utils';
-import {CreatePriceBreakdownRequest, DeletePriceBreakdownRequest, PriceBreakdown} from "../types/priceBreakdown";
+import {type CreatePriceBreakdownRequest, type DeletePriceBreakdownRequest, type PriceBreakdown} from "../types/priceBreakdown";
 
 // Mock the apiClient
 vi.mock('./client', () => ({

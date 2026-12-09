@@ -1,11 +1,8 @@
 #nullable enable
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Security.Claims;
 using System.Text.Json;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
-using DespatchWeb.Helpers;
 using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;

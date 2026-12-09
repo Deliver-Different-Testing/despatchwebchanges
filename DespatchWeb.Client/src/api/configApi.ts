@@ -5,7 +5,7 @@
  */
 
 import {apiClient} from './client';
-import {ApiKeyResponse} from "../types";
+import {type ApiKeyResponse} from "../types";
 
 /**
  * Get HERE Maps API key
