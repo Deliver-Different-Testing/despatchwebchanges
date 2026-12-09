@@ -17,6 +17,7 @@ import {createMockJob, createMockReadTracker} from './__testUtils__/mockJob';
 import type {MountJobDetailsConfig, IJob} from './JobDetails.types';
 import {MantineTestProvider} from '../../../test/utils';
 import {JobDetails} from './JobDetails';
+import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 // ── Mocks ────────────────────────────────────────────────────────────
 
@@ -291,7 +292,7 @@ describe('JobDetails', () => {
             renderJobDetails();
 
             expect(screen.getByTestId('job-detail-loading')).toBeInTheDocument();
-            expect(screen.getByTestId('job-detail-loading')).toHaveStyle({backgroundColor: 'var(--mantine-color-gray-1)'});
+            expect(inlineStyle(screen.getByTestId('job-detail-loading'), 'background-color')).toBe('var(--mantine-color-gray-1)');
             expect(screen.queryByTestId('job-detail-header')).not.toBeInTheDocument();
         });
 
