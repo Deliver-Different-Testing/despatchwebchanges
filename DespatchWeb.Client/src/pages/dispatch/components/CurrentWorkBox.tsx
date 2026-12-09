@@ -1,5 +1,5 @@
 import {getSession} from '../../../api/session';
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Box, Group, Stack, Text} from '@mantine/core';
 import {useDisclosure} from '@mantine/hooks';
@@ -11,7 +11,7 @@ import {fetchCurrentWorkJobs} from '../../../api/jobSearchApi';
 import {fetchDriverWorkOverview} from '../../../api/courierApi';
 import {queryKeys} from '../../../api/queryClient';
 import {JobListPanel} from '../../../components/job-list/JobListPanel';
-import {CurrentWorkAllDrivers, IDriverWorkOverview} from '../../../components/common/current-work-all-drivers';
+import {CurrentWorkAllDrivers, type IDriverWorkOverview} from '../../../components/common/current-work-all-drivers';
 import {IconTruck} from '@tabler/icons-react';
 import {UserSearch} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
@@ -169,7 +169,7 @@ export const CurrentWorkBox: React.FC<CurrentWorkBoxProps> = ({
     // Remember details that arrive after the drill-in, or the label loses them once the selection moves on.
     // Declared before the drill-in effect so, when both run in one commit, the drill-in's full write lands last
     // rather than this one re-persisting the pre-drill-in mode and courier.
-    useEffect(() => {
+    const rememberCourierDetails = useEffectEvent(() => {
         if (!focusIsSelectedCourier) return;
         const name = selectedJobCourierName ?? pickedCourierName;
         const number = selectedJobCourierNumber ?? pickedCourierNumber;
@@ -177,14 +177,17 @@ export const CurrentWorkBox: React.FC<CurrentWorkBoxProps> = ({
         setPickedCourierName(name);
         setPickedCourierNumber(number);
         persistFocus({pickedCourierName: name, pickedCourierNumber: number});
-    }, [focusIsSelectedCourier, selectedJobCourierName, selectedJobCourierNumber]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        rememberCourierDetails();
+    }, [focusIsSelectedCourier, selectedJobCourierName, selectedJobCourierNumber]);
 
     // Selecting a job elsewhere on the page drills into that job's courier here
     // (matches V1 selectJob → getCurrentJobs(job.courierData.courierId)). Keyed on the
     // job as well as its courier: keying on the courier alone ignored a click on another
     // job for a driver drilled into earlier, once the dispatcher had moved off them.
     const selection = selectedJobCourierId ? `${selectedJobId ?? ''}:${selectedJobCourierId}` : undefined;
-    useEffect(() => {
+    const applyJobSelection = useEffectEvent(() => {
         if (selectedJobCourierId && selection !== appliedSelectionRef.current) {
             appliedSelectionRef.current = selection;
             setCourierId(selectedJobCourierId);
@@ -198,7 +201,10 @@ export const CurrentWorkBox: React.FC<CurrentWorkBoxProps> = ({
                 pickedCourierNumber: selectedJobCourierNumber,
             });
         }
-    }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        applyJobSelection();
+    }, [selection]);
 
     const handleCourierSearchSelect = (courier: CourierSuggestion) => {
         setCourierId(courier.id);

@@ -17,7 +17,7 @@ import {
     Square, TriangleAlert,
 } from 'lucide-react';
 import {Icon, type LucideIcon} from '../icon/Icon';
-import {SummarySeverity, TimelineStatus} from '../../../api/aiAssistantApi';
+import {type SummarySeverity, type TimelineStatus} from '../../../api/aiAssistantApi';
 import {AutoMateCardHeader} from '../auto-mate-logo/AutoMateCardHeader';
 import {AutoMateLogo} from '../auto-mate-logo/AutoMateLogo';
 import {formatRelativeTime} from '../../../utils/dateUtils';

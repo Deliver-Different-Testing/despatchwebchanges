@@ -73,6 +73,7 @@ function hashString(str: string): number {
 export function getFleetChipStyle(fleet: string): React.CSSProperties {
     const idx = hashString(fleet) % fleetPalette.length;
     const color = fleetPalette[idx];
+    if (!color) return {fontWeight: 500};
     return {
         backgroundColor: color.bg,
         color: color.text,

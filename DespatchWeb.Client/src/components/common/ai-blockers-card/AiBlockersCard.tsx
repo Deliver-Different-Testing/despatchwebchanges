@@ -10,7 +10,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ActionIcon, Badge, Box, Card, Collapse, Group, Loader, Skeleton, Stack, Text, Tooltip} from '@mantine/core';
 import {ChevronDown, ChevronUp, RefreshCw} from 'lucide-react';
 import {Icon} from '../icon/Icon';
-import {SummarySeverity} from '../../../api/aiAssistantApi';
+import {type SummarySeverity} from '../../../api/aiAssistantApi';
 import {AutoMateCardHeader} from '../auto-mate-logo/AutoMateCardHeader';
 import type {ExtractBlockersResponse} from '../../../types/ai';
 import {errorMessageOf} from '../../../utils/errorMessage';

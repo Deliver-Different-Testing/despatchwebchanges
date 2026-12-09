@@ -1,4 +1,4 @@
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
 
 type LayoutPayload = ILayout['layout'];
 
@@ -82,6 +82,7 @@ export function removeLastColumnFromPayload(payload: LayoutPayload): LayoutPaylo
     if (count <= MIN_COLUMNS) return payload;
 
     const removed = payload.columns[count - 1];
+    if (!removed) return payload;
     const removedWidth = parsePercent(removed.width, 0);
     const remaining = payload.columns.slice(0, count - 1);
     const remainingTotal = 100 - removedWidth;

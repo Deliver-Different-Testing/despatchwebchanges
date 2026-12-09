@@ -28,7 +28,7 @@ function formatElapsedTime(minutes: number): string {
     return `${mins}m`;
 }
 
-function getConnectionTime(first: IFlightSegment, second: IFlightSegment): string {
+function getConnectionTime(first: IFlightSegment, second: IFlightSegment | undefined): string {
     if (!first || !second) return '';
     const diffMinutes = (second.departureTime as Dayjs).diff(first.arrivalTime as Dayjs, 'minutes');
     const hours = Math.floor(diffMinutes / 60);
@@ -170,7 +170,7 @@ export const FlightInformation = React.memo(({flight, jobId}: FlightInformationP
                 )}
             />
             {segments.map((segment, index) => (
-                <React.Fragment key={index}>
+                <React.Fragment key={`${segment.segmentOrder}-${segment.flightNumber}`}>
                     <FlightSegmentRow segment={segment} showTerminals={!isForwardAir}/>
                     {index < segments.length - 1 && (
                         <Group

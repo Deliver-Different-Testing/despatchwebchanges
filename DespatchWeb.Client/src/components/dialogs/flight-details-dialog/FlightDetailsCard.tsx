@@ -9,7 +9,7 @@ import {Box, Divider, Group, Paper, SimpleGrid, Text} from '@mantine/core';
 import {DoorOpen, Info} from 'lucide-react';
 import {IconPlane, IconPlaneArrival, IconPlaneDeparture} from '@tabler/icons-react';
 import {Icon} from '../../common/icon/Icon';
-import { FlightDetailsCardProps } from './types';
+import { type FlightDetailsCardProps } from './types';
 import {isForwardAirCarrier} from '../../../constants/forwardAir';
 
 /** Airport, code, city, local time and terminal — the same block for each end of the leg. */
@@ -76,8 +76,8 @@ export const FlightDetailsCard: React.FC<FlightDetailsCardProps> = ({
 
     // Get arrival info - for overview with multi-segment, show final destination
     const getArrivalInfo = () => {
-        if (isOverview && flight.isMultiSegment && flight.flightSegments && flight.flightSegments.length > 0) {
-            const lastSegment = flight.flightSegments[flight.flightSegments.length - 1];
+        const lastSegment = flight.flightSegments?.[flight.flightSegments.length - 1];
+        if (isOverview && flight.isMultiSegment && lastSegment) {
             return {
                 name: lastSegment.arrivalAirportName || flight.arrivalAirport,
                 code: lastSegment.arrivalAirportFsCode || flight.arrivalAirport,

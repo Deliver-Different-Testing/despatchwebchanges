@@ -6,7 +6,7 @@
 import React from 'react';
 import {screen, waitFor} from '@testing-library/react';
 import {fireEvent} from '@testing-library/react';
-import {AddEventDialog, AddEventJob, EventType} from './AddEventDialog';
+import {AddEventDialog, type AddEventJob, type EventType} from './AddEventDialog';
 import {renderWithMantine} from '../../../test/utils';
 
 const mockJob: AddEventJob = {

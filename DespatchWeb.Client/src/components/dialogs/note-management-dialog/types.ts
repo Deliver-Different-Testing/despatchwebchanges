@@ -1,4 +1,4 @@
-﻿import {CreateNoteRequest, JobNote, NoteType, UpdateNoteRequest} from "../../../types";
+﻿import type {CreateNoteRequest, JobNote, NoteType, UpdateNoteRequest} from "../../../types";
 import type {ShowToastFn} from '../../../services/toastService';
 
 export interface NoteManagementDialogProps {

@@ -1,5 +1,5 @@
 import JobSearchBoxes from './jobSearchBoxes';
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
 
 export function createJobSearchBoxes(): Record<string, IBox> {
     return {

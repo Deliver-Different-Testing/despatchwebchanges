@@ -6,9 +6,9 @@ import type {Mock, Mocked} from 'vitest';
 import {recurringJobsApi} from './recurringJobsApi';
 import {apiClient, downloadBlob} from './client';
 import {
-    PaginatedRecurringJobsResponseDto,
-    RecurringJobQuery,
-    SpeedOption,
+    type PaginatedRecurringJobsResponseDto,
+    type RecurringJobQuery,
+    type SpeedOption,
 } from '../types';
 import dayjs from 'dayjs';
 

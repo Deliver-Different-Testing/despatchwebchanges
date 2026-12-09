@@ -1,7 +1,7 @@
 import React from 'react';
 import {fireEvent, screen, within} from '@testing-library/react';
 import {renderWithMantine} from '../../../../test/utils';
-import {DataTable, DataTableColumn, SortState} from '../../../../components/common/data-table';
+import {DataTable, type DataTableColumn, type SortState} from '../../../../components/common/data-table';
 
 interface MockRow {
     id: number;

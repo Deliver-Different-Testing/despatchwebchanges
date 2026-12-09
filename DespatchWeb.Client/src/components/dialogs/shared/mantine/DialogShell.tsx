@@ -5,7 +5,7 @@ import glassClasses from './DialogGlass.module.css';
 import {dialogModalShadow, dialogScrollRegionStyle, dialogShellStyles} from './styles';
 import {DialogHeader} from './DialogHeader';
 import {DialogFooter} from './DialogFooter';
-import {DialogShellProps} from "./DialogShellProps";
+import {type DialogShellProps} from "./DialogShellProps";
 
 /**
  * Widths for the MUI `maxWidth` breakpoints the dialogs used to size by. Mantine

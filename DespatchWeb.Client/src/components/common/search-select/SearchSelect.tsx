@@ -16,11 +16,11 @@
  * invisible to assistive tech and unqueryable in tests.
  */
 
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {Combobox, Group, Loader, Text, TextInput, useCombobox} from '@mantine/core';
 import {SearchX} from 'lucide-react';
 import {Icon} from '../icon/Icon';
-import {SearchSelectProps} from "./SearchSelectProps";
+import {type SearchSelectProps} from "./SearchSelectProps";
 
 const DEFAULT_MIN_SEARCH_LENGTH = 2;
 const DEFAULT_DEBOUNCE_MS = 300;
@@ -118,9 +118,12 @@ export function SearchSelect<T>({
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
-    useEffect(() => {
+    const highlightFirst = useEffectEvent(() => {
         if (autoHighlight && options.length > 0) combobox.selectFirstOption();
-    }, [autoHighlight, options]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        highlightFirst();
+    }, [autoHighlight, options]);
 
     const handleSubmit = useCallback((optionKey: string) => {
         const selected = options.find(o => String(getOptionKey(o)) === optionKey) ?? null;

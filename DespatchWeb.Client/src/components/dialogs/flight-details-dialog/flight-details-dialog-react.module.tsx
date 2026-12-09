@@ -8,8 +8,8 @@
 import React from 'react';
 
 import { FlightDetailsDialog } from './FlightDetailsDialog';
-import { FlightData } from './types';
-import { IFlightViewModel } from '../../../types/interfaces/nationwideFlight.interfaces';
+import { type FlightData } from './types';
+import { type IFlightViewModel } from '../../../types/interfaces/nationwideFlight.interfaces';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

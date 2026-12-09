@@ -1,27 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {
-    ActionIcon,
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Group,
-    NumberInput,
-    Paper,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-} from '@mantine/core';
-import {
-    CircleCheck,
-    DollarSign,
-    Lock,
-    Plus,
-    ReceiptText,
-    Split,
-    Trash2,
-} from 'lucide-react';
+import {Alert, Badge, Box, Button, Group, Text} from '@mantine/core';
+import {CircleCheck, Plus, ReceiptText, Split} from 'lucide-react';
 import {formatCurrency} from '../../../utils/currencyUtils';
 import {errorMessageOf} from '../../../utils/errorMessage';
 import type {ShowToastFn} from '../../../services/toastService';
@@ -29,10 +8,7 @@ import {Icon} from '../../common/icon/Icon';
 import {
     DialogShell,
     DialogHeader,
-    DialogFooter,
     dialogContentBg,
-    dialogSize,
-    getMarginColor,
     PricingSummaryCards,
     ReasonField,
     isReasonValid,
@@ -46,9 +22,18 @@ import type {
     SplitPricingPreview,
     UpdateSplitPricingBreakdownRequest,
 } from '../../../types/splitJobs';
-import type {SplitPricingBasis} from '../../../api/splitJobApi';
 import {computeDialogWidth, distributeAmount, normalizeShares} from './splitPricingBreakdownCalc';
-import classes from './SplitPricingBreakdownDialog.module.css';
+import {
+    BASIS_LABELS,
+    normalizeEditBreakdown,
+    normalizeSplitPreview,
+    type CostOverrideEdits,
+    type ShareEdits,
+} from './splitPricingBreakdownModel';
+import {SplitAddItemForm} from './SplitAddItemForm';
+import {SplitDeleteItemDialog} from './SplitDeleteItemDialog';
+import {SplitLegSummaryCards} from './SplitLegSummaryCards';
+import {SplitPricingItemsTable} from './SplitPricingItemsTable';
 import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
 export type SplitPricingResult =
@@ -86,136 +71,6 @@ export interface SplitModeProps {
 }
 
 export type SplitPricingBreakdownDialogProps = EditModeProps | SplitModeProps;
-
-type ShareEdits = Record<number, Record<number, number>>;
-type CostOverrideEdits = Record<number, Record<number, number | null>>;
-
-interface NormalizedAllocation {
-    legKey: number;
-    sharePercent: number;
-    revenue: number;
-    cost: number | null;
-    costOverride: number | null;
-    derivedCost: number | null;
-}
-
-interface NormalizedItem {
-    pricingBreakdownId: number;
-    name: string;
-    revenue: number;
-    allocations: NormalizedAllocation[];
-}
-
-interface NormalizedLeg {
-    legKey: number;
-    legLetter: string;
-    jobOrDistanceText: string;
-    label: string;
-    subtitle: string;
-    subtitleUnassigned: boolean;
-    costLocked: boolean;
-    costLockReason: string | null;
-    overallSharePercent: number;
-}
-
-interface NormalizedBreakdown {
-    items: NormalizedItem[];
-    legs: NormalizedLeg[];
-    revenueLocked: boolean;
-    shareLocked: boolean;
-}
-
-const BASIS_LABELS: Record<SplitPricingBasis, string> = {
-    RoadMiles: 'Split by road distance per leg',
-    StraightLine: 'Split by straight-line distance per leg',
-    UserConfirmed: 'Split by your adjusted shares',
-    LegRates: "Split by each leg's calculated rate",
-    EvenSplit: 'No distance available for either leg — split evenly',
-};
-
-function normalizeEditBreakdown(breakdown: SplitPriceBreakdown): NormalizedBreakdown {
-    return {
-        items: breakdown.items.map((item) => ({
-            pricingBreakdownId: item.pricingBreakdownId,
-            name: item.name,
-            revenue: item.revenue,
-            allocations: item.allocations.map((a) => ({
-                legKey: a.legJobId,
-                sharePercent: a.sharePercent,
-                revenue: a.revenue,
-                cost: a.cost,
-                costOverride: a.costOverride,
-                derivedCost: a.derivedCost,
-            })),
-        })),
-        legs: breakdown.legs.map((leg, index) => ({
-            legKey: leg.jobId,
-            legLetter: String.fromCharCode(65 + index),
-            jobOrDistanceText: leg.jobNumber,
-            label: leg.jobNumber,
-            subtitle: leg.driverName ?? 'Unassigned',
-            subtitleUnassigned: leg.driverName == null,
-            costLocked: leg.costLocked,
-            costLockReason: leg.costLockReason,
-            overallSharePercent: 0,
-        })),
-        revenueLocked: breakdown.locks.revenueLocked,
-        shareLocked: breakdown.locks.shareLocked,
-    };
-}
-
-function normalizeSplitPreview(
-    preview: SplitPricingPreview,
-    legCourierNames: (string | null)[] = [],
-): NormalizedBreakdown {
-    return {
-        items: preview.parentLines.map((line) => ({
-            pricingBreakdownId: line.pricingBreakdownId,
-            name: line.name,
-            revenue: line.revenue,
-            allocations: preview.legs.map((leg) => {
-                const legLine = leg.lines.find((l) => l.pricingBreakdownId === line.pricingBreakdownId);
-                const cost = legLine?.cost ?? 0;
-                return {
-                    legKey: leg.sequence,
-                    sharePercent: leg.sharePercent,
-                    revenue: legLine?.revenue ?? 0,
-                    cost,
-                    costOverride: null,
-                    derivedCost: cost,
-                };
-            }),
-        })),
-        legs: preview.legs.map((leg, index) => {
-            const distanceText = leg.distance > 0 ? `road distance ${leg.distance} ${preview.distanceUnit}` : '';
-            const courierName = legCourierNames[index] ?? null;
-            const courierText = courierName ?? 'Unassigned';
-            return {
-                legKey: leg.sequence,
-                legLetter: leg.letterSuffix,
-                jobOrDistanceText: leg.distance > 0 ? `${leg.distance} ${preview.distanceUnit}` : '',
-                label: `Leg ${leg.letterSuffix}`,
-                subtitle: distanceText ? `${distanceText} · ${courierText}` : courierText,
-                subtitleUnassigned: courierName == null,
-                costLocked: false,
-                costLockReason: null,
-                overallSharePercent: leg.sharePercent,
-            };
-        }),
-        revenueLocked: false,
-        shareLocked: false,
-    };
-}
-
-const moneyIcon = <Icon lucide={DollarSign} size={16}/>;
-
-const LEG_HUES: Record<string, string> = {
-    A: 'var(--mantine-color-reflex-6)',
-    B: 'var(--mantine-color-green-7)',
-    C: 'var(--mantine-color-orange-8)',
-    D: 'var(--mantine-color-grape-6)',
-};
-const DEFAULT_LEG_HUE = 'var(--mantine-color-gray-6)';
 
 export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogProps> = (props) => {
     const reasonMode = usePricingReasonMode();
@@ -288,7 +143,7 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                 cost,
                 derivedCost,
                 isOverridden: effectiveOverride !== null,
-                sharePercent: shares[index],
+                sharePercent: shares[index] ?? 0,
             };
         });
 
@@ -347,7 +202,8 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
         const normalized = normalizeShares(currentShares, changedIndex, newValue);
         const legShareMap: Record<number, number> = {};
         legKeys.forEach((legKey, i) => {
-            legShareMap[legKey] = normalized[i];
+            const share = normalized[i];
+            if (share !== undefined) legShareMap[legKey] = share;
         });
         setShareEdits((prev) => ({...prev, [itemId]: legShareMap}));
     };
@@ -367,7 +223,8 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
         const normalized = normalizeShares(currentValues, changedIndex, newValue);
         const nextLegShareEdits: Record<number, number> = {};
         legKeys.forEach((legKey, i) => {
-            nextLegShareEdits[legKey] = normalized[i];
+            const share = normalized[i];
+            if (share !== undefined) nextLegShareEdits[legKey] = share;
         });
         setLegShareEdits(nextLegShareEdits);
     };
@@ -384,7 +241,8 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
         const normalized = normalizeShares(currentShares, changedIndex, newSharePercent);
         const legShareMap: Record<number, number> = {};
         legKeys.forEach((legKey, i) => {
-            legShareMap[legKey] = normalized[i];
+            const share = normalized[i];
+            if (share !== undefined) legShareMap[legKey] = share;
         });
         setShareEdits((prev) => ({...prev, [itemId]: legShareMap}));
     };
@@ -591,91 +449,13 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                         Shares total {legShareTotal}%
                     </Badge>
                 </Group>
-                <Group gap="sm" mb="lg" wrap="wrap">
-                    {legSummaries.map(({leg, revenue, cost, margin, shareValue}) => {
-                        const hue = LEG_HUES[leg.legLetter] ?? DEFAULT_LEG_HUE;
-                        const isUnassigned = leg.subtitleUnassigned;
-                        const isHighlighted = leg.legKey === highlightLegId;
-                        return (
-                            <Paper
-                                key={leg.legKey}
-                                withBorder
-                                radius="md"
-                                p="sm"
-                                style={{
-                                    flex: '1 1 200px',
-                                    borderLeft: `3px solid ${hue}`,
-                                    ...(isHighlighted
-                                        ? {outline: `2px solid ${hue}`, outlineOffset: -1, backgroundColor: 'var(--mantine-color-gray-0)'}
-                                        : {}),
-                                }}
-                            >
-                                <Group gap={6} wrap="nowrap" mb={2}>
-                                    <Badge size="sm" radius="sm" style={{backgroundColor: hue, color: 'white'}}>
-                                        Leg {leg.legLetter}
-                                    </Badge>
-                                    <Text fw={700} size="sm">{leg.jobOrDistanceText}</Text>
-                                    {isHighlighted && <Badge size="xs" variant="filled" color="gray">This job</Badge>}
-                                </Group>
-                                {leg.subtitle && (
-                                    <Text
-                                        size="xs"
-                                        c={isUnassigned ? 'orange' : 'dimmed'}
-                                        fw={isUnassigned ? 600 : 400}
-                                        mb={6}
-                                    >
-                                        {leg.subtitle}
-                                    </Text>
-                                )}
-                                <Group gap="md" wrap="nowrap" mt={4}>
-                                    {[['Revenue', formatCurrency(revenue)], ['Cost', formatCurrency(cost)]].map(([k, v]) => (
-                                        <Stack gap={0} key={k}>
-                                            <Text size="xs" c="dimmed" fw={700} tt="uppercase">{k}</Text>
-                                            <Text size="sm" fw={700}>{v}</Text>
-                                        </Stack>
-                                    ))}
-                                    <Stack gap={0}>
-                                        <Text size="xs" c="dimmed" fw={700} tt="uppercase">Margin</Text>
-                                        <Badge size="sm" color={getMarginColor(margin)}>{margin.toFixed(1)}%</Badge>
-                                    </Stack>
-                                </Group>
-                                <Group
-                                    gap="xs"
-                                    wrap="nowrap"
-                                    mt={8}
-                                    pt={8}
-                                    style={{borderTop: '1px dashed var(--mantine-color-gray-3)'}}
-                                >
-                                    <Text size="xs" c="dimmed" fw={700} tt="uppercase">Share %</Text>
-                                    <NumberInput
-                                        aria-label={`Share % for ${leg.label}`}
-                                        value={Math.round(shareValue)}
-                                        onChange={(value) => handleLegShareChange(
-                                            leg.legKey, value === '' || value == null ? 0 : Number(value),
-                                        )}
-                                        min={0}
-                                        max={100}
-                                        step={1}
-                                        disabled={shareLocked || readOnly}
-                                        size="xs"
-                                        w={70}
-                                    />
-                                </Group>
-                                {leg.costLocked && (
-                                    <Badge
-                                        mt={8}
-                                        size="xs"
-                                        variant="outline"
-                                        color="gray"
-                                        leftSection={<Icon lucide={Lock} size={10}/>}
-                                    >
-                                        {leg.costLockReason ?? 'Locked'}
-                                    </Badge>
-                                )}
-                            </Paper>
-                        );
-                    })}
-                </Group>
+                <SplitLegSummaryCards
+                    legSummaries={legSummaries}
+                    highlightLegId={highlightLegId}
+                    shareLocked={shareLocked}
+                    readOnly={readOnly}
+                    onLegShareChange={handleLegShareChange}
+                />
 
                 <Group justify="space-between" mb="md" wrap="nowrap">
                     <Text fw={600} fz="lg">Price items</Text>
@@ -692,261 +472,50 @@ export const SplitPricingBreakdownDialog: React.FC<SplitPricingBreakdownDialogPr
                 </Group>
 
                 {canEdit && isAdding && (
-                    <Paper withBorder radius="md" p="md" mb="md">
-                        <Group gap="md" align="flex-end" wrap="wrap">
-                            <TextInput
-                                label="Item name"
-                                value={addName}
-                                onChange={(e) => setAddName(e.currentTarget.value)}
-                                required
-                                style={{flex: 2, minWidth: 180}}
-                            />
-                            <NumberInput
-                                label="Revenue"
-                                value={addRevenue}
-                                onChange={(value) => setAddRevenue(value === '' || value == null ? '' : Number(value))}
-                                min={0}
-                                step={0.01}
-                                decimalScale={2}
-                                leftSection={moneyIcon}
-                                style={{flex: 1, minWidth: 140}}
-                            />
-                            <Box style={{flexBasis: '100%'}}>
-                                <ReasonField mode={reasonMode} value={addReason} onChange={setAddReason} disabled={isAddSaving}/>
-                            </Box>
-                            <Group gap="xs">
-                                <Button variant="default" onClick={() => setIsAdding(false)} disabled={isAddSaving}>
-                                    Cancel
-                                </Button>
-                                <Button
-                                    onClick={handleAddItem}
-                                    disabled={!addName.trim() || !isReasonValid(addReason, reasonMode)}
-                                    loading={isAddSaving}
-                                >
-                                    Add
-                                </Button>
-                            </Group>
-                        </Group>
-                    </Paper>
+                    <SplitAddItemForm
+                        name={addName}
+                        revenue={addRevenue}
+                        reason={addReason}
+                        reasonMode={reasonMode}
+                        isSaving={isAddSaving}
+                        onNameChange={setAddName}
+                        onRevenueChange={setAddRevenue}
+                        onReasonChange={setAddReason}
+                        onAdd={handleAddItem}
+                        onCancel={() => setIsAdding(false)}
+                    />
                 )}
 
-                <Paper withBorder radius="lg" className={classes.scrollArea}>
-                    <Table>
-                        <Table.Thead style={{backgroundColor: 'var(--mantine-color-gray-0)'}}>
-                            <Table.Tr>
-                                <Table.Th className={`${classes.itemCell} ${classes.headerCell}`} c="dimmed">Item</Table.Th>
-                                <Table.Th className={`${classes.revenueCell} ${classes.headerCell}`} c="dimmed" ta="right">Revenue</Table.Th>
-                                <Table.Th c="dimmed" ta="center">Share</Table.Th>
-                                {breakdownState.legs.map((leg) => (
-                                    <Table.Th key={leg.legKey} c="dimmed" ta="right" miw={130}>
-                                        <Stack gap={0} align="flex-end">
-                                            <Group gap={4} wrap="nowrap">
-                                                <Text size="xs" fw={700} c="dimmed">{leg.label} cost</Text>
-                                                {leg.costLocked && <Icon lucide={Lock} size={12}/>}
-                                            </Group>
-                                            {leg.subtitle && (
-                                                <Text fz={9} c={leg.costLocked ? 'orange' : 'dimmed'} fw={500} tt="none">
-                                                    {leg.subtitle}
-                                                </Text>
-                                            )}
-                                        </Stack>
-                                    </Table.Th>
-                                ))}
-                                <Table.Th c="dimmed" ta="right">Total cost</Table.Th>
-                                <Table.Th c="dimmed" ta="right">Profit</Table.Th>
-                                <Table.Th c="dimmed" ta="center">Margin</Table.Th>
-                                {canEdit && <Table.Th c="dimmed" ta="center" w={60}/>}
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {rows.map(({item, name, revenue, cells, totalCost, profit, margin, hasItemShareOverride}) => (
-                                <React.Fragment key={item.pricingBreakdownId}>
-                                    <Table.Tr>
-                                        <Table.Td className={classes.itemCell}>
-                                            {canEdit ? (
-                                                <TextInput
-                                                    aria-label={`Name for ${item.name}`}
-                                                    value={name}
-                                                    onChange={(e) => handleNameChange(item.pricingBreakdownId, e.currentTarget.value)}
-                                                    variant="unstyled"
-                                                    size="sm"
-                                                    styles={{input: {fontWeight: 500}}}
-                                                />
-                                            ) : (
-                                                <Text size="sm" fw={500}>{name}</Text>
-                                            )}
-                                        </Table.Td>
-                                        <Table.Td className={classes.revenueCell} ta="right">
-                                            <NumberInput
-                                                aria-label={`Revenue for ${item.name}`}
-                                                value={revenue}
-                                                onChange={(value) => handleRevenueChange(
-                                                    item.pricingBreakdownId, value === '' || value == null ? 0 : Number(value),
-                                                )}
-                                                min={0}
-                                                step={0.01}
-                                                decimalScale={2}
-                                                disabled={revenueLocked || readOnly}
-                                                hideControls
-                                                size="xs"
-                                            />
-                                        </Table.Td>
-                                        <Table.Td ta="center">
-                                            <Button
-                                                variant="default"
-                                                size="compact-xs"
-                                                aria-expanded={openShareItemId === item.pricingBreakdownId}
-                                                onClick={() => setOpenShareItemId(
-                                                    openShareItemId === item.pricingBreakdownId ? null : item.pricingBreakdownId,
-                                                )}
-                                                disabled={shareLocked || readOnly}
-                                            >
-                                                {cells.map((c) => Math.round(c.sharePercent)).join(' / ')}
-                                            </Button>
-                                        </Table.Td>
-                                        {cells.map((cell) => (
-                                            <Table.Td key={cell.legKey} ta="right">
-                                                <Stack gap={2} align="flex-end">
-                                                    <NumberInput
-                                                        aria-label={`Cost for ${item.name}, leg ${cell.legKey}`}
-                                                        value={cell.cost}
-                                                        onChange={(value) => handleCostChange(
-                                                            item.pricingBreakdownId, cell.legKey,
-                                                            value === '' || value == null ? 0 : Number(value),
-                                                        )}
-                                                        min={0}
-                                                        step={0.01}
-                                                        decimalScale={2}
-                                                        disabled={readOnly || breakdownState.legs.find((l) => l.legKey === cell.legKey)?.costLocked}
-                                                        hideControls
-                                                        size="xs"
-                                                    />
-                                                    <Text size="xs" c="dimmed">rev {formatCurrency(cell.revenue)}</Text>
-                                                    {cell.isOverridden && (
-                                                        <Group gap={4} wrap="nowrap">
-                                                            <Text size="xs" c="orange">
-                                                                was {formatCurrency(cell.derivedCost)}
-                                                            </Text>
-                                                            {canEdit && (
-                                                                <Button
-                                                                    variant="subtle"
-                                                                    size="compact-xs"
-                                                                    onClick={() => handleResetCost(item.pricingBreakdownId, cell.legKey)}
-                                                                >
-                                                                    Reset
-                                                                </Button>
-                                                            )}
-                                                        </Group>
-                                                    )}
-                                                </Stack>
-                                            </Table.Td>
-                                        ))}
-                                        <Table.Td ta="right">
-                                            <Text size="sm" c="dimmed">{formatCurrency(totalCost)}</Text>
-                                        </Table.Td>
-                                        <Table.Td ta="right">
-                                            <Text size="sm" fw={600} c={profit >= 0 ? 'light-dark(var(--mantine-color-green-6), var(--mantine-color-green-4))' : 'light-dark(var(--mantine-color-red-6), var(--mantine-color-red-4))'}>
-                                                {formatCurrency(profit)}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td ta="center">
-                                            {revenue > 0 && (
-                                                <Badge size="sm" fw={600} miw={50} color={getMarginColor(margin)}>
-                                                    {margin.toFixed(0)}%
-                                                </Badge>
-                                            )}
-                                        </Table.Td>
-                                        {canEdit && (
-                                            <Table.Td ta="center">
-                                                <ActionIcon
-                                                    variant="light"
-                                                    color="red"
-                                                    aria-label={`Delete ${item.name}`}
-                                                    onClick={() => setConfirmDeleteItemId(item.pricingBreakdownId)}
-                                                    disabled={revenueLocked}
-                                                >
-                                                    <Icon lucide={Trash2} size={16}/>
-                                                </ActionIcon>
-                                            </Table.Td>
-                                        )}
-                                    </Table.Tr>
-                                    {openShareItemId === item.pricingBreakdownId && (
-                                        <Table.Tr>
-                                            <Table.Td colSpan={cells.length + (canEdit ? 7 : 6)}>
-                                                <Group gap="lg" wrap="wrap" p="sm" align="flex-end">
-                                                    <Text size="xs" fw={600} c="dimmed">Share of &quot;{name}&quot; per leg</Text>
-                                                    {cells.map((cell) => (
-                                                        <NumberInput
-                                                            key={cell.legKey}
-                                                            label={breakdownState.legs.find((l) => l.legKey === cell.legKey)?.label}
-                                                            value={cell.sharePercent}
-                                                            onChange={(value) => handleShareChange(
-                                                                item.pricingBreakdownId, cell.legKey,
-                                                                value === '' || value == null ? 0 : Number(value),
-                                                            )}
-                                                            min={0}
-                                                            max={100}
-                                                            step={1}
-                                                            disabled={shareLocked || readOnly}
-                                                            size="xs"
-                                                            w={110}
-                                                            rightSection={<Text size="xs" c="dimmed">%</Text>}
-                                                        />
-                                                    ))}
-                                                    {canEdit && hasItemShareOverride && (
-                                                        <Button
-                                                            variant="subtle"
-                                                            size="compact-xs"
-                                                            onClick={() => handleResetItemShare(item.pricingBreakdownId)}
-                                                            disabled={shareLocked}
-                                                        >
-                                                            Reset to overall split
-                                                        </Button>
-                                                    )}
-                                                </Group>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    )}
-                                </React.Fragment>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </Paper>
+                <SplitPricingItemsTable
+                    legs={breakdownState.legs}
+                    rows={rows}
+                    canEdit={canEdit}
+                    readOnly={readOnly}
+                    revenueLocked={revenueLocked}
+                    shareLocked={shareLocked}
+                    openShareItemId={openShareItemId}
+                    onOpenShareItemChange={setOpenShareItemId}
+                    onNameChange={handleNameChange}
+                    onRevenueChange={handleRevenueChange}
+                    onShareChange={handleShareChange}
+                    onResetItemShare={handleResetItemShare}
+                    onCostChange={handleCostChange}
+                    onResetCost={handleResetCost}
+                    onDeleteItem={setConfirmDeleteItemId}
+                />
             </Box>
 
             {canEdit && (
-                <DialogShell
+                <SplitDeleteItemDialog
                     opened={confirmDeleteItemId !== null}
-                    onClose={() => (!isDeleting ? closeDeletePrompt() : undefined)}
-                    size={dialogSize.sm}
-                    label="Delete price item?"
-                    zIndex={300}
-                >
-                    <DialogHeader
-                        icon={<Icon lucide={Trash2}/>}
-                        title="Delete price item?"
-                        onClose={closeDeletePrompt}
-                        closeDisabled={isDeleting}
-                        variant="error"
-                    />
-                    <Box p="lg">
-                        <Text size="sm">
-                            {deletingItemName
-                                ? `"${deletingItemName}" will be removed from every leg and the totals recalculated.`
-                                : ''}
-                        </Text>
-                        <ReasonField mode={reasonMode} value={deleteReason} onChange={setDeleteReason} disabled={isDeleting}/>
-                    </Box>
-                    <DialogFooter
-                        onCancel={closeDeletePrompt}
-                        onConfirm={handleConfirmDelete}
-                        confirmLabel="Delete"
-                        confirmColor="red"
-                        confirmIcon={<Icon lucide={Trash2}/>}
-                        confirmDisabled={!isReasonValid(deleteReason, reasonMode)}
-                        submitting={isDeleting}
-                    />
-                </DialogShell>
+                    itemName={deletingItemName}
+                    isDeleting={isDeleting}
+                    reason={deleteReason}
+                    reasonMode={reasonMode}
+                    onReasonChange={setDeleteReason}
+                    onClose={closeDeletePrompt}
+                    onConfirm={handleConfirmDelete}
+                />
             )}
 
             {canEdit && hasPendingEdits && (

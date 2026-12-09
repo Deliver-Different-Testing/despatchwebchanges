@@ -2,11 +2,11 @@ import React, {useState, useCallback, useEffect, useMemo} from 'react';
 import {Alert, Box, Group, MultiSelect, Paper, Select, Stack, Text, TextInput, alpha} from '@mantine/core';
 import {Calendar, Clock, Save, Timer, TriangleAlert, User} from 'lucide-react';
 import {
-    AfterHoursCourierSchedule,
-    TimeZoneOption,
-    CourierSuggestion,
+    type AfterHoursCourierSchedule,
+    type TimeZoneOption,
+    type CourierSuggestion,
     DAYS_OF_WEEK,
-    DayOfWeek,
+    type DayOfWeek,
 } from '../../../types';
 import {useCourierSearch, useTimeZoneOptions} from '../../../hooks/useCourierApi';
 import type {ShowToastFn} from '../../../services/toastService';
@@ -38,7 +38,8 @@ const courierLabel = (courier: CourierSuggestion) => courier.text;
 /** Courier suggestion text is typically "Code (Name)", or just the code. */
 function deriveCourierCode(text: string): string {
     const parts = text.split('(');
-    return parts.length > 1 ? parts[0].trim() : text;
+    const [code] = parts;
+    return parts.length > 1 && code !== undefined ? code.trim() : text;
 }
 
 export const EditAfterhoursDialog: React.FC<EditAfterhoursDialogProps> = ({
@@ -144,8 +145,8 @@ export const EditAfterhoursDialog: React.FC<EditAfterhoursDialogProps> = ({
         const [startHour, startMin] = startTime.split(':').map(Number);
         const [endHour, endMin] = endTime.split(':').map(Number);
 
-        const startMinutes = startHour * 60 + startMin;
-        let endMinutes = endHour * 60 + endMin;
+        const startMinutes = (startHour ?? 0) * 60 + (startMin ?? 0);
+        let endMinutes = (endHour ?? 0) * 60 + (endMin ?? 0);
 
         const crossesMidnight = endMinutes <= startMinutes;
         if (crossesMidnight) {
@@ -175,7 +176,7 @@ export const EditAfterhoursDialog: React.FC<EditAfterhoursDialogProps> = ({
         const currentDay = selectedDays[0];
         const currentDayIndex = DAYS_OF_WEEK.indexOf(currentDay as DayOfWeek);
         const nextDayIndex = (currentDayIndex + 1) % DAYS_OF_WEEK.length;
-        return DAYS_OF_WEEK[nextDayIndex];
+        return DAYS_OF_WEEK[nextDayIndex] ?? '';
     }, [isNextDay, selectedDays]);
 
     // Validation

@@ -97,8 +97,8 @@ export function useJobDetail({
             if (job.id === parentId) return [0, 0, ''];
             const num = (job.jobNo ?? '').toUpperCase();
             if (/LHP$/.test(num)) return [1, 0, ''];
-            const lh = num.match(/LH(\d+)$/);
-            if (lh) return [2, parseInt(lh[1], 10), ''];
+            const lhNumber = num.match(/LH(\d+)$/)?.[1];
+            if (lhNumber) return [2, parseInt(lhNumber, 10), ''];
             if (/DEL$/.test(num)) return [3, 0, ''];
             return [4, 0, num];
         };

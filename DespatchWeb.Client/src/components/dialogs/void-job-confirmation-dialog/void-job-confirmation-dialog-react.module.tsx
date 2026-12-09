@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import {VoidJobConfirmationDialog, VoidJobDialogJob, VoidJobResult, RelatedJob} from './VoidJobConfirmationDialog';
+import {VoidJobConfirmationDialog, type VoidJobDialogJob, type VoidJobResult, type RelatedJob} from './VoidJobConfirmationDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {jobApi} from '../../../api/jobApi';
 import type {ToastService} from '../../../services/toastService';

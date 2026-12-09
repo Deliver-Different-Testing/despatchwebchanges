@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using DespatchWeb.Models;
 using DespatchWeb.Services.AutoMate;
 using Microsoft.Extensions.Hosting;

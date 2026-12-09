@@ -18,7 +18,7 @@ import {
     headerChipProps,
     headerOnColor,
 } from './styles';
-import {DialogHeaderProps} from "./DialogHeaderProps";
+import {type DialogHeaderProps} from "./DialogHeaderProps";
 import classes from './DialogHeader.module.css';
 import {useGlassAllowed} from '../../../../hooks/useGlassStrategy';
 

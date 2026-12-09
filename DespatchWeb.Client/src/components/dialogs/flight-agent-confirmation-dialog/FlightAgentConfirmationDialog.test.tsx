@@ -10,7 +10,7 @@ import {renderWithMantine} from '../../../test/utils';
 import {QueryClient} from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {FlightAgentConfirmationDialog} from './FlightAgentConfirmationDialog';
-import {AgentSuggestion, FlightCargoProcessing, FlightSegment, FlightViewModel} from './types';
+import {type AgentSuggestion, type FlightCargoProcessing, type FlightSegment, type FlightViewModel} from './types';
 
 // The agent-mode pre-flight notice fetches an inbound-email preview via react-query.
 // Keep it inert here (never resolves → renders nothing) so these tests stay focused on

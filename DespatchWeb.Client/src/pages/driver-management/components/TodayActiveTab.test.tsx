@@ -5,7 +5,7 @@ import {MantineTestProvider} from '../../../test/utils';
 import {createTestQueryClient} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {TodayActiveTab} from './TodayActiveTab';
-import {TodayActiveDriverPaginated} from '../../../types';
+import {type TodayActiveDriverPaginated} from '../../../types';
 import {useTodayActiveDrivers} from '../../../hooks/useDriverManagementApi';
 import {itShowsLoadingIndicator, itShowsRetryableErrorState} from './driverTabLoadStates.testHelpers';
 

@@ -4,7 +4,7 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import { setupUser } from '../../../test/utils/setupUser';
 import {renderWithMantine} from '../../../test/utils';
 import {FlightAgentDataTable} from './FlightAgentDataTable';
-import {AgentOption, FlightAgentDataTableProps, FlightOption, FlightSegment} from './types';
+import {type AgentOption, type FlightAgentDataTableProps, type FlightOption, type FlightSegment} from './types';
 import dayjs from 'dayjs';
 import {openFlightDetailsDialog} from '../../dialogs/flight-details-dialog';
 import {openAgentInfoDialog} from '../../dialogs/agent-info-dialog';

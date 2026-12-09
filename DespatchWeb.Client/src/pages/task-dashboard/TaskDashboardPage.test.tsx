@@ -13,8 +13,8 @@ import {QueryClient} from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {useMediaQuery} from '@mantine/hooks';
 import {TaskDashboardPage} from './TaskDashboardPage';
-import {TaskDashboardPageProps} from './TaskDashboardPage.interfaces';
-import {Task} from '../../types';
+import {type TaskDashboardPageProps} from './TaskDashboardPage.interfaces';
+import {type Task} from '../../types';
 import {tasksApi} from '../../api/tasksApi';
 import {tenantNow} from '../../utils/dateUtils';
 

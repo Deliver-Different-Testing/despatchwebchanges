@@ -8,7 +8,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {jobApi} from '../api/jobApi';
-import {RelatedJobDto, Suggestion} from '../types';
+import {type RelatedJobDto, type Suggestion} from '../types';
 
 /**
  * Hook to load related jobs for multi-select void operation

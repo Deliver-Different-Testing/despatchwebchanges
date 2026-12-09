@@ -6,7 +6,7 @@
  * `saveBoxVisibility` (676) and `loadBoxVisibility` (694).
  */
 
-import {IBox, IColumn, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type IColumn, type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {NationwideBoxes} from './nationwideBoxes';
 
 /**

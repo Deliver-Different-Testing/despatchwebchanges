@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {saveDateFilterTo, type LoadedDateFilter, type StoredDateFilter} from '../utils/dateFilterStorage';
 
 type ExpiredRange = NonNullable<LoadedDateFilter['expiredRange']>;
@@ -28,12 +28,15 @@ export function useDateFilter(
     }, [storageKey]);
 
     const expiryHandledRef = useRef(false);
-    useEffect(() => {
+    const handleExpiryOnce = useEffectEvent(() => {
         if (expiryHandledRef.current || !initial.expiredRange) return;
         expiryHandledRef.current = true;
         saveDateFilterTo(storageKey, value);
         onExpired?.(initial.expiredRange);
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        handleExpiryOnce();
+    }, []);
 
     return [value, setValue];
 }

@@ -1,6 +1,6 @@
 import type {ShowToastFn} from "../../services/toastTypes";
 
-import {JobSearchLayoutBridge} from "./JobSearchLayoutBridge";
+import {type JobSearchLayoutBridge} from "./JobSearchLayoutBridge";
 
 export interface JobSearchPageProps {
     showToast: ShowToastFn;

@@ -4,7 +4,7 @@
 
 import React from 'react';
 import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
-import {InterCourierChargeDialog, InterCourierChargeDialogProps} from './InterCourierChargeDialog';
+import {InterCourierChargeDialog, type InterCourierChargeDialogProps} from './InterCourierChargeDialog';
 import { createProps, renderWithMantine, suppressConsoleError } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

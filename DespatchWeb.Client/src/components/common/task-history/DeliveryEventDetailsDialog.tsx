@@ -11,7 +11,7 @@ import React from 'react';
 import {Alert, Badge, Box, Group, Paper, Stack, Text} from '@mantine/core';
 import {NotebookPen} from 'lucide-react';
 
-import {DeliveryJourney} from './TaskHistory.interfaces';
+import {type DeliveryJourney} from './TaskHistory.interfaces';
 import {EventIcon} from './eventIcons';
 import {formatCurrency} from '../../../utils/currencyUtils';
 import {Icon} from '../icon/Icon';
@@ -129,9 +129,9 @@ export const DeliveryEventDetailsDialog: React.FC<DeliveryEventDetailsDialogProp
                             <Text {...sectionLabelProps}>Details</Text>
                             <Paper {...sectionPaperProps}>
                                 <Stack gap="xs">
-                                    {event.tags.map((tag, i) => (
+                                    {event.tags.map((tag) => (
                                         <Box
-                                            key={i}
+                                            key={tag}
                                             fz="sm"
                                             p="xs"
                                             bg="var(--mantine-primary-color-light)"

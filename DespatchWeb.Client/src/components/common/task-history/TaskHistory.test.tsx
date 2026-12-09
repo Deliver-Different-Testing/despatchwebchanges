@@ -10,7 +10,7 @@ import {renderWithMantine} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {TaskHistory} from './TaskHistory';
-import {DeliveryJourney, DensityMode, TaskHistoryProps} from './TaskHistory.interfaces';
+import {type DeliveryJourney, DensityMode, type TaskHistoryProps} from './TaskHistory.interfaces';
 import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 // Mock the date utilities

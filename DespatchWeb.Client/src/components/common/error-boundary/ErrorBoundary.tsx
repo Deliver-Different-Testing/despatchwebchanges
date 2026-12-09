@@ -23,7 +23,7 @@ interface ErrorBoundaryState {
 }
 
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
-    state: ErrorBoundaryState = {
+    override state: ErrorBoundaryState = {
         hasError: false,
         error: null,
         componentStack: null,
@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         return null;
     }
 
-    componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    override componentDidCatch(error: Error, info: React.ErrorInfo): void {
         console.error('[ErrorBoundary] Uncaught error:', error, info.componentStack);
         this.setState({componentStack: info.componentStack ?? null});
     }
@@ -59,7 +59,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         this.props.onReset?.();
     };
 
-    render() {
+    override render() {
         if (this.state.hasError) {
             return (
                 <FallbackPanel

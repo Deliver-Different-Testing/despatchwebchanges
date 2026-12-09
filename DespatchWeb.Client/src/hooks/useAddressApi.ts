@@ -8,7 +8,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {addressApi} from '../api/addressApi';
-import {HereMapsLocationResult, HereMapsLookupResponse} from '../types';
+import {type HereMapsLocationResult, type HereMapsLookupResponse} from '../types';
 
 /**
  * Hook to search for addresses using HERE Maps autocomplete

@@ -1,7 +1,7 @@
 import {useCallback, useMemo, useState} from 'react';
 import dayjs, {Dayjs} from 'dayjs';
 import JobSearchDateRange from '../lib/jobSearchDateRange';
-import {ISuggestion} from '../../../types/interfaces/job.interface';
+import {type ISuggestion} from '../../../types/interfaces/job.interface';
 import {
     resolveDateRange,
     toSelectedIds,

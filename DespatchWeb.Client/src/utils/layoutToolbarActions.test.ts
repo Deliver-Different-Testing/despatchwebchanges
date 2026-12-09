@@ -1,4 +1,4 @@
-import {createLayoutToolbarActions, LayoutToolbarHost} from './layoutToolbarActions';
+import {createLayoutToolbarActions, type LayoutToolbarHost} from './layoutToolbarActions';
 import type {LayoutStorageKeys} from '../components/common/box-shell/layoutPersistence';
 import type {ILayout} from '../types/interfaces/layout.interfaces';
 

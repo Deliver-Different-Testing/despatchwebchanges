@@ -193,9 +193,10 @@ export function CourierMapPage({
             lastAutoSelectSearchRef.current = null;
             return;
         }
-        if (searchMatchedCouriers.length === 1 && lastAutoSelectSearchRef.current !== trimmed) {
+        const [onlyMatch] = searchMatchedCouriers;
+        if (searchMatchedCouriers.length === 1 && onlyMatch && lastAutoSelectSearchRef.current !== trimmed) {
             lastAutoSelectSearchRef.current = trimmed;
-            handleDriverClick(searchMatchedCouriers[0]);
+            handleDriverClick(onlyMatch);
         }
     }, [debouncedSearchTerm, searchMatchedCouriers, handleDriverClick]);
 

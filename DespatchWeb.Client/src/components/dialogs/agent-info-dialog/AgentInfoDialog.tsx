@@ -16,7 +16,7 @@ import {Clock, Crosshair, HardHat, Mail, Phone} from 'lucide-react';
 import {IconMapPin, IconPlane, IconPlaneOff} from '@tabler/icons-react';
 import {formatCurrency} from '../../../utils/currencyUtils';
 import {Icon} from '../../common/icon/Icon';
-import {AddressViewModel, AgentInfo, AirportViewModel} from '../../../types';
+import {type AddressViewModel, type AgentInfo, type AirportViewModel} from '../../../types';
 import {
     dialogContentBg,
     DialogFooter,
@@ -26,7 +26,7 @@ import {
     sectionLabelProps,
     sectionPaperProps,
 } from '../shared/mantine';
-import {AgentInfoDialogProps} from "./AgentInfoDialogProps";
+import {type AgentInfoDialogProps} from "./AgentInfoDialogProps";
 
 // Re-export interfaces for backward compatibility
 export type {AgentInfo, AirportViewModel, AddressViewModel};

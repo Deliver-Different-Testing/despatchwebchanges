@@ -16,7 +16,7 @@ import type {
     IOpenJobResponseDto,
     IOpenJobResponse,
 } from '../pages/overview/OverviewPage.interfaces';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 async function getAllJobs(
     params: OverviewQueryParams,

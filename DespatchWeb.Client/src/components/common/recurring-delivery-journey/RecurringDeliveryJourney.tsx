@@ -50,6 +50,8 @@ export const RecurringDeliveryJourney: React.FC<RecurringDeliveryJourneyProps> =
 
     const handleCancel = useCallback(() => setConfirmTarget(null), []);
 
+    const latestRun = data?.runs[0];
+
     return (
         <Card withBorder p={0} style={{flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0}}>
             <PanelHeader
@@ -126,7 +128,7 @@ export const RecurringDeliveryJourney: React.FC<RecurringDeliveryJourneyProps> =
                 )}
             </Box>
 
-            {data && data.runs.length > 0 && (
+            {latestRun && (
                 <Box
                     px={16}
                     py={10}
@@ -135,9 +137,9 @@ export const RecurringDeliveryJourney: React.FC<RecurringDeliveryJourneyProps> =
                     bg="var(--mantine-color-body)"
                     style={{borderTop: '1px solid var(--mantine-color-default-border)', flexShrink: 0}}
                 >
-                    Latest run: <strong>{data.runs[0].parentJobNumber}</strong>
+                    Latest run: <strong>{latestRun.parentJobNumber}</strong>
                     {' · '}
-                    {data.runs[0].serviceDate.format('MMM D, YYYY')}
+                    {latestRun.serviceDate.format('MMM D, YYYY')}
                 </Box>
             )}
 

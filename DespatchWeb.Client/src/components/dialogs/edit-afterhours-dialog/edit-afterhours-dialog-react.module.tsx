@@ -8,7 +8,7 @@
 import React from 'react';
 import {EditAfterhoursDialog} from './EditAfterhoursDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
-import {AfterHoursCourierSchedule} from '../../../types';
+import {type AfterHoursCourierSchedule} from '../../../types';
 import type {ToastService} from '../../../services/toastService';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

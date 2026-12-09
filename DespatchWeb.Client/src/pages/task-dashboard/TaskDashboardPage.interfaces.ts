@@ -3,7 +3,7 @@
  */
 
 import {Dayjs} from 'dayjs';
-import {Task} from '../../types';
+import {type Task} from '../../types';
 import type {ShowToastFn} from '../../services/toastService';
 
 // Re-export Task for convenience

@@ -13,7 +13,7 @@ import {
 } from '../../../components/common/filter-fields';
 import {Download, FilterX, RefreshCw, Search, X} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
-import {CourierSuggestion, DAYS_OF_WEEK_BITS, DayOfWeekKey, RecurringMode} from '../../../types';
+import {type CourierSuggestion, DAYS_OF_WEEK_BITS, type DayOfWeekKey, RecurringMode} from '../../../types';
 import {useCourierSearch} from '../../../hooks/useCourierApi';
 import {useRouteList, useSpeedList} from '../../../hooks/useRecurringJobsApi';
 

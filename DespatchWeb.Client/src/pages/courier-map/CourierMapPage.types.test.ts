@@ -274,7 +274,7 @@ describe('CourierMapPage Type Definitions', () => {
         it('should accept valid courier marker data', () => {
             const marker: CourierMarker = {
                 courierId: 123,
-                marker: {},
+                marker: {} as H.map.Marker,
                 name: 'John Smith',
                 status: 'active',
                 lat: 40.7128,

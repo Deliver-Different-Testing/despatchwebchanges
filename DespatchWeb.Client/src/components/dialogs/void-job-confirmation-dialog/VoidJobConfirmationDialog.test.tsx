@@ -8,7 +8,7 @@ import React from 'react';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import { setupUser } from '../../../test/utils/setupUser';
 import {renderWithMantine} from '../../../test/utils';
-import {RelatedJob, VoidJobConfirmationDialog, VoidJobDialogJob} from './VoidJobConfirmationDialog';
+import {type RelatedJob, VoidJobConfirmationDialog, type VoidJobDialogJob} from './VoidJobConfirmationDialog';
 
 // Shared fast userEvent instance (see setupUser).
 const userEvent = setupUser();

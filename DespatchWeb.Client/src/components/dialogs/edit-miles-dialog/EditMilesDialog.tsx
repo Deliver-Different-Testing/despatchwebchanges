@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {Alert, Box, Button, NumberInput, Paper, Stack, Text} from '@mantine/core';
 import {Info, Lock, Route} from 'lucide-react';
 
-import {EditMilesDialogProps, EditMilesVariant, MILES_MAX} from './types';
+import {type EditMilesDialogProps, type EditMilesVariant, MILES_MAX} from './types';
 import {Icon} from '../../common/icon/Icon';
 import {
     DialogFooter,

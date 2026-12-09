@@ -4,7 +4,7 @@
  * TypeScript interfaces for the React Recurring Jobs page.
  */
 
-import {AddressViewModel} from './address';
+import {type AddressViewModel} from './address';
 import type {Dayjs} from 'dayjs';
 import {parseDateFromApi} from '../utils/dateUtils';
 import type {ShowToastFn} from '../services/toastService';

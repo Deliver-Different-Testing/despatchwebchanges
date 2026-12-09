@@ -129,7 +129,7 @@ export function matchesCourierSearch(
  */
 export interface CourierMarker {
     courierId: number;
-    marker: any;
+    marker: H.map.Marker;
     name: string;
     status: DriverStatus;
     lat: number;
@@ -240,11 +240,11 @@ export interface UseCourierMapReturn {
     /** Whether the map is initialized */
     isInitialized: boolean;
     /** The underlying HERE map instance (null until initialized) */
-    map: any | null;
+    map: H.Map | null;
     /** The HERE platform instance (null until initialized) */
-    platform: any | null;
+    platform: H.service.Platform | null;
     /** The HERE default layers (null until initialized) */
-    defaultLayers: any | null;
+    defaultLayers: H.service.DefaultLayers | null;
     /** Update courier markers on the map */
     updateCouriers: (couriers: import('../../types/interfaces/courier.interface').IAvailableCourierPosition[]) => void;
     /** Center map on a specific courier */

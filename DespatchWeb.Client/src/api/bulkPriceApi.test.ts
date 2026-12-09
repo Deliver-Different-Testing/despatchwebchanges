@@ -7,7 +7,7 @@ import type {Mocked} from 'vitest';
 import { BulkPriceApiService, bulkPriceApi } from './bulkPriceApi';
 import { apiClient } from './client';
 import { createMockApiError } from '../test/utils';
-import { BulkPricePreviewResponse } from '../components/dialogs/bulk-price-upload-dialog';
+import { type BulkPricePreviewResponse } from '../components/dialogs/bulk-price-upload-dialog';
 
 // Mock the apiClient
 vi.mock('./client', () => ({

@@ -11,7 +11,7 @@
  */
 
 import React from 'react';
-import {AutoCompleteDialog, AssignTypeOption, Suggestion} from './AutoCompleteDialog';
+import {AutoCompleteDialog, type AssignTypeOption, type Suggestion} from './AutoCompleteDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 
@@ -127,7 +127,7 @@ export function openAutoCompleteDialogWithTypes(
         // Fallback when no AssignTypeOption matches — returns empty list.
         searchFn: async () => [],
         typeOptions,
-        initialTypeValue: options?.initialTypeValue ?? typeOptions[0].value,
+        initialTypeValue: options?.initialTypeValue ?? typeOptions[0]?.value,
     });
 }
 

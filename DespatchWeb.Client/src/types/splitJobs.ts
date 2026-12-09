@@ -1,5 +1,5 @@
-import {AddressViewModel} from ".";
-import {SplitPricingBasis} from "../api/splitJobApi";
+import {type AddressViewModel} from ".";
+import {type SplitPricingBasis} from "../api/splitJobApi";
 
 export interface SplitPricingAllocationItem {
     sequence: number;

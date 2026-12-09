@@ -14,8 +14,8 @@ import {dateFilterEmptyState} from '../../components/job-list/dateFilterEmptySta
 import {getContactId} from '../../api/session';
 import {AppPage as LegacyAppPage} from '../../types/enums/app-pages.enum';
 import {AppPage} from '../../types/dispatchJob';
-import type {DispatchJob, JobListSearchParams} from '../../types/dispatchJob';
-import {IDispatchMapItem, ISuggestion} from '../../types/interfaces/job.interface';
+import type {DispatchJob, FetchConfig, JobListSearchParams} from '../../types/dispatchJob';
+import {type IDispatchMapItem, type ISuggestion} from '../../types/interfaces/job.interface';
 import type {ShowToastFn} from '../../services/toastService';
 import {fetchDispatchJobs, fetchClearListJobs, fetchCurrentWorkJobs} from '../../api/jobSearchApi';
 import {queryClient, queryKeys} from '../../api/queryClient';
@@ -33,7 +33,7 @@ import {SingleJobDispatchDialog} from '../../components/dialogs/dispatch-dialog/
 import {executeDispatchConfirmation} from '../../components/dialogs/dispatch-dialog/executeDispatch';
 import {openInterCourierChargeDialog} from '../../components/dialogs/inter-courier-charge-dialog/inter-courier-charge-dialog-react.module';
 import {DispatchMap} from '../../components/common/dispatch-map/DispatchMap';
-import {DispatchJobActionsMenu, DispatchJobActionId} from './components/DispatchJobActionsMenu';
+import {DispatchJobActionsMenu, type DispatchJobActionId} from './components/DispatchJobActionsMenu';
 import {BoxShell} from '../../components/common/box-shell/BoxShell';
 import {boxShellLayoutProps, useBoxLayout} from '../../components/common/box-shell/useBoxLayout';
 import {usePanelHideButtonSetting} from '../../components/common/box-shell/usePanelHideButtonSetting';
@@ -47,14 +47,14 @@ import {computeMapView} from './lib/mapView';
 import {getDefaultMapCenter, getNetworkPartnerMapCenter} from '../../components/common/here-map/HereMap.types';
 import {executeAddStopFlow} from '../../utils/addStopFlow';
 import {
-    DispatchFilters,
+    type DispatchFilters,
     loadDispatchFilters,
     loadSelectedViewIds,
     loadSelectedViews,
     hasStoredViewSelection,
     persistSelectedViews,
     resolveInitialViewSelection,
-    DispatchRefreshIntervals,
+    type DispatchRefreshIntervals,
     loadRefreshIntervals,
 } from './lib/dispatchFilters';
 import {useDashboardViews} from '../../hooks/useDashboardViews';
@@ -347,7 +347,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
     // localStorage before pushing new ids, so re-reading on an id change is fresh.
     const mapView = useMemo(
         () => computeMapView(loadSelectedViews(), getDefaultMapCenter(), getNetworkPartnerMapCenter()),
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- re-derive when the view selection changes
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- selection lives in localStorage, so the ids are the only change signal
         [filters.despatchViewIds],
     );
 
@@ -375,7 +375,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
         });
     }, [onLayoutBridgeReady, boxLayout.setCurrentLayoutName, boxLayout.reloadFromStorage, boxLayout.resetCurrentLayout, promptSaveLayout, promptDeleteLayout, promptRenameLayout, applyFilters, registerViewsListener, applyViewSelection, applyRefreshIntervals, openInterCourierCharge, jobCreated]);
 
-    const fetchConfigMain = useMemo(() => {
+    const fetchConfigMain = useMemo<FetchConfig>(() => {
         const baseParams = {
             startDate: filters.startDate,
             endDate: filters.endDate,
@@ -397,7 +397,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
         if (clearListId) {
             return {
                 fetchFn: fetchClearListJobs,
-                queryKeyFn: (params: any) => queryKeys.dispatch.clearList(params),
+                queryKeyFn: (params: JobListSearchParams) => queryKeys.dispatch.clearList(params),
                 initialParams: {
                     ...baseParams,
                     statusFilter: toStatusFilter(CLEAR_LIST_CATEGORY),
@@ -408,7 +408,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
         }
         return {
             fetchFn: fetchDispatchJobs,
-            queryKeyFn: (params: any) => queryKeys.dispatch.jobs(params),
+            queryKeyFn: (params: JobListSearchParams) => queryKeys.dispatch.jobs(params),
             initialParams: baseParams,
             refetchInterval: refreshIntervals.jobsMs,
         };
@@ -556,7 +556,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
                         // scope's forced status filter, without persisting over the
                         // operator's own choice.
                         forcedCategory={clearListId ? CLEAR_LIST_CATEGORY : undefined}
-                        fetchConfig={fetchConfigMain as any}
+                        fetchConfig={fetchConfigMain}
                         onJobSelect={selectJob}
                         // Both job lists highlight the page's one selection (#940).
                         selectedJobId={currentJobId ?? null}

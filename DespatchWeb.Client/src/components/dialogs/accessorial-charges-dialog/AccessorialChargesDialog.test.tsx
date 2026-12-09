@@ -13,7 +13,7 @@ import {renderWithMantine} from '../../../test/utils';
 import {AccessorialChargesDialog} from './AccessorialChargesDialog';
 import {accessorialChargesApi} from '../../../api/accessorialChargesApi';
 import {isAiEnabled} from '../../../utils/aiSettings';
-import {clearSessionContext, setSessionContext, SessionContextDto} from '../../../api/session';
+import {clearSessionContext, setSessionContext, type SessionContextDto} from '../../../api/session';
 import type {
     AccessorialChargeDto,
     AccessorialChargesDialogProps,

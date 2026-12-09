@@ -5,7 +5,7 @@
 
 import React from 'react';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
-import {AutoCompleteDialog, AutoCompleteDialogProps, Suggestion} from './AutoCompleteDialog';
+import {AutoCompleteDialog, type AutoCompleteDialogProps, type Suggestion} from './AutoCompleteDialog';
 import { createProps, renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

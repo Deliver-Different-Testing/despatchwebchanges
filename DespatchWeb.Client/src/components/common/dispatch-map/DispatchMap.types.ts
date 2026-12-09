@@ -79,7 +79,7 @@ export interface MapControlButtonsProps {
  * Internal job marker tracking
  */
 export interface JobMarkerData {
-    marker: any; // H.map.Marker
+    marker: H.map.Marker; // H.map.Marker
     jobId: number;
     type: AddressType;
     isCurrentJob: boolean;
@@ -89,7 +89,7 @@ export interface JobMarkerData {
  * Internal courier marker tracking
  */
 export interface CourierMarkerData {
-    marker: any; // H.map.Marker
+    marker: H.map.Marker; // H.map.Marker
     courierId: number;
     lat: number;
     lng: number;

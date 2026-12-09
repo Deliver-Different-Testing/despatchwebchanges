@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useMemo, useState} from 'react';
 import {PageFrame} from '../../components/layout/PageFrame';
 import {ErrorBoundary} from '../../components/common/error-boundary';
 import type {DateFilterData} from '../../components/common/date-filter-menu/DateFilterMenu';
@@ -79,15 +79,15 @@ export const NationwideScreen: React.FC<NationwideScreenProps> = ({deepLinkJobId
 
     const [views, setViews] = useState<DfrntPageViewModel[]>([]);
     const [viewsInitialized, setViewsInitialized] = useState(false);
+    const pushPersistedFilter = useEffectEvent((target: NonNullable<typeof bridge>) => target.updateFilters(dateFilter));
     useEffect(() => {
         if (!bridge) return;
         // The persisted filter is pushed once per bridge, as the route controller did on mount.
-        bridge.updateFilters(dateFilter);
+        pushPersistedFilter(bridge);
         return bridge.registerViewsListener(next => {
             setViews(next);
             setViewsInitialized(true);
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [bridge]);
 
     const {resetLayout} = useResetLayout({

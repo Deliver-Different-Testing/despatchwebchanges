@@ -29,7 +29,7 @@ import {AutoMateChatProvider} from './components/auto-mate-chat/AutoMateChatProv
 import {AutoMateChat} from './components/auto-mate-chat/AutoMateChat';
 import {ROUTES, resolveAlias, routePath, type RouteEntry} from './routes/routeTable';
 
-const lazyScreen = <K extends string>(load: () => Promise<Record<K, React.ComponentType<any>>>, name: K) =>
+const lazyScreen = <K extends string, P extends object>(load: () => Promise<Record<K, React.ComponentType<P>>>, name: K) =>
     React.lazy(() => trackPageLoad(async () => ({default: (await load())[name]})));
 
 const DispatchScreen = lazyScreen(() => import('./pages/dispatch/DispatchScreen'), 'DispatchScreen');
@@ -92,6 +92,7 @@ const routeObject = (route: RouteEntry): RouteObject => {
         return {path: route.path, element: <ErrorScreen errorType={route.state as ErrorType}/>};
     }
     const Page = PAGE_COMPONENTS[route.state];
+    if (!Page) return {path: route.path, element: <ErrorScreen errorType="notFound"/>};
     return {path: route.path, element: <GuardedRoute state={route.state}><Page/></GuardedRoute>};
 };
 

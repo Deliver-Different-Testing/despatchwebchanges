@@ -11,19 +11,19 @@ import isBetween from 'dayjs/plugin/isBetween';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import {
-    FlightCargoProcessing,
-    FlightCargoProcessingDto
+    type FlightCargoProcessing,
+    type FlightCargoProcessingDto
 } from '../components/dialogs/flight-agent-confirmation-dialog/types';
 import {parseDateFromApi} from '../utils/dateUtils';
 import type {Agent} from '../types/agent';
 import type {ApiError} from '../types';
 import type {ForwardAirJob} from '../types/forwardAir';
 import {
-    AddAgentRecoveryRequest,
-    AirlineSuggestion, AirportSuggestion, AssignFlightToJobRequest,
-    FlightSearchResponseDto, FlightSearchResult, FlightViewModel,
-    FlightViewModelDto, GetFlightOptionsParams, GetRecurringFlightOptionsParams, NationwideSuggestion,
-    RecoveryAgentJobViewModel, RemoveAgentRecoveryRequest, UpdateAgentRecoveryRequest
+    type AddAgentRecoveryRequest,
+    type AirlineSuggestion, type AirportSuggestion, type AssignFlightToJobRequest,
+    type FlightSearchResponseDto, type FlightSearchResult, type FlightViewModel,
+    type FlightViewModelDto, type GetFlightOptionsParams, type GetRecurringFlightOptionsParams, type NationwideSuggestion,
+    type RecoveryAgentJobViewModel, type RemoveAgentRecoveryRequest, type UpdateAgentRecoveryRequest
 } from "../types/nationwideJobs";
 
 // Extend dayjs with plugins so returned Dayjs objects have all required methods

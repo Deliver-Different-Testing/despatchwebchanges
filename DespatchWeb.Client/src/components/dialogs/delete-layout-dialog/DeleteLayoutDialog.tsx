@@ -12,7 +12,7 @@ import {Alert, Box, Text} from '@mantine/core';
 import {Trash2} from 'lucide-react';
 import {Icon} from '../../common/icon/Icon';
 import {dialogContentBg, DialogFooter, DialogHeader, DialogShell} from '../shared/mantine';
-import {DeleteLayoutDialogProps} from "./DeleteLayoutDialogProps";
+import {type DeleteLayoutDialogProps} from "./DeleteLayoutDialogProps";
 
 export const DeleteLayoutDialog: React.FC<DeleteLayoutDialogProps> = ({
     open,

@@ -1,6 +1,6 @@
 import type {ILayout} from '../types/interfaces/layout.interfaces';
 import {
-    LayoutStorageKeys,
+    type LayoutStorageKeys,
     loadLastActiveLayoutName,
     loadLayouts,
     renameLayoutInStorage,

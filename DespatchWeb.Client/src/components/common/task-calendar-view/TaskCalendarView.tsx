@@ -30,12 +30,12 @@ import weekday from 'dayjs/plugin/weekday';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import {
-    TaskCalendarViewProps,
-    ViewMode,
-    CalendarDay,
-    CalendarWeek,
+    type TaskCalendarViewProps,
+    type ViewMode,
+    type CalendarDay,
+    type CalendarWeek,
 } from './TaskCalendarView.interfaces';
-import {Task} from '../task-item/TaskItem.interfaces';
+import {type Task} from '../task-item/TaskItem.interfaces';
 import {taskErrorMessage} from '../../../utils/taskErrorMessage';
 
 dayjs.extend(isoWeek);
@@ -72,7 +72,7 @@ function getTasksForDate(tasks: Task[] | undefined, date: Dayjs): Task[] {
 
 function getTasksForTimeSlot(tasks: Task[] | undefined, date: Dayjs, timeSlot: string): Task[] {
     if (!tasks || !date) return [];
-    const [hours, minutes] = timeSlot.split(':').map(Number);
+    const [hours = 0, minutes = 0] = timeSlot.split(':').map(Number);
     const slotStart = date.hour(hours).minute(minutes);
     const slotEnd = slotStart.add(1, 'hour');
     return tasks.filter(task => {
@@ -96,7 +96,7 @@ function getTaskPriorityColor(task: Task): 'error.main' | 'warning.main' {
 }
 
 function formatTimeSlot(time: string): string {
-    const [hours] = time.split(':').map(Number);
+    const [hours = 0] = time.split(':').map(Number);
     return dayjs().hour(hours).minute(0).format('h A');
 }
 
@@ -127,8 +127,10 @@ export const TaskCalendarView: React.FC<TaskCalendarViewProps> = ({
     }
 
     const tasks = useMemo(
-        () => sourceTasks?.map(task =>
-            task.id in closedOverrides ? {...task, closed: closedOverrides[task.id].closed} : task),
+        () => sourceTasks?.map(task => {
+            const override = closedOverrides[task.id];
+            return override ? {...task, closed: override.closed} : task;
+        }),
         [sourceTasks, closedOverrides],
     );
 
@@ -348,13 +350,13 @@ export const TaskCalendarView: React.FC<TaskCalendarViewProps> = ({
         );
     };
 
-    const renderCalendarDay = (day: CalendarDay, index: number): React.ReactNode => {
+    const renderCalendarDay = (day: CalendarDay): React.ReactNode => {
         const dayIsSelected = isSelected(day.date);
         const isPast = isPastDate(day.date);
 
         return (
             <Box
-                key={index}
+                key={day.date.format('YYYY-MM-DD')}
                 onClick={() => handleSelectDate(day.date)}
                 className={classes.calendarDay}
                 mih={100}
@@ -481,9 +483,9 @@ export const TaskCalendarView: React.FC<TaskCalendarViewProps> = ({
 
             {/* Calendar Grid */}
             <Stack gap={8} style={{flex: 1}}>
-                {calendarWeeks.map((week, weekIndex) => (
-                    <Group key={weekIndex} gap={8} align="stretch" wrap="nowrap" style={{flex: 1}}>
-                        {week.days.map((day, dayIndex) => renderCalendarDay(day, dayIndex))}
+                {calendarWeeks.map((week) => (
+                    <Group key={week.weekNumber} gap={8} align="stretch" wrap="nowrap" style={{flex: 1}}>
+                        {week.days.map(renderCalendarDay)}
                     </Group>
                 ))}
             </Stack>
@@ -529,7 +531,7 @@ export const TaskCalendarView: React.FC<TaskCalendarViewProps> = ({
             <Group gap={0} align="stretch" wrap="nowrap" style={{flex: 1, overflowX: 'auto'}}>
                 {weekDays.map((day, index) => (
                     <Box
-                        key={index}
+                        key={day.format('YYYY-MM-DD')}
                         miw={160}
                         style={{
                             flex: 1,

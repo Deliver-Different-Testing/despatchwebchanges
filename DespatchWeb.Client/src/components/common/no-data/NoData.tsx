@@ -9,7 +9,7 @@ import React from 'react';
 import {Button, Stack, Text, Title} from '@mantine/core';
 import {Info} from 'lucide-react';
 import {Icon} from '../icon/Icon';
-import {NoDataProps} from "./types";
+import {type NoDataProps} from "./types";
 import classes from './NoData.module.css';
 
 /**

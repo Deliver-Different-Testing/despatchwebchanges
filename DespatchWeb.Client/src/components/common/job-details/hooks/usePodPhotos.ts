@@ -32,30 +32,32 @@ const PICKED_UP_OR_LATER = new Set<number>([
     JobStatus.Undeliverable,
 ]);
 
+interface PhotoContext {
+    timestampSource?: IJob['completedTime'];
+    courierName?: string;
+    lat?: number;
+    lng?: number;
+}
+
 function processPhotoData(
     photosData: Array<{ data?: string; contentType?: string; fileName?: string; s3Key?: string }>,
-    job: IJob,
-    isDelivery: boolean
+    context: PhotoContext
 ): PodPhoto[] {
     if (!photosData?.length) return [];
 
     return photosData
         .map((photoData): PodPhoto | null => {
             try {
-                const tsSource = isDelivery ? job.completedTime : (job.puTime ?? job.completedTime);
+                const tsSource = context.timestampSource;
                 return {
                     url: photoData.data ? `data:image/png;base64,${photoData.data}` : '',
                     timestamp: tsSource
                         ? formatLongDateTime(tsSource as Dayjs)
                         : undefined,
-                    uploadedBy: job.courierData?.courierName ?? 'Unknown',
+                    uploadedBy: context.courierName ?? 'Unknown',
                     coordinates: {
-                        lat: isDelivery
-                            ? (job.deliveryAddress?.latitude ?? 0)
-                            : (job.pickupAddress?.latitude ?? 0),
-                        lng: isDelivery
-                            ? (job.deliveryAddress?.longitude ?? 0)
-                            : (job.pickupAddress?.longitude ?? 0),
+                        lat: context.lat ?? 0,
+                        lng: context.lng ?? 0,
                     },
                     contentType: photoData.contentType,
                     fileName: photoData.fileName,
@@ -105,26 +107,27 @@ export function usePodPhotos({job, isRecurringJob}: UsePodPhotosOptions) {
         staleTime: 60 * 1000,
     });
 
-    // Depend on specific job fields used by processPhotoData, not the whole job object
-    // (job reference changes on every React Query refetch even when data is identical)
-    const completedTimeVal = job?.completedTime;
+    // Primitive inputs, not the whole job: its reference changes on every React Query refetch.
     const courierName = job?.courierData?.courierName;
+    const puTime = job?.puTime;
     const deliveryLat = job?.deliveryAddress?.latitude;
     const deliveryLng = job?.deliveryAddress?.longitude;
     const pickupLat = job?.pickupAddress?.latitude;
     const pickupLng = job?.pickupAddress?.longitude;
 
-    const deliveryPhotos = useMemo(() => {
-        if (!deliveryQuery.data || !job) return [];
-        return processPhotoData(deliveryQuery.data, job, true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deliveryQuery.data, completedTimeVal, courierName, deliveryLat, deliveryLng]);
+    const deliveryPhotos = useMemo(
+        () => deliveryQuery.data
+            ? processPhotoData(deliveryQuery.data, {timestampSource: completedTime, courierName, lat: deliveryLat, lng: deliveryLng})
+            : [],
+        [deliveryQuery.data, completedTime, courierName, deliveryLat, deliveryLng],
+    );
 
-    const pickupPhotos = useMemo(() => {
-        if (!pickupQuery.data || !job) return [];
-        return processPhotoData(pickupQuery.data, job, false);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pickupQuery.data, completedTimeVal, courierName, pickupLat, pickupLng]);
+    const pickupPhotos = useMemo(
+        () => pickupQuery.data
+            ? processPhotoData(pickupQuery.data, {timestampSource: puTime ?? completedTime, courierName, lat: pickupLat, lng: pickupLng})
+            : [],
+        [pickupQuery.data, puTime, completedTime, courierName, pickupLat, pickupLng],
+    );
 
     const imageOnlyDeliveryPhotos = useMemo(
         () => deliveryPhotos.filter(isImageFile),

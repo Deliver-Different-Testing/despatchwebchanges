@@ -9,9 +9,9 @@ import {renderHook, waitFor} from '@testing-library/react';
 import {useRecurringJobsList, useSpeedList} from './useRecurringJobsApi';
 import {recurringJobsApi} from '../api/recurringJobsApi';
 import {
-    PaginatedRecurringJobsResponse,
-    RecurringJobQuery,
-    SpeedOption,
+    type PaginatedRecurringJobsResponse,
+    type RecurringJobQuery,
+    type SpeedOption,
 } from '../types';
 import {createQueryWrapper} from '../test/utils';
 

@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {getContactId} from '../../api/session';
 import {Box, Button, Card, Group, Stack, Tabs, Text} from '@mantine/core';
 import {useFleetOptions} from '../../hooks/useDriverManagementApi';
-import {DriverManagementPageProps} from '../../types';
+import {type DriverManagementPageProps} from '../../types';
 import {DriverDetailsTab} from './components/DriverDetailsTab';
 import {TodayActiveTab} from './components/TodayActiveTab';
 import {DriverComplianceTab} from './components/DriverComplianceTab';

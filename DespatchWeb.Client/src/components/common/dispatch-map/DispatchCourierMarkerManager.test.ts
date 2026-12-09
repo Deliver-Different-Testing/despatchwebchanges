@@ -106,7 +106,7 @@ describe('DispatchCourierMarkerManager', () => {
         mapElement = document.createElement('div');
         mockMap = createMockMap();
         mockUI = createMockUI();
-        manager = new DispatchCourierMarkerManager(mockMap, mockUI);
+        manager = new DispatchCourierMarkerManager(mockMap as unknown as H.Map, mockUI);
     });
 
     afterEach(() => {

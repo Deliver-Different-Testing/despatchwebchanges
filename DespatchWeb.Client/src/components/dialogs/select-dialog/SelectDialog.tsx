@@ -11,7 +11,7 @@ import { ListChecks, TriangleAlert } from 'lucide-react';
 import { Icon } from '../../common/icon/Icon';
 import { DialogShell, DialogHeader, DialogFooter, dialogContentBg } from '../shared/mantine';
 
-import { SelectDialogProps, SelectDialogResult, SelectDialogItem } from './types';
+import { type SelectDialogProps, type SelectDialogResult, type SelectDialogItem } from './types';
 import {errorMessageOf} from '../../../utils/errorMessage';
 
 export const SelectDialog: React.FC<SelectDialogProps> = ({

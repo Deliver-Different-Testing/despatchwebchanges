@@ -1,6 +1,4 @@
 using DespatchWeb.EntityClasses;
-using DespatchWeb.Interfaces;
-using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 

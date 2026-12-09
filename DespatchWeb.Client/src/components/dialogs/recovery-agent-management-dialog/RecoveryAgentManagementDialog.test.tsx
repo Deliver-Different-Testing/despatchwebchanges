@@ -4,7 +4,7 @@
 
 import React from 'react';
 import {act, screen, waitFor} from '@testing-library/react';
-import {RecoveryAgentManagementDialog, RecoveryAgentManagementDialogProps} from './RecoveryAgentManagementDialog';
+import {RecoveryAgentManagementDialog, type RecoveryAgentManagementDialogProps} from './RecoveryAgentManagementDialog';
 import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 import type {Suggestion} from '../../../types/job';

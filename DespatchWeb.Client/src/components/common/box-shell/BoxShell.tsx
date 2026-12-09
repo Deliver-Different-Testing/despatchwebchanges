@@ -2,7 +2,7 @@ import React, {Fragment, useCallback, useRef, useState} from 'react';
 import {ActionIcon, Badge, Box, Button, Group, Text} from '@mantine/core';
 import {Check, Columns3, Minus, Plus} from 'lucide-react';
 import {Group as PanelGroup, Panel, Separator as PanelResizeHandle} from 'react-resizable-panels';
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {MAX_COLUMNS, MIN_COLUMNS, parsePercent} from './columnLayout';
 import {Icon} from '../icon/Icon';
 import {BoxHeader} from './BoxHeader';

@@ -7,7 +7,7 @@ import React from 'react';
 import {renderHook, waitFor} from '@testing-library/react';
 import {useCourierSearch, useTimeZoneOptions} from './useCourierApi';
 import {courierApi} from '../api/courierApi';
-import {CourierSuggestion, TimeZoneOption} from '../types';
+import {type CourierSuggestion, type TimeZoneOption} from '../types';
 import {createQueryWrapper} from '../test/utils';
 
 // Mock the courierApi

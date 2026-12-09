@@ -9,7 +9,7 @@ import type {Mock} from 'vitest';
 import React from 'react';
 import {act, screen, waitFor, within} from '@testing-library/react';
 import {notifications} from '@mantine/notifications';
-import {JobChangeRequestDialog, JobChangeRequestDialogProps} from './JobChangeRequestDialog';
+import {JobChangeRequestDialog, type JobChangeRequestDialogProps} from './JobChangeRequestDialog';
 import {renderWithMantine as renderWithTheme} from '../../../test/utils';
 import {setupUser} from '../../../test/utils/setupUser';
 import {jobChangeRequestApi} from '../../../api/jobChangeRequestApi';

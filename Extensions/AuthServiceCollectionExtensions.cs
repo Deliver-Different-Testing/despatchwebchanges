@@ -1,3 +1,4 @@
+#nullable enable
 using DeliverDifferent.AgentAccess;
 using DeliverDifferent.AgentAccess.Export;
 using DespatchWeb.Helpers;
@@ -26,7 +27,7 @@ public static class AuthServiceCollectionExtensions
         return new AgentAccessOptions
         {
             AppName = "DespatchWeb",
-            HubAuthority = hubUrl!,
+            HubAuthority = hubUrl,
             HubApiKey = configuration["PartnerDirectoryApiKey"] ?? string.Empty,
             SqlCredentials = configuration["SQLCredentials"] ?? string.Empty
         };

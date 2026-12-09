@@ -7,7 +7,7 @@ import {fireEvent, screen, waitFor} from '@testing-library/react';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import {DateFilterData, DateFilterMenu} from './DateFilterMenu';
+import {type DateFilterData, DateFilterMenu} from './DateFilterMenu';
 import {renderWithMantine} from '../../../test/utils';
 import {getInputDateFormat} from '../../../utils/dateUtils';
 import {loadDateFilterFrom} from '../../../utils/dateFilterStorage';

@@ -12,8 +12,8 @@ import weekday from 'dayjs/plugin/weekday';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import {TaskCalendarView} from './TaskCalendarView';
-import {TaskCalendarViewProps, TasksServiceInterface} from './TaskCalendarView.interfaces';
-import {Task} from '../task-item/TaskItem.interfaces';
+import {type TaskCalendarViewProps, type TasksServiceInterface} from './TaskCalendarView.interfaces';
+import {type Task} from '../task-item/TaskItem.interfaces';
 import { suppressConsoleError } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

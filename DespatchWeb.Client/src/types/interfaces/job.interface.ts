@@ -2,7 +2,7 @@ import {JobStatus} from "../enums/job-status.enum";
 import {DaysOfWeek} from "../enums/days-of-week.enum";
 import {Frequency} from "../enums/frequency.enum";
 import {HolidayDeliveryOptions} from "../enums/holiday-delivery-options.enum";
-import {IFlightSegment, IFlightSegmentDto} from "./nationwideFlight.interfaces";
+import {type IFlightSegment, type IFlightSegmentDto} from "./nationwideFlight.interfaces";
 import {Dayjs} from "dayjs";
 
 export interface IJobGroupDto {
@@ -284,10 +284,6 @@ export interface IJobDto extends IJobCommon {
     deliveryArrivalTime?: string;
 }
 
-interface UpdateJobPackagesBase {
-    parcels: IParcelDimensions[];
-}
-
 export interface IParcelDimensions {
     itemId?: number;
     itemName: string;
@@ -470,8 +466,36 @@ export interface InternalStatus extends ISuggestion {
     defaultMins: number | null;
 }
 
+/** Routing, job-property and flag fields shared by every dispatch row shape; only the suggestion type differs. */
+export interface IDispatchJobRoutingFields<TSuggestion> {
+    // Routing data
+    direct?: boolean;
+    speed?: string;
+    notify?: string;
+    vehicle?: TSuggestion;
+
+    // Job properties
+    client?: string;
+    clientId?: number;
+    clientName?: string;
+    refA?: string;
+    jobType?: number;
+    minutes?: number;
+    pickupTime?: number;
+    alertLatePickup?: number;
+    deliveryTime?: number;
+    alertLateDelivery?: number;
+    // Late call fields
+    lp?: number;
+    ld?: number;
+
+    // Job flags
+    locked?: boolean;
+    isPartnerJob?: boolean;
+}
+
 /** Dispatch row fields whose wire and client shapes are identical; IDispatchJob and IDispatchJobDto add the ones that differ. */
-interface IDispatchJobCommon {
+interface IDispatchJobCommon extends IDispatchJobRoutingFields<ISuggestion> {
     // Core identifiers
     selected?: boolean;
     /** Job search: an exact job-number match dated outside the searched window. */
@@ -514,31 +538,6 @@ interface IDispatchJobCommon {
     pickupContact?: string;
     deliveryContact?: string;
 
-    // Routing data
-    direct?: boolean;
-    speed?: string;
-    notify?: string;
-    vehicle?: ISuggestion;
-
-    // Job properties
-    client?: string;
-    clientId?: number;
-    clientName?: string;
-    refA?: string;
-
-    jobType?: number;
-    minutes?: number;
-    pickupTime?: number;
-    alertLatePickup?: number;
-    deliveryTime?: number;
-    alertLateDelivery?: number;
-    // Late call fields
-    lp?: number;
-    ld?: number;
-
-    // Job flags
-    locked?: boolean;
-    isPartnerJob?: boolean;
     /**
      * IntMgrPartnerPairing.Id that this job belongs to. Sent on JobChangeRequest
      * payloads so the backend can disambiguate when a tenant has multiple active

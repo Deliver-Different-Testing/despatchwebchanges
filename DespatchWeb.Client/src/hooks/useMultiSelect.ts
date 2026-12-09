@@ -51,8 +51,8 @@ export function useMultiSelect(orderedIds: number[]): UseMultiSelectReturn {
                 if (lastIdx !== -1 && currIdx !== -1) {
                     const start = Math.min(lastIdx, currIdx);
                     const end = Math.max(lastIdx, currIdx);
-                    for (let i = start; i <= end; i++) {
-                        next.add(orderedIds[i]);
+                    for (const id of orderedIds.slice(start, end + 1)) {
+                        next.add(id);
                     }
                 }
             } else if (isCtrlOrCmd) {

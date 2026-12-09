@@ -1,7 +1,7 @@
 import React from 'react';
 import {ComposeEmailDialog} from './ComposeEmailDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
-import {DriverEmail, GroupEmailData} from '../../../types';
+import {type DriverEmail, type GroupEmailData} from '../../../types';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 
 const host = createDialogHost<{selectedCouriers: DriverEmail[]}, GroupEmailData | null>({

@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { screen, within } from '@testing-library/react';
-import { AgentInfoDialog, AgentInfo, AirportViewModel } from './AgentInfoDialog';
+import { AgentInfoDialog, type AgentInfo, type AirportViewModel } from './AgentInfoDialog';
 import { createProps, renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

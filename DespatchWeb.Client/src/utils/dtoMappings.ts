@@ -1,11 +1,13 @@
-﻿import {IFlightViewModel, IFlightViewModelDto} from "../types/interfaces/nationwideFlight.interfaces";
+﻿import type {IFlightViewModel, IFlightViewModelDto} from "../types/interfaces/nationwideFlight.interfaces";
 import {
-    IDispatchJob,
-    IDispatchJobDto,
-    IJob,
-    IJobDto,
-    IJobGroup,
-    IJobGroupDto
+    type IDispatchJob,
+    type IDispatchJobDto,
+    type IJob,
+    type IJobDto,
+    type IJobGroup,
+    type IJobGroupDto,
+    type IAssignedFlight,
+    type IAssignedFlightDto
 } from "../types/interfaces/job.interface";
 import {
     formatDateFromApi, formatInfoLogDateTimeString,
@@ -17,9 +19,31 @@ import {
     getTimezoneAbbreviation
 } from "./dateUtils";
 import {
-    IDeliveryJourney,
-    IDeliveryJourneyDto
+    type IDeliveryJourney,
+    type IDeliveryJourneyDto
 } from "../components/common/task-history/TaskHistory.interfaces";
+
+function transformAssignedFlightDTO(flight: IAssignedFlightDto | undefined, isUsCustomer?: boolean): IAssignedFlight | undefined {
+    if (!flight) return undefined;
+    return {
+        ...flight,
+        expectedArrival: flight.expectedArrival ? formatDateFromApi(flight.expectedArrival) : undefined,
+        expectedDeparture: flight.expectedDeparture ? formatDateFromApi(flight.expectedDeparture) : undefined,
+        flightSegments: flight.flightSegments?.map(segment => {
+            const segDepartureTime = formatDateFromApi(segment.departureTime);
+            const segArrivalTime = formatDateFromApi(segment.arrivalTime);
+            return {
+                ...segment,
+                departureTime: segDepartureTime,
+                arrivalTime: segArrivalTime,
+                _departureTimeStr: formatLongDateTime(segDepartureTime, isUsCustomer),
+                _arrivalTimeStr: formatLongDateTime(segArrivalTime, isUsCustomer),
+                _arrivalTimeZoneStr: getTimezoneAbbreviation(segment.arrivalAirportTimeZone, segArrivalTime),
+                _departureTimeZoneStr: getTimezoneAbbreviation(segment.departureAirportTimeZone, segDepartureTime),
+            };
+        }) ?? []
+    };
+}
 
 export function transformJobGroupDTO(dto: IJobGroupDto, isUsCustomer: boolean): IJobGroup {
     return {
@@ -68,24 +92,7 @@ function transformJobDTO(dto: IJobDto, isUsCustomer: boolean): IJob {
         lastDone,
         stopDate,
         restartDate,
-        assignedFlight: dto.assignedFlight ? {
-            ...dto.assignedFlight,
-            expectedArrival: dto.assignedFlight.expectedArrival ? formatDateFromApi(dto.assignedFlight.expectedArrival) : undefined,
-            expectedDeparture: dto.assignedFlight.expectedDeparture ? formatDateFromApi(dto.assignedFlight.expectedDeparture) : undefined,
-            flightSegments: dto.assignedFlight.flightSegments?.map(segment => {
-                const segDepartureTime = formatDateFromApi(segment.departureTime);
-                const segArrivalTime = formatDateFromApi(segment.arrivalTime);
-                return {
-                    ...segment,
-                    departureTime: segDepartureTime,
-                    arrivalTime: segArrivalTime,
-                    _departureTimeStr: formatLongDateTime(segDepartureTime, isUsCustomer),
-                    _arrivalTimeStr: formatLongDateTime(segArrivalTime, isUsCustomer),
-                    _arrivalTimeZoneStr: getTimezoneAbbreviation(segment.arrivalAirportTimeZone, segArrivalTime),
-                    _departureTimeZoneStr: getTimezoneAbbreviation(segment.departureAirportTimeZone, segDepartureTime),
-                };
-            }) ?? []
-        } : undefined,
+        assignedFlight: transformAssignedFlightDTO(dto.assignedFlight, isUsCustomer),
 
         pickupArrivalTime,
         deliveryArrivalTime,
@@ -148,24 +155,7 @@ export function transformDispatchJobDTO(dto: IDispatchJobDto): IDispatchJob {
         _pickUpTimeZoneStr: dto.pickUpTimeZone ? getTimezoneAbbreviation(dto.pickUpTimeZone.text, booked) : undefined,
         _deliveryTimeZoneStr: dto.deliveryTimeZone ? getTimezoneAbbreviation(dto.deliveryTimeZone.text, booked) : undefined,
         // Transform assignedFlight with helper fields for display
-        assignedFlight: dto.assignedFlight ? {
-            ...dto.assignedFlight,
-            expectedArrival: dto.assignedFlight.expectedArrival ? formatDateFromApi(dto.assignedFlight.expectedArrival) : undefined,
-            expectedDeparture: dto.assignedFlight.expectedDeparture ? formatDateFromApi(dto.assignedFlight.expectedDeparture) : undefined,
-            flightSegments: dto.assignedFlight.flightSegments?.map(segment => {
-                const segDepartureTime = formatDateFromApi(segment.departureTime);
-                const segArrivalTime = formatDateFromApi(segment.arrivalTime);
-                return {
-                    ...segment,
-                    departureTime: segDepartureTime,
-                    arrivalTime: segArrivalTime,
-                    _departureTimeStr: formatLongDateTime(segDepartureTime),
-                    _arrivalTimeStr: formatLongDateTime(segArrivalTime),
-                    _arrivalTimeZoneStr: getTimezoneAbbreviation(segment.arrivalAirportTimeZone, segArrivalTime),
-                    _departureTimeZoneStr: getTimezoneAbbreviation(segment.departureAirportTimeZone, segDepartureTime),
-                };
-            }) ?? []
-        } : undefined,
+        assignedFlight: transformAssignedFlightDTO(dto.assignedFlight),
         // Map backend children to _groupChildren for the UI
         children: children,
         _groupChildren: children,

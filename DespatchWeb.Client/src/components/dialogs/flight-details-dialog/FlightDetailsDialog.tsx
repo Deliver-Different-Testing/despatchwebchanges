@@ -16,7 +16,7 @@ import {
     DialogShell,
     dialogSize,
 } from '../shared/mantine';
-import { FlightDetailsDialogProps, FlightSegmentData, FlightData } from './types';
+import { type FlightDetailsDialogProps, type FlightSegmentData, type FlightData } from './types';
 import {FORWARD_AIR_CARRIER_CODE, isForwardAirCarrier} from '../../../constants/forwardAir';
 import { FlightSummaryCard } from './FlightSummaryCard';
 import { FlightDetailsCard } from './FlightDetailsCard';
@@ -66,8 +66,8 @@ function parseDurationToMinutes(durationStr: string): number {
     const matches = durationStr.match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)/);
     if (matches) {
         const days = matches[1] ? parseInt(matches[1], 10) : 0;
-        const hours = parseInt(matches[2], 10);
-        const mins = parseInt(matches[3], 10);
+        const hours = parseInt(matches[2] ?? '0', 10);
+        const mins = parseInt(matches[3] ?? '0', 10);
         return days * 24 * 60 + hours * 60 + mins;
     }
     return 0;

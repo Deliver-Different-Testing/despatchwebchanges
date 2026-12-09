@@ -1,4 +1,4 @@
-import {ISuggestion} from "../types/interfaces/job.interface";
+import {type ISuggestion} from "../types/interfaces/job.interface";
 
 function countSubJobs(jobNumber: string, relatedJobs: ISuggestion[]): number {
     if (!relatedJobs || relatedJobs.length === 0) {

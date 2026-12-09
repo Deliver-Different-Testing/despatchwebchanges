@@ -5,7 +5,7 @@
  * implementation. Extracted from `NationwideControl.calculateMapBounds` (1145).
  */
 
-import {IDispatchJob} from '../../../types/interfaces/job.interface';
+import {type IDispatchJob} from '../../../types/interfaces/job.interface';
 
 /** Speed id that marks a job as air freight; drives the map's `flight` flag. */
 export const FLIGHT_SPEED_ID = 415;
