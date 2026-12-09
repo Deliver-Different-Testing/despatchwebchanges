@@ -145,6 +145,12 @@ public interface IJobCommandRepository
     /// </summary>
     Task<CourierClaimOutcome> ClaimJobForCourierAsync(int jobId, int courierId, int staffId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Moves a forward-dated job the courier holds to the tenant's today: the date changes and the ready and deliver-by times
+    /// keep their time of day. Nothing is ever moved backwards or set to now.
+    /// </summary>
+    Task<CourierMoveOutcome> MoveJobToTodayForCourierAsync(int jobId, int courierId, int staffId, CancellationToken cancellationToken = default);
+
     Task<CreateMinimalTucJobResponse> CreateMinimalTucJobAsync(CreateMinimalTucJobInputModel data,
         CancellationToken cancellationToken = default);
 }

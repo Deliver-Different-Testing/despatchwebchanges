@@ -57,6 +57,68 @@ public partial class JobRepository
         });
     }
 
+    public async Task<CourierMoveOutcome> MoveJobToTodayForCourierAsync(int jobId, int courierId, int staffId,
+        CancellationToken cancellationToken = default)
+    {
+        var context = Context;
+        if (!await context.TucStaffs.AnyAsync(s => s.UcstId == staffId && s.UcstActive, cancellationToken))
+        {
+            return CourierMoveOutcome.InvalidStaff;
+        }
+
+        if (!await context.TucCouriers.AnyAsync(c => c.UccrId == courierId && c.Active, cancellationToken))
+        {
+            return CourierMoveOutcome.InvalidCourier;
+        }
+
+        var job = await context.TucJobs
+            .Where(j => j.UcjbId == jobId)
+            .Select(j => new { j.UcjbDate, j.UcjbCourierId, j.UcjbVoid, j.UcjbJobDone, j.UcjbComplTime, j.UcjbStatus })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (job is null)
+        {
+            return CourierMoveOutcome.NotFound;
+        }
+
+        var today = _clock.TenantToday;
+        var held = job.UcjbCourierId == courierId && !job.UcjbVoid && !job.UcjbJobDone && job.UcjbComplTime == null
+                   && !(job.UcjbStatus is { } status && FinishedStatuses.Contains(status));
+        if (!held)
+        {
+            return CourierMoveOutcome.Unavailable;
+        }
+
+        var originalDate = job.UcjbDate;
+        if (originalDate.Date == today)
+        {
+            return CourierMoveOutcome.AlreadyToday;
+        }
+
+        if (originalDate.Date < today)
+        {
+            return CourierMoveOutcome.Unavailable;
+        }
+
+        // Pickup and deliver-by are full date-times, so they move by the same whole days as the date and keep their time of day.
+        var shiftDays = (today - originalDate.Date).Days;
+        var moved = await context.TucJobs
+            .Where(j => j.UcjbId == jobId
+                        && j.UcjbDate == originalDate
+                        && j.UcjbCourierId == courierId
+                        && !j.UcjbVoid
+                        && !j.UcjbJobDone
+                        && j.UcjbComplTime == null
+                        && (j.UcjbStatus == null || !FinishedStatuses.Contains(j.UcjbStatus.Value)))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(j => j.UcjbDate, today)
+                .SetProperty(j => j.PickUpTime, j => j.PickUpTime == null ? (DateTime?)null : j.PickUpTime.Value.AddDays(shiftDays))
+                .SetProperty(j => j.DeliverByTime, j => j.DeliverByTime == null ? (DateTime?)null : j.DeliverByTime.Value.AddDays(shiftDays)),
+                cancellationToken);
+
+        return moved == 0 ? CourierMoveOutcome.Unavailable : CourierMoveOutcome.Moved;
+    }
+
     // The decision was made by the conditional UPDATE; these reads only choose the answer, so they take no lock.
     private static async Task<CourierClaimOutcome> ClassifyLostClaimAsync(DespatchContext context, int jobId,
         int courierId, int staffId, CancellationToken cancellationToken)
