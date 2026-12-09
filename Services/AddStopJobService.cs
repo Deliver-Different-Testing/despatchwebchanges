@@ -129,6 +129,8 @@ public sealed class AddStopJobService(
             // Pricing Breakdown
             foreach (var line in CreatePricingBreakdown(newStopJob.UcjbId, stopCharge))
             {
+                line.PricingBreakdownTypeId =
+                    await commandRepository.ResolvePricingBreakdownTypeIdAsync(line.ChargeName, false);
                 await commandRepository.AddEntityAsync(line);
             }
 

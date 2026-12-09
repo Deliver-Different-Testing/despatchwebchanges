@@ -91,7 +91,7 @@ public class PricingBreakdownAllocationService : IPricingBreakdownAllocationServ
                 ? PricingBreakdownAllocationCalculator.DistributeAmount(item.CostAmount.Value, fractions)
                 : null;
 
-            var isFuel = PriceLineClassifier.Classify(item.ChargeName ?? string.Empty) == PriceLineClassifier.Bucket.Fuel;
+            var isFuel = PriceLineClassifier.IsFuel(item.PricingBreakdownTypeId, item.ChargeName ?? string.Empty);
 
             for (var i = 0; i < legIds.Count; i++)
             {
@@ -230,7 +230,7 @@ public class PricingBreakdownAllocationService : IPricingBreakdownAllocationServ
                 ? PricingBreakdownAllocationCalculator.DistributeAmount(item.CostAmount.Value, fractions)
                 : null;
 
-            var isFuel = PriceLineClassifier.Classify(item.ChargeName ?? string.Empty) == PriceLineClassifier.Bucket.Fuel;
+            var isFuel = PriceLineClassifier.IsFuel(item.PricingBreakdownTypeId, item.ChargeName ?? string.Empty);
 
             for (var i = 0; i < legIds.Count; i++)
             {

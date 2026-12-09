@@ -347,7 +347,8 @@ public partial class JobRepository(
                         ChargeAmount = jobFromDb.UcjbAmount ?? 0,
                         Total = null,
                         Included = null,
-                        Charged = null
+                        Charged = null,
+                        PricingBreakdownTypeId = PricingBreakdownTypes.Manual
                     };
 
                     await Context.PricingBreakdowns.AddAsync(newBreakdown);
@@ -386,6 +387,7 @@ public partial class JobRepository(
                         PrebookJobId = null,
                         ChargeName = "Manually Rated",
                         ChargeAmount = jobFromArchive.UcjbAmount ?? 0,
+                        PricingBreakdownTypeId = PricingBreakdownTypes.Manual,
                         Total = null,
                         Included = null,
                         Charged = null
@@ -1023,7 +1025,9 @@ public partial class JobRepository(
                     .SetProperty(p => p.Total, 0)
                     .SetProperty(p => p.Included, 0)
                     .SetProperty(p => p.Charged, 0)
-                    .SetProperty(p => p.CostAmount, 0));
+                    .SetProperty(p => p.CostAmount, 0)
+                    .SetProperty(p => p.CostSource, (string?)null)
+                    .SetProperty(p => p.CostSetAtUtc, (DateTime?)null));
 
             var linkedBulkJobIds = await Context.TblBulkJobs
                 .Where(b => ((b.JobId.HasValue && jobsToVoid.Contains(b.JobId.Value))
@@ -1137,7 +1141,9 @@ public partial class JobRepository(
                     .SetProperty(p => p.Total, 0)
                     .SetProperty(p => p.Included, 0)
                     .SetProperty(p => p.Charged, 0)
-                    .SetProperty(p => p.CostAmount, 0));
+                    .SetProperty(p => p.CostAmount, 0)
+                    .SetProperty(p => p.CostSource, (string?)null)
+                    .SetProperty(p => p.CostSetAtUtc, (DateTime?)null));
 
 
             await SaveNoteToMultipleArchivedJobsAsync(jobsToVoid, data.VoidReason);
@@ -1288,7 +1294,10 @@ public partial class JobRepository(
                     ChargeAmount = viewModel.Amount,
                     ChargeName = viewModel.Name,
                     JobId = effectiveJobId,
-                    CostAmount = viewModel.CostAmount
+                    CostAmount = viewModel.CostAmount,
+                    PricingBreakdownTypeId = await PricingBreakdownTypes.ResolveAsync(Context, viewModel.Name, false),
+                    CostSource = viewModel.CostAmount.GetValueOrDefault() != 0m ? PricingBreakdownCostSources.Manual : null,
+                    CostSetAtUtc = viewModel.CostAmount.GetValueOrDefault() != 0m ? DateTime.UtcNow : null
                 };
 
                 await Context.PricingBreakdownArchives.AddAsync(archiveItem);
@@ -1316,7 +1325,10 @@ public partial class JobRepository(
                 JobId = !isPrebook ? effectiveJobId : null,
                 PrebookJobId = isPrebook ? effectiveJobId : null,
                 CostAmount = viewModel.CostAmount,
-                ChildJobId = !isPrebook && viewModel.ChildJobId == effectiveJobId ? null : viewModel.ChildJobId
+                ChildJobId = !isPrebook && viewModel.ChildJobId == effectiveJobId ? null : viewModel.ChildJobId,
+                PricingBreakdownTypeId = await PricingBreakdownTypes.ResolveAsync(Context, viewModel.Name, false),
+                CostSource = viewModel.CostAmount.GetValueOrDefault() != 0m ? PricingBreakdownCostSources.Manual : null,
+                CostSetAtUtc = viewModel.CostAmount.GetValueOrDefault() != 0m ? DateTime.UtcNow : null
             };
 
             switch (isPrebook)
@@ -1408,21 +1420,42 @@ public partial class JobRepository(
                 $"Job {targetJobId} is a split child — pricing is managed on its parent job.");
         }
 
+        // A renamed free-text line is re-typed from its new name (accessorial lines keep theirs). A changed cost is a
+        // manual cost, so it survives a reprice (CostSource); an unchanged cost keeps whatever source it already had.
+        var nowUtc = DateTime.UtcNow;
+        var cost = Math.Round(viewModel.CostAmount ?? 0m, 4); // column is decimal(18,4): compare like with like
+        int? retypedTo;
         int rowsAffected;
         if (isArchived)
         {
+            var existing = await ArchivedBreakdownsOfJob(viewModel.ChargeId, viewModel.JobId)
+                .Select(p => new { p.ChargeName, p.IsAccessorial }).FirstOrDefaultAsync();
+            retypedTo = existing is { IsAccessorial: false } && existing.ChargeName != viewModel.Name
+                ? await PricingBreakdownTypes.ResolveAsync(Context, viewModel.Name, false)
+                : null;
             rowsAffected = await ArchivedBreakdownsOfJob(viewModel.ChargeId, viewModel.JobId)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(p => p.ChargeAmount, viewModel.Amount)
                     .SetProperty(p => p.ChargeName, viewModel.Name)
+                    .SetProperty(p => p.PricingBreakdownTypeId, p => retypedTo ?? p.PricingBreakdownTypeId)
+                    .SetProperty(p => p.CostSource, p => (p.CostAmount ?? 0m) != cost ? PricingBreakdownCostSources.Manual : p.CostSource)
+                    .SetProperty(p => p.CostSetAtUtc, p => (p.CostAmount ?? 0m) != cost ? nowUtc : p.CostSetAtUtc)
                     .SetProperty(p => p.CostAmount, viewModel.CostAmount));
         }
         else
         {
+            var existing = await BreakdownsOfJob(viewModel.ChargeId, viewModel.JobId, viewModel.PrebookJobId)
+                .Select(p => new { p.ChargeName, p.IsAccessorial }).FirstOrDefaultAsync();
+            retypedTo = existing is { IsAccessorial: false } && existing.ChargeName != viewModel.Name
+                ? await PricingBreakdownTypes.ResolveAsync(Context, viewModel.Name, false)
+                : null;
             rowsAffected = await BreakdownsOfJob(viewModel.ChargeId, viewModel.JobId, viewModel.PrebookJobId)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(p => p.ChargeAmount, viewModel.Amount)
                     .SetProperty(p => p.ChargeName, viewModel.Name)
+                    .SetProperty(p => p.PricingBreakdownTypeId, p => retypedTo ?? p.PricingBreakdownTypeId)
+                    .SetProperty(p => p.CostSource, p => (p.CostAmount ?? 0m) != cost ? PricingBreakdownCostSources.Manual : p.CostSource)
+                    .SetProperty(p => p.CostSetAtUtc, p => (p.CostAmount ?? 0m) != cost ? nowUtc : p.CostSetAtUtc)
                     .SetProperty(p => p.CostAmount, viewModel.CostAmount));
         }
 

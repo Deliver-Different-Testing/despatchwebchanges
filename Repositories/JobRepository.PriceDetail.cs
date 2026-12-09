@@ -255,6 +255,7 @@ public partial class JobRepository
             {
                 JobId = p.JobId!.Value,
                 ChildJobId = p.ChildJobId,
+                PricingBreakdownTypeId = p.PricingBreakdownTypeId,
                 ChargeName = p.ChargeName ?? string.Empty,
                 ChargeAmount = p.ChargeAmount,
                 CourierPay = p.CostAmount
@@ -266,6 +267,7 @@ public partial class JobRepository
             .Select(p => new PriceDetailLineRow
             {
                 JobId = p.JobId!.Value,
+                PricingBreakdownTypeId = p.PricingBreakdownTypeId,
                 ChargeName = p.ChargeName ?? string.Empty,
                 ChargeAmount = p.ChargeAmount,
                 CourierPay = p.CostAmount
@@ -370,7 +372,8 @@ public partial class JobRepository
             .Where(p => p.JobId != null && chunk.Contains(p.JobId.Value))
             .Select(p => new PriceDetailLineRow
             {
-                JobId = p.JobId!.Value, ChargeName = p.ChargeName ?? string.Empty, ChargeAmount = p.ChargeAmount,
+                JobId = p.JobId!.Value, PricingBreakdownTypeId = p.PricingBreakdownTypeId,
+                ChargeName = p.ChargeName ?? string.Empty, ChargeAmount = p.ChargeAmount,
                 CourierPay = p.CostAmount
             })
             .TagWith("PriceDetail - Split-child Parent Lines (Live)").ToListAsync(ct));
@@ -378,7 +381,8 @@ public partial class JobRepository
             .Where(p => p.JobId != null && chunk.Contains(p.JobId.Value))
             .Select(p => new PriceDetailLineRow
             {
-                JobId = p.JobId!.Value, ChargeName = p.ChargeName ?? string.Empty, ChargeAmount = p.ChargeAmount,
+                JobId = p.JobId!.Value, PricingBreakdownTypeId = p.PricingBreakdownTypeId,
+                ChargeName = p.ChargeName ?? string.Empty, ChargeAmount = p.ChargeAmount,
                 CourierPay = p.CostAmount
             })
             .TagWith("PriceDetail - Split-child Parent Lines (Archive)").ToListAsync(ct));
@@ -395,6 +399,7 @@ public partial class JobRepository
             lines.AddRange(pls.Select(pl => new PriceDetailLineRow
             {
                 JobId = child.JobId,
+                PricingBreakdownTypeId = pl.PricingBreakdownTypeId,
                 ChargeName = pl.ChargeName,
                 ChargeAmount = pl.ChargeAmount,
                 CourierPay = pl.CourierPay
@@ -417,6 +422,7 @@ public partial class JobRepository
             {
                 JobId = l.ChildJobId!.Value,
                 ChildJobId = l.ChildJobId,
+                PricingBreakdownTypeId = l.PricingBreakdownTypeId,
                 ChargeName = l.ChargeName,
                 ChargeAmount = l.ChargeAmount,
                 CourierPay = l.CourierPay

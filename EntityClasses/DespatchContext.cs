@@ -1427,6 +1427,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.ChildJobId).HasColumnName("ChildJobID");
             entity.Property(e => e.ChildPrebookJobId).HasColumnName("ChildPrebookJobID");
             entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostSource).HasMaxLength(20);
             entity.Property(e => e.Included).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.JobId).HasColumnName("JobID");
             entity.Property(e => e.PrebookJobId).HasColumnName("PrebookJobID");
@@ -1512,6 +1513,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.Charged).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.ChildJobId).HasColumnName("ChildJobID");
             entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostSource).HasMaxLength(20);
             entity.Property(e => e.Included).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.JobId).HasColumnName("JobID");
             entity.Property(e => e.PrebookJobId).HasColumnName("PrebookJobID");

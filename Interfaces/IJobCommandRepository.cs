@@ -108,6 +108,12 @@ public interface IJobCommandRepository
     Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually);
 
     /// <summary>
+    /// The pricing breakdown type for a free-text line name, from the database's own resolver
+    /// (<c>dbo.PB_fncResolveType</c>), so a line the app writes directly is typed the same way as one rating writes.
+    /// </summary>
+    Task<int?> ResolvePricingBreakdownTypeIdAsync(string chargeName, bool isAccessorial);
+
+    /// <summary>
     /// Records staff-entered pricing miles on a job (or reverts to calculated miles when
     /// <paramref name="miles"/> is null) and writes a journey entry carrying the reason. Does not re-rate.
     /// </summary>
