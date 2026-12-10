@@ -34,6 +34,7 @@ public class SplitJobService(
     private static readonly string[] BranchCouriersFilterKey = [DespatchContext.BranchCouriersFilter];
 
     private const string ParentSystemName = "SplitParent";
+    private const decimal KilometresPerMile = 1.609344m;
     private const string ChildSystemName = "SplitChild";
     private const int HandOffLeaveType = 23;
     private const int PrivateResidenceDeliverTo = 1;
@@ -843,8 +844,11 @@ public class SplitJobService(
         foreach (var leg in legJobs)
         {
             var weight = legWeights.First(w => w.LetterSuffix == leg.Suffix);
+            // An Australian tenant is rated by the Excelerator engine in kilometres, and a leg with no route key reuses this stored distance as it is,
+            // so it is stored in kilometres. US stays in miles; NZ is unchanged (its legs keep the miles they were always given).
+            var legUnit = tenantInfoService.UsesUsRating() && !tenantInfoService.IsUsTenant() ? KilometresPerMile : 1m;
             var distance = basis == SplitPricingAllocator.AllocationBasis.RoadMiles && weight.Miles > 0m
-                ? weight.Miles
+                ? (legUnit == 1m ? weight.Miles : Math.Round(weight.Miles * legUnit, 2, MidpointRounding.AwayFromZero))
                 : (decimal?)null;
 
             await context.TucJobs
