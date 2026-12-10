@@ -12,11 +12,11 @@ import React from 'react';
 import {screen, waitFor, fireEvent} from '@testing-library/react';
 import {renderWithMantine} from '../../../../test/utils';
 
-import {CreateAheadBackfillDialog, CreateAheadBackfillDialogProps}
+import {CreateAheadBackfillDialog, type CreateAheadBackfillDialogProps}
     from './CreateAheadBackfillDialog';
 import {
-    CreateCreateAheadBackfillResult,
-    PreviewCreateAheadBackfillResult,
+    type CreateCreateAheadBackfillResult,
+    type PreviewCreateAheadBackfillResult,
 } from '../../../../types';
 
 vi.mock('../../../../api/recurringJobsApi', () => ({

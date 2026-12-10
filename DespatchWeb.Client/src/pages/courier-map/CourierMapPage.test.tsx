@@ -14,6 +14,7 @@ import * as courierApi from '../../api/courierApi';
 import * as preferencesApi from '../../api/preferencesApi';
 import {StaffPreferenceKey} from '../../types/enums/staff-preference-key.enum';
 import {CLASSIC_TEMPLATE} from './CourierMapDisplaySettings';
+import {resetSharedMapSettingsForTests} from '../../services/sharedMapSettings';
 import {renderWithMantine} from '../../test/utils';
 import {setupUser} from '../../test/utils/setupUser';
 
@@ -130,6 +131,7 @@ const mockFleetOptions = [
 
 describe('CourierMapPage Component', () => {
     beforeEach(() => {
+        resetSharedMapSettingsForTests();
         (courierApi.getAvailableCourierLocations as Mock).mockResolvedValue(mockCouriers);
         (courierApi.getAllFleetOptions as Mock).mockResolvedValue(mockFleetOptions);
     });

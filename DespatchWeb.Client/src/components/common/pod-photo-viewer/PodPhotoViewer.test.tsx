@@ -6,7 +6,7 @@
 import React from 'react';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {renderWithMantine} from '../../../test/utils';
-import {PodPhoto, PodPhotoViewerProps} from "./pod-photo-viewer.types";
+import {type PodPhoto, type PodPhotoViewerProps} from "./pod-photo-viewer.types";
 import PodPhotoViewer from "./PodPhotoViewer";
 
 // Mock the dateUtils module

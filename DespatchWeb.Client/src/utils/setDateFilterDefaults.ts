@@ -1,4 +1,4 @@
-﻿import IDateFilterData from "../types/interfaces/date-filter-data.interface";
+﻿import type {IDateFilterData} from "../types/interfaces/date-filter-data.interface";
 import dayjs from "dayjs";
 import {getIanaTimezone} from "./dateUtils";
 import {getTimeZone} from "../api/session";

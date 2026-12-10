@@ -14,16 +14,16 @@ import {ErrorBoundary} from '../../components/common/error-boundary';
 import {recurringJobsApi} from '../../api/recurringJobsApi';
 import {updateJobDetail} from '../../api/jobListApi';
 import {
-    InsertRecurringToLiveResult,
-    PrebookListModel,
-    RecurringJobContextMenu as ContextMenuState,
-    RecurringJobQuery,
-    RecurringJobSort,
-    RecurringJobsPageProps,
+    type InsertRecurringToLiveResult,
+    type PrebookListModel,
+    type RecurringJobContextMenu as ContextMenuState,
+    type RecurringJobQuery,
+    type RecurringJobSort,
+    type RecurringJobsPageProps,
     RecurringMode,
 } from '../../types';
 import {RecurringJobsTable} from './components/RecurringJobsTable';
-import {RecurringJobsToolbar, RecurringJobsFilters} from './components/RecurringJobsToolbar';
+import {RecurringJobsToolbar, type RecurringJobsFilters} from './components/RecurringJobsToolbar';
 import {RecurringJobsContextMenu} from './components/RecurringJobsContextMenu';
 import {InsertToLiveDialog} from './components/InsertToLiveDialog';
 import {RecurringDeliveryJourney} from '../../components/common/recurring-delivery-journey/RecurringDeliveryJourney';

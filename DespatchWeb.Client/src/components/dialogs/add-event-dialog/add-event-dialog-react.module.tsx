@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { AddEventDialog, AddEventJob, JobEventData } from './AddEventDialog';
+import { AddEventDialog, type AddEventJob, type JobEventData } from './AddEventDialog';
 import { getIanaTimezone, formatDateForApi, getTenantTimezone } from '../../../utils/dateUtils';
 import { EventType as EventTypeEnum } from '../../../types/enums/event-type';
 import { JobNoteType } from '../../../types/enums/job-note-type.enum';

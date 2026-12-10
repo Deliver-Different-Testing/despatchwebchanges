@@ -10,7 +10,7 @@ import {MantineTestProvider} from '../../../test/utils';
 import {createTestQueryClient} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {AfterHoursTab} from './AfterHoursTab';
-import {AfterHoursPaginated} from '../../../types';
+import {type AfterHoursPaginated} from '../../../types';
 import {useAfterHoursSchedule, useCreateAfterHoursSchedule, useUpdateAfterHoursSchedule, useDeleteAfterHoursSchedule} from '../../../hooks/useDriverManagementApi';
 import {testDialogs} from '../../../components/dialogs/testDialogRegistry';
 import {itShowsLoadingIndicator, itShowsRetryableErrorState} from './driverTabLoadStates.testHelpers';

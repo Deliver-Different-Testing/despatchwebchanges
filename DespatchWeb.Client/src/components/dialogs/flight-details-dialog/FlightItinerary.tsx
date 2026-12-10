@@ -10,7 +10,7 @@ import {useMediaQuery} from '@mantine/hooks';
 import {Clock} from 'lucide-react';
 import {IconPlane, IconRoute} from '@tabler/icons-react';
 import {Icon} from '../../common/icon/Icon';
-import { FlightItineraryProps, FlightSegmentData } from './types';
+import { type FlightItineraryProps, type FlightSegmentData } from './types';
 
 /**
  * The dialog stacks its segment rows below this width. Kept as the pixel value
@@ -254,8 +254,9 @@ export const FlightItinerary: React.FC<FlightItineraryProps> = ({
             <Box>
                 {segments.map((segment, index) => {
                     const isLast = index === segments.length - 1;
-                    const connectionTime = !isLast
-                        ? getConnectionTime(segment, segments[index + 1])
+                    const nextSegment = segments[index + 1];
+                    const connectionTime = !isLast && nextSegment
+                        ? getConnectionTime(segment, nextSegment)
                         : undefined;
 
                     return (

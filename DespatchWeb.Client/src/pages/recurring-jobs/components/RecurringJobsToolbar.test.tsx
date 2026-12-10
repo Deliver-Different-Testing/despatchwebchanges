@@ -4,7 +4,7 @@ import { setupUser } from '../../../test/utils/setupUser';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {renderWithMantine} from '../../../test/utils';
-import {RecurringJobsToolbar, RecurringJobsToolbarProps, RecurringJobsFilters} from './RecurringJobsToolbar';
+import {RecurringJobsToolbar, type RecurringJobsToolbarProps, type RecurringJobsFilters} from './RecurringJobsToolbar';
 import {RecurringMode} from '../../../types';
 
 // Mock the hooks

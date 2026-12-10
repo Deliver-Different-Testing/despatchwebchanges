@@ -788,6 +788,7 @@ public class RateJobServiceBulkPriceTests : IDisposable
             });
 
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
 
         // Set up job details with required fields - zero coordinates bypass HTTP calls
         _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(1)

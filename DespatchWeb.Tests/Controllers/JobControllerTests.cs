@@ -1339,6 +1339,24 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Void_ChildJob_ForAnAustralianTenant_ReratesTheParentThroughTheUsEngine()
+    {
+        // Australia is not a US tenant (country), but it is rated by the same Excelerator engine
+        var request = new VoidJobRequest { JobId = 2, VoidSingleJobOnly = true, SelectedJobIds = [2] };
+        _jobQueryRepositoryMock.GetJobParentIdAsync(2).Returns(1);
+        _jobCommandRepositoryMock.VoidJobAsync(request).Returns(Task.CompletedTask);
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(1)
+            .Returns(new JobRatingDetailsDto { JobId = 1, IsManuallyRated = false });
+
+        await CreateController().Void(request);
+
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+        await _rateJobServiceMock.DidNotReceive().RateJobNzAsync(Arg.Any<JobRatingDetailsDtoNz>());
+    }
+
+    [Fact]
     public async Task Void_ChildJob_RecalculatesTheParentsStopMiles()
     {
         var request = new VoidJobRequest { JobId = 2, VoidSingleJobOnly = true, SelectedJobIds = [2] };
@@ -2427,6 +2445,23 @@ public class JobControllerTests : IDisposable
 
         // Assert
         Assert.IsType<OkResult>(result);
+    }
+
+    [Fact]
+    public async Task UpdateRecurringJob_PriceAffectingField_ForAnAustralianTenant_ReratesThroughTheUsEngine()
+    {
+        const int jobId = 1;
+        const JobProperty field = JobProperty.SpeedID;
+        _recurringJobRepositoryMock.UpdateRecurringJobAsync(jobId, field, "2").Returns(Task.CompletedTask);
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+        _jobQueryRepositoryMock.GetJobBookingDetailsForRatingAsync(jobId)
+            .Returns(new JobRatingDetailsDto { JobId = jobId, IsManuallyRated = false });
+
+        await CreateController().UpdateRecurringJob(jobId, field, "2");
+
+        await _rateJobServiceMock.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+        await _rateJobServiceMock.DidNotReceive().RateJobNzAsync(Arg.Any<JobRatingDetailsDtoNz>());
     }
 
     [Fact]
@@ -4169,6 +4204,7 @@ public class JobControllerTests : IDisposable
         _jobQueryRepositoryMock.IsJobArchived(jobId)
             .Returns(false);
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(jobId)
             .Returns(new JobRatingDetailsDto { JobId = jobId });
         _rateJobServiceMock.GetJobRateUsAsync(Arg.Any<JobRatingDetailsDto>())
@@ -5257,6 +5293,7 @@ public class JobControllerTests : IDisposable
         var details = new JobRatingDetailsDto();
         _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(42).Returns(details);
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
         _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
             .Returns(new Dictionary<int, JobCurrentAmountInfo>
@@ -5277,6 +5314,7 @@ public class JobControllerTests : IDisposable
     public async Task SetManualMiles_NullMiles_ClearsTheManualMilesAndRerates()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
         _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
             .Returns(new Dictionary<int, JobCurrentAmountInfo>());

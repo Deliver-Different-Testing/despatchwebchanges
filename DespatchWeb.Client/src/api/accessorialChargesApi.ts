@@ -7,11 +7,11 @@
 
 import { apiClient } from './client';
 import {
-    AccessorialChargeDto,
-    JobAccessorialChargeDto,
-    JobAccessorialChargeCreateRequest,
-    JobAccessorialChargeUpdateRequest,
-    PortionJobInfo,
+    type AccessorialChargeDto,
+    type JobAccessorialChargeDto,
+    type JobAccessorialChargeCreateRequest,
+    type JobAccessorialChargeUpdateRequest,
+    type PortionJobInfo,
 } from '../components/dialogs/accessorial-charges-dialog/types';
 
 class AccessorialChargesApiService {

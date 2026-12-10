@@ -7,7 +7,7 @@ import {fireEvent, screen, waitFor} from '@testing-library/react';
 import { setupUser } from '../../../test/utils/setupUser';
 import {renderWithMantine} from '../../../test/utils';
 import {BulkPriceUploadDialog} from './BulkPriceUploadDialog';
-import {BulkPricePreviewResponse} from './types';
+import {type BulkPricePreviewResponse} from './types';
 import {pricingModeColors} from '../../../theme/designTokens';
 
 // Shared fast userEvent instance (see setupUser).

@@ -7,7 +7,7 @@ import { setupUser } from '../../../test/utils/setupUser';
 import { screen } from '@testing-library/react';
 import { renderWithMantine } from '../../../test/utils';
 import { CurrentWorkAllDrivers } from './CurrentWorkAllDrivers';
-import { IDriverWorkOverview } from './CurrentWorkAllDrivers.types';
+import { type IDriverWorkOverview } from './CurrentWorkAllDrivers.types';
 
 const mockDrivers: IDriverWorkOverview[] = [
     { courierId: 1, name: 'Charlie Driver', vehicleType: 'Van', jobCount: 3, driverStatusText: 'Active' },

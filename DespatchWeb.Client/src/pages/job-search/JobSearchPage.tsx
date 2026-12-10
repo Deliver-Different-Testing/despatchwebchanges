@@ -1,14 +1,14 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Box} from '@mantine/core';
 import dayjs from 'dayjs';
-import type {DispatchJob, JobListSearchParams} from '../../types/dispatchJob';
+import type {DispatchJob, FetchConfig, JobListSearchParams} from '../../types/dispatchJob';
 import {AppPage} from '../../types/dispatchJob';
 import {getContactId} from '../../api/session';
 import {AppPage as LegacyAppPage} from '../../types/enums/app-pages.enum';
 import {fetchBulkJobs, fetchDispatchBulkJobDetail, fetchPodJobs} from '../../api/jobSearchApi';
 import {getDispatchJobDetail, searchSpeedOptions} from '../../api/dispatchExecutorApi';
 import {queryClient, queryKeys} from '../../api/queryClient';
-import {IDispatchMapItem, ISuggestion} from '../../types/interfaces/job.interface';
+import {type IDispatchMapItem, type ISuggestion} from '../../types/interfaces/job.interface';
 import JobSearchBoxes from './lib/jobSearchBoxes';
 import JobSearchDateRange from './lib/jobSearchDateRange';
 import {searchActiveClients} from '../../api/jobApi';
@@ -30,20 +30,20 @@ import {needsRestoreConfirmation, summarisePodImpact} from '../../services/resto
 import {Briefcase, Route} from 'lucide-react';
 import {Icon} from '../../components/common/icon/Icon';
 import {NoData} from '../../components/common/no-data/NoData';
-import {SearchCriteriaPanel, SearchActionDates} from '../../components/common/search-criteria-panel/SearchCriteriaPanel';
+import {SearchCriteriaPanel, type SearchActionDates} from '../../components/common/search-criteria-panel/SearchCriteriaPanel';
 import {JobListPanel} from '../../components/job-list/JobListPanel';
 import {JobDetailsMount} from '../../components/common/job-details/JobDetailsMount';
 import {TaskHistory} from '../../components/common/task-history/TaskHistory';
 import {BoxShell} from '../../components/common/box-shell/BoxShell';
 import {JobSearchJobActionsMenu, type JobSearchJobActionId} from './components/JobSearchJobActionsMenu';
 import {ScanList} from './components/ScanList';
-import {useSearchCriteria} from './hooks/useSearchCriteria';
+import {useSearchCriteria, type JobSearchCriteria} from './hooks/useSearchCriteria';
 import {boxShellLayoutProps, useBoxLayout} from '../../components/common/box-shell/useBoxLayout';
 import {usePanelHideButtonSetting} from '../../components/common/box-shell/usePanelHideButtonSetting';
 import {useDeepLinkJob} from './hooks/useDeepLinkJob';
 import {createDefaultJobSearchLayout, createJobSearchBoxes} from './lib/boxDefinitions';
 import {filterCouriersForNumericSearch, normalizeSearchDate} from './lib/searchCriteria';
-import {getClientJobsReportDownloadUrl, getPodJobsDownloadUrl} from './lib/exportUrls';
+import {getClientJobsReportDownloadUrl, getPodJobsDownloadUrl, type JobSearchExportArgs} from './lib/exportUrls';
 import {getDailyChargeReportDownloadUrl, getPriceDetailReportDownloadUrl, type DailyChargeReportOptions} from './lib/priceDetailExport';
 import {
     openInterCourierChargeDialog
@@ -55,7 +55,7 @@ import {type DispatchConfirmation} from '../../components/dialogs/dispatch-dialo
 import {SingleJobDispatchDialog} from '../../components/dialogs/dispatch-dialog/SingleJobDispatchDialog';
 import {executeDispatchConfirmation} from '../../components/dialogs/dispatch-dialog/executeDispatch';
 import {DispatchMap} from '../../components/common/dispatch-map/DispatchMap';
-import {JobSearchPageProps} from "./JobSearchPageProps";
+import {type JobSearchPageProps} from "./JobSearchPageProps";
 import {openAccessorialChargesForJob, openAttachmentsForJob} from '../jobActionDialogs';
 import {loadDialog} from '../../components/dialogs/dialogRegistry';
 import {errorMessageOf} from '../../utils/errorMessage';
@@ -193,9 +193,9 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         });
     }, [onLayoutBridgeReady, boxLayout.setCurrentLayoutName, boxLayout.reloadFromStorage, promptSaveLayout, promptDeleteLayout, promptRenameLayout, openInterCourierCharge, jobCreated]);
 
-    const fetchConfigMain = useMemo(() => ({
+    const fetchConfigMain = useMemo<FetchConfig>(() => ({
         fetchFn: fetchPodJobs,
-        queryKeyFn: (params: any) => queryKeys.jobSearch.pod(params),
+        queryKeyFn: (params: JobListSearchParams) => queryKeys.jobSearch.pod(params),
         initialParams: {
             startDate: searchCriteria.criteria.from_date,
             endDate: searchCriteria.criteria.to_date,
@@ -210,9 +210,9 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         },
     }), [searchCriteria.criteria.from_date, searchCriteria.criteria.to_date, searchCriteria.selectedCourierIds, searchCriteria.selectedClientIds, searchCriteria.selectedSpeedIds, searchCriteria.criteria.wild, searchCriteria.criteria.job, searchCriteria.criteria.jobId]);
 
-    const fetchConfigBulk = useMemo(() => ({
+    const fetchConfigBulk = useMemo<FetchConfig>(() => ({
         fetchFn: fetchBulkJobs,
-        queryKeyFn: (params: any) => queryKeys.jobSearch.bulk(params),
+        queryKeyFn: (params: JobListSearchParams) => queryKeys.jobSearch.bulk(params),
         initialParams: {
             startDate: searchCriteria.criteria.from_date,
             endDate: searchCriteria.criteria.to_date,
@@ -292,10 +292,10 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
     const handleRefreshBox = useCallback(async (boxName: string) => {
         switch (boxName) {
             case JobSearchBoxes.JobList:
-                await queryClient.invalidateQueries({queryKey: queryKeys.jobSearch.pod({} as any)});
+                await queryClient.invalidateQueries({queryKey: queryKeys.jobSearch.pod({} as JobListSearchParams)});
                 break;
             case JobSearchBoxes.BulkJobList:
-                await queryClient.invalidateQueries({queryKey: queryKeys.jobSearch.bulk({} as any)});
+                await queryClient.invalidateQueries({queryKey: queryKeys.jobSearch.bulk({} as JobListSearchParams)});
                 break;
             case JobSearchBoxes.JobDetail:
                 if (currentJobId) {
@@ -343,14 +343,14 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 
     const handleCriteriaChange = useCallback(
         (field: string, value: ISuggestion[] | string | number | undefined) => {
-            searchCriteria.setField(field as any, value as any);
+            searchCriteria.setField(field as keyof JobSearchCriteria, value as never);
         },
         [searchCriteria],
     );
 
-    const handleDownload = useCallback((dates?: SearchActionDates) => {
+    const openFilteredExport = useCallback((buildUrl: (...args: JobSearchExportArgs) => string, dates?: SearchActionDates) => {
         const {from, to} = resolveDates(dates);
-        const url = getPodJobsDownloadUrl(
+        const url = buildUrl(
             from,
             to,
             searchCriteria.selectedCourierIds,
@@ -364,6 +364,8 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         window.open(url, '_blank');
     }, [resolveDates, searchCriteria.selectedCourierIds, searchCriteria.selectedClientIds, searchCriteria.selectedSpeedIds, searchCriteria.criteria.wild, searchCriteria.criteria.job, searchCriteria.criteria.jobId]);
 
+    const handleDownload = useCallback((dates?: SearchActionDates) => openFilteredExport(getPodJobsDownloadUrl, dates), [openFilteredExport]);
+
     const handleClientReport = useCallback((dates?: SearchActionDates) => {
         const {from, to} = resolveDates(dates);
         const url = getClientJobsReportDownloadUrl(
@@ -374,20 +376,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         window.open(url, '_blank');
     }, [resolveDates, searchCriteria.selectedClientIds]);
 
-    const handlePriceDetailReport = useCallback((dates?: SearchActionDates) => {
-        const {from, to} = resolveDates(dates);
-        const url = getPriceDetailReportDownloadUrl(
-            from,
-            to,
-            searchCriteria.selectedCourierIds,
-            searchCriteria.selectedClientIds,
-            searchCriteria.selectedSpeedIds,
-            searchCriteria.criteria.wild,
-            searchCriteria.criteria.job,
-            searchCriteria.criteria.jobId,
-        );
-        window.open(url, '_blank');
-    }, [resolveDates, searchCriteria.selectedCourierIds, searchCriteria.selectedClientIds, searchCriteria.selectedSpeedIds, searchCriteria.criteria.wild, searchCriteria.criteria.job, searchCriteria.criteria.jobId]);
+    const handlePriceDetailReport = useCallback((dates?: SearchActionDates) => openFilteredExport(getPriceDetailReportDownloadUrl, dates), [openFilteredExport]);
 
     const handleDailyChargeReport = useCallback((options: DailyChargeReportOptions, dates?: SearchActionDates) => {
         const {from, to} = resolveDates(dates);
@@ -456,7 +445,6 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
     });
 
     const jobAction = useCallback(async (actionId: JobSearchJobActionId, job: DispatchJob) => {
-        const w = window as any;
         const invalidateDetail = () => queryClient.invalidateQueries({
             queryKey: queryKeys.jobs.detail(job.id, job.isBulkJob ? 'bulk' : 'standard'),
         });
@@ -666,7 +654,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                             dateSearchRange={searchCriteria.dateSearchRange}
                             fromDate={searchCriteria.criteria.from_date}
                             toDate={searchCriteria.criteria.to_date}
-                            onSearchRangeChange={(range) => searchCriteria.setDateSearchRange(range as any)}
+                            onSearchRangeChange={(range) => searchCriteria.setDateSearchRange(range as JobSearchDateRange)}
                             onFromDateChange={searchCriteria.setFromDate}
                             onToDateChange={searchCriteria.setToDate}
                             onCriteriaChange={handleCriteriaChange}
@@ -690,7 +678,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                         isUsCustomer={isUsCustomer}
                         appPage={AppPage.JobSearch}
                         storagePrefix="jobSearchJobList"
-                        fetchConfig={fetchConfigMain as any}
+                        fetchConfig={fetchConfigMain}
                         onJobSelect={(job) => selectJob(job, false)}
                         setUpdateSearchParamsCallback={(cb) => {
                             updateMainParamsRef.current = cb;
@@ -706,7 +694,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                         isUsCustomer={isUsCustomer}
                         appPage={AppPage.JobSearch}
                         storagePrefix="jobSearchBulkList"
-                        fetchConfig={fetchConfigBulk as any}
+                        fetchConfig={fetchConfigBulk}
                         onJobSelect={(job) => selectJob(job, true)}
                         setUpdateSearchParamsCallback={(cb) => {
                             updateBulkParamsRef.current = cb;

@@ -8,7 +8,7 @@ import {
     FILTER_CONTROL_HEIGHT,
     GroupLabel,
 } from '../../../components/common/filter-fields';
-import {FleetOption, PaginatedRequest} from '../../../types';
+import {type FleetOption, type PaginatedRequest} from '../../../types';
 import {SearchField} from './shared';
 
 interface FilterSelectProps {

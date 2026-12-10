@@ -6,10 +6,10 @@
  */
 
 import {
-    CreateJobChangeRequestPayload,
-    DecisionPayload,
-    JobChangeRequestDto, JobChangeRequestInboxItem,
-    JobChangeRequestResult
+    type CreateJobChangeRequestPayload,
+    type DecisionPayload,
+    type JobChangeRequestDto, type JobChangeRequestInboxItem,
+    type JobChangeRequestResult
 } from "../types/jobChangeRequest";
 import {apiClient} from './client';
 

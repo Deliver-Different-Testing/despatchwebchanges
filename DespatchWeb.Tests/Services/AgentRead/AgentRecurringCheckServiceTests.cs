@@ -7,10 +7,8 @@ using DespatchWeb.Models.Dto;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models.Response;
 using DespatchWeb.Services.AgentRead;
-using DespatchWeb.Tests.Helpers;
 using DespatchWeb.Tests.Infrastructure;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Services.AgentRead;
 

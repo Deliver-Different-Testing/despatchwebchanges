@@ -16,7 +16,7 @@ import React from 'react';
 import {Badge, Box, Text, Tooltip} from '@mantine/core';
 import {ageLevel, formatChangeRequestValue, relativeAgeShort} from './jobChangeRequestFormatting';
 import classes from './PendingChangeBadge.module.css';
-import {PendingChangeBadgeProps} from "./PendingChangeBadgeProps";
+import {type PendingChangeBadgeProps} from "./PendingChangeBadgeProps";
 
 /**
  * Amber while the request is merely waiting, red once it is overdue. `ink` is the

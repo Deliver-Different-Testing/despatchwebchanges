@@ -37,7 +37,7 @@ public sealed class ArrivalWaitRerateService(
 
             // First pass is NZ urgent only. The waited minutes above are still persisted for US
             // tenants, where they already reach price through the normal DD_stpJob_Rate_Described path.
-            if (infoService.IsUsTenant())
+            if (infoService.UsesUsRating())
             {
                 return;
             }

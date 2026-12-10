@@ -7,17 +7,17 @@
 
 import {apiClient} from './client';
 import {
-    Task,
-    TaskApiResponse,
-    TaskFiltersRequest,
-    TaskCloseRequest,
-    TaskDateRequest,
-    TaskTimeRequest,
-    TaskAssignStaffRequest,
-    TaskUnassignRequest,
-    StaffSuggestion,
-    EventTypeSuggestion,
-    EventGroupViewModel,
+    type Task,
+    type TaskApiResponse,
+    type TaskFiltersRequest,
+    type TaskCloseRequest,
+    type TaskDateRequest,
+    type TaskTimeRequest,
+    type TaskAssignStaffRequest,
+    type TaskUnassignRequest,
+    type StaffSuggestion,
+    type EventTypeSuggestion,
+    type EventGroupViewModel,
 } from '../types';
 import {
     formatDateForApi,
@@ -28,8 +28,8 @@ import {
     formatTime,
 } from '../utils/dateUtils';
 import {Dayjs} from 'dayjs';
-import {DeliveryJourney, DeliveryJourneyDto} from '../components/common/task-history/TaskHistory.interfaces';
-import {RequestOptions} from "./requestOptions";
+import {type DeliveryJourney, type DeliveryJourneyDto} from '../components/common/task-history/TaskHistory.interfaces';
+import {type RequestOptions} from "./requestOptions";
 
 /**
  * Transform API response to Task with Dayjs date

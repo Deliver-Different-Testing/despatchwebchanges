@@ -3,7 +3,7 @@ import {NoteManagementDialog} from './NoteManagementDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {notesApi} from '../../../api/notesApi';
 import {toastService} from '../../../services/toastService';
-import {JobNote, CreateNoteRequest, UpdateNoteRequest} from '../../../types';
+import {type JobNote, type CreateNoteRequest, type UpdateNoteRequest} from '../../../types';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 
 const host = createDialogHost<{note: JobNote | null}, boolean>({

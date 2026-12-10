@@ -1,4 +1,4 @@
-import React, {useEffect, useCallback, useRef, useState} from 'react';
+import React, {useEffect, useEffectEvent, useCallback, useRef, useState} from 'react';
 import {
     ActionIcon,
     Box,
@@ -88,13 +88,16 @@ export const JobFileUploadDialog: React.FC<JobFileUploadDialogProps> = ({
     const currentIsPOD = isBothMode ? activeTab === 'pod' : isPODOnly;
 
     // Reset and load when dialog opens
-    useEffect(() => {
+    const resetOnOpen = useEffectEvent(() => {
         if (open) {
             upload.reset();
             void upload.loadFiles();
             setActiveTab('normal');
         }
-    }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        resetOnOpen();
+    }, [open]);
 
     const handleFilesSelected = useCallback(async (selected: File[] | null) => {
         if (selected?.length) await upload.uploadFiles(selected, currentIsPOD, upload.podDescription);

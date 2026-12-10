@@ -24,8 +24,11 @@ export const dashboardStateFeatureKeys: Readonly<Record<string, string>> = Objec
 /** The first dashboard this session may open, or null when none may be. */
 export function firstAllowedDashboardState(): string | null {
     const order = landingOrder();
-    if (visibleDashboards() === null) return order[0];
-    return order.find(state => isDashboardVisible(dashboardStateFeatureKeys[state])) ?? null;
+    if (visibleDashboards() === null) return order[0] ?? null;
+    return order.find(state => {
+        const key = dashboardStateFeatureKeys[state];
+        return key !== undefined && isDashboardVisible(key);
+    }) ?? null;
 }
 
 /**

@@ -5,7 +5,7 @@
  * Used by EditAddressDialog and CreateJobDialog for state abbreviation mapping.
  */
 
-import {StateInfo} from '../types';
+import {type StateInfo} from '../types';
 
 export const US_STATES: StateInfo[] = [
     {abbreviation: 'AL', name: 'Alabama'},

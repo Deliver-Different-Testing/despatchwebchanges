@@ -8,7 +8,7 @@
 import React from 'react';
 
 import { EditDateTimeDialog } from './EditDateTimeDialog';
-import { EditDateTimeDialogResult, EditDateTimeDialogOptions } from './types';
+import { type EditDateTimeDialogResult, type EditDateTimeDialogOptions } from './types';
 import type { ToastService } from '../../../services/toastService';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';

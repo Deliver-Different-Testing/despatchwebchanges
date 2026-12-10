@@ -11,7 +11,7 @@ import {fireEvent, screen} from '@testing-library/react';
 import {ComposeEmailDialog} from './ComposeEmailDialog';
 import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
-import {DriverEmail, GroupEmailData} from '../../../types';
+import {type DriverEmail, type GroupEmailData} from '../../../types';
 import {draftEmail} from '../../../api/aiAssistantApi';
 import {isAiEnabled} from '../../../utils/aiSettings';
 

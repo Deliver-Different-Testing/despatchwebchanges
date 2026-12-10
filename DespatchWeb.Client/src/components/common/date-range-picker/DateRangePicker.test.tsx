@@ -2,9 +2,9 @@ import type {Mock} from 'vitest';
 
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
-import {UserEvent} from '@testing-library/user-event';
+import {type UserEvent} from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import {DateRangePicker, DateRangePickerProps} from './DateRangePicker';
+import {DateRangePicker, type DateRangePickerProps} from './DateRangePicker';
 import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

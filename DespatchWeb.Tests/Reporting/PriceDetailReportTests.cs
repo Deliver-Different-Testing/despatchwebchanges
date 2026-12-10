@@ -32,6 +32,41 @@ public class PriceDetailReportTests
         Assert.Equal(expected, PriceLineClassifier.Classify(name));
     }
 
+    // ---- type-first classification ----------------------------------------------------------
+
+    [Theory]
+    [InlineData(26, "Anything", true)]            // FUEL
+    [InlineData(27, "Fuel (leg)", true)]          // LEG_FUEL
+    [InlineData(101, "Renamed by hand", true)]    // BASE_FUEL, name says nothing
+    [InlineData(122, "Tail Lift", true)]          // accessorial fuel
+    [InlineData(1, "Base Fuel Adjustment", false)] // typed BASE: a "Fuel" in the name does not make it fuel
+    [InlineData(22, "Fuel Surcharge Waiver", false)]
+    [InlineData(null, "Base Fuel", true)]         // no type yet: name fallback
+    [InlineData(null, "Base", false)]
+    public void IsFuel_uses_type_first_and_name_only_when_untyped(int? typeId, string name, bool expected)
+    {
+        Assert.Equal(expected, PriceLineClassifier.IsFuel(typeId, name));
+    }
+
+    [Fact]
+    public void Classify_with_type_is_fuel_only_for_fuel_types()
+    {
+        Assert.Equal(Bucket.Fuel, PriceLineClassifier.Classify(102, "Whatever"));
+        Assert.Equal(Bucket.BaseDistance, PriceLineClassifier.Classify(2, "Distance Fuel Rebate")); // typed non-fuel, non-fuel bucket from name
+        Assert.Equal(Bucket.Fuel, PriceLineClassifier.Classify(null, "Distance Fuel"));              // untyped: unchanged name rule
+    }
+
+    [Fact]
+    public void FuelTypeIds_match_the_seeded_IsFuel_rows()
+    {
+        // Mirror of PricingBreakdownType rows with IsFuel = 1 (migration 20261209112000). Keep in step with accounts' copy.
+        int[] seeded = [26, 27, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111, 112, 113, 114, 122];
+
+        var actual = Enumerable.Range(0, 300).Where(DespatchWeb.Helpers.PricingBreakdownTypes.IsFuelType);
+
+        Assert.Equal(seeded.OrderBy(i => i), actual);
+    }
+
     [Fact]
     public void ParseMiles_handles_all_shapes()
     {
@@ -39,6 +74,14 @@ public class PriceDetailReportTests
         Assert.Equal((0m, 69m), PriceLineClassifier.ParseMiles("Distance (69 mi charged)"));
         Assert.Equal((0m, 108m), PriceLineClassifier.ParseMiles("Base (108 miles)"));
         Assert.Null(PriceLineClassifier.ParseMiles("Congestion"));
+    }
+
+    [Fact]
+    public void ParseMiles_reads_km_lines_from_NZ_and_AU_tenants()
+    {
+        Assert.Equal((2m, 4m), PriceLineClassifier.ParseMiles("Distance (2 km incl., 4 km charged)"));
+        Assert.Equal((0m, 12m), PriceLineClassifier.ParseMiles("Pickup (12.00 km)"));
+        Assert.Equal((0m, 12m), PriceLineClassifier.ParseMiles("Delivery (12.00 miles)"));
     }
 
     // ---- as-booked reconstruction ----------------------------------------------------------

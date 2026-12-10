@@ -20,8 +20,8 @@ import {
 } from './useTasksApi';
 import {tasksApi} from '../api/tasksApi';
 import {expectQueryHookError} from '../test/utils/queryHookCaseHelpers';
-import {Task, StaffSuggestion, EventTypeSuggestion} from '../types';
-import {DeliveryJourney} from '../components/common/task-history/TaskHistory.interfaces';
+import {type Task, type StaffSuggestion, type EventTypeSuggestion} from '../types';
+import {type DeliveryJourney} from '../components/common/task-history/TaskHistory.interfaces';
 
 // Mock the tasksApi
 vi.mock('../api/tasksApi', async () => (await import('../test/mocks/tasksApiMock')).createTasksApiMock());

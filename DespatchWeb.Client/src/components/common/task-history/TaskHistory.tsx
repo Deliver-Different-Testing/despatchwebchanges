@@ -26,7 +26,7 @@ import {Icon} from '../icon/Icon';
 import classes from './TaskHistory.module.css';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import {DeliveryHistoryConfig, DeliveryJourney, DensityMode, TaskHistoryProps,} from './TaskHistory.interfaces';
+import {type DeliveryHistoryConfig, type DeliveryJourney, DensityMode, type TaskHistoryProps,} from './TaskHistory.interfaces';
 import {type EventColorTone, EventIcon, getEventColorTone} from './eventIcons';
 import {DeliveryEventDetailsDialog} from './DeliveryEventDetailsDialog';
 import {getIanaTimezone, getTenantTimezone, getTimezoneAbbreviation} from '../../../utils/dateUtils';
@@ -164,7 +164,7 @@ export const TaskHistory: React.FC<TaskHistoryProps> = ({
     const cycleDensityMode = (): void => {
         setDensityMode(prev => {
             const modes = [DensityMode.Normal, DensityMode.Dense, DensityMode.UltraDense];
-            return modes[(modes.indexOf(prev) + 1) % modes.length];
+            return modes[(modes.indexOf(prev) + 1) % modes.length] ?? prev;
         });
     };
 
@@ -385,8 +385,8 @@ const EventCard: React.FC<EventCardProps> = ({event, accent, spec, densityMode, 
             {/* Tags */}
             {tagsToShow.length > 0 && (
                 <Group gap={4} wrap="wrap">
-                    {tagsToShow.map((tag, tagIndex) => (
-                        <Tooltip key={tagIndex} label={tag} position="top" openDelay={400}>
+                    {tagsToShow.map((tag) => (
+                        <Tooltip key={tag} label={tag} position="top" openDelay={400}>
                             <Badge
                                 variant="default"
                                 tt="none"

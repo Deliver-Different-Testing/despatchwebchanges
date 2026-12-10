@@ -7,10 +7,10 @@
 
 import {apiClient} from './client';
 import {
-    HereMapsLocationResult,
-    HereMapsLookupResponse,
+    type HereMapsLocationResult,
+    type HereMapsLookupResponse,
 } from '../types';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 export const addressApi = {
     /**

@@ -8,7 +8,7 @@ import React from 'react';
 import {act, screen, waitFor} from '@testing-library/react';
 import {setupUser} from '../../../test/utils/setupUser';
 import {renderWithMantine} from '../../../test/utils';
-import {SwapPodsDialog, SwapPodsDialogProps} from './SwapPodsDialog';
+import {SwapPodsDialog, type SwapPodsDialogProps} from './SwapPodsDialog';
 import {getInputDateFormat, tenantNow} from '../../../utils/dateUtils';
 import type {SwapPodCandidate} from '../../../api/jobApi';
 

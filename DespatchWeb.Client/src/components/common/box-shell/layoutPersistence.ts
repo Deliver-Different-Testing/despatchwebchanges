@@ -1,4 +1,5 @@
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
+import {isLayout} from './layoutGuards';
 
 export interface LayoutStorageKeys {
     layoutsKey: string;
@@ -40,13 +41,14 @@ export function loadLayouts(keys: LayoutStorageKeys, defaultLayout: ILayout): IL
     if (!isLocalStorageAvailable()) return [defaultLayout];
     try {
         const raw = localStorage.getItem(keys.layoutsKey);
-        const stored = raw ? JSON.parse(raw) as ILayout[] : [];
-        if (!Array.isArray(stored) || stored.length === 0) return [defaultLayout];
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        const stored = Array.isArray(parsed) ? parsed.filter(isLayout) : [];
+        if (stored.length === 0) return [defaultLayout];
 
         return [
             defaultLayout,
             ...stored
-                .filter(l => l?.name !== defaultLayout.name)
+                .filter(l => l.name !== defaultLayout.name)
                 .map(l => addMissingFactoryBoxes(l, defaultLayout)),
         ];
     } catch (error) {
@@ -257,7 +259,9 @@ export function renameLayoutInStorage(
     if (index <= 0) return false; // not found, or Default occupies slot 0
     if (layouts.some(l => l.name === trimmed)) return false; // name collision
 
-    layouts[index] = {...layouts[index], name: trimmed};
+    const current = layouts[index];
+    if (!current) return false;
+    layouts[index] = {...current, name: trimmed};
     saveLayouts(keys, layouts);
 
     const visibility = loadBoxVisibility(keys, oldName);

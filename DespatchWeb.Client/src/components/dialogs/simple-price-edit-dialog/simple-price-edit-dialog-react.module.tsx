@@ -9,7 +9,7 @@ import React from 'react';
 
 import { SimplePriceEditDialog } from './SimplePriceEditDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
-import { PriceEditResult, PricingMode, SimplePriceEditDialogOptions, ChildJobPrice, ChildPriceUpdate } from './types';
+import { type PriceEditResult, type PricingMode, type SimplePriceEditDialogOptions, type ChildJobPrice, type ChildPriceUpdate } from './types';
 import type { IJobGroupDto } from '../../../types/interfaces/job.interface';
 import { apiClient } from '../../../api/client';
 import type { ToastService } from '../../../services/toastService';

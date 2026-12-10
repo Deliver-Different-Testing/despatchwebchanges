@@ -17,7 +17,7 @@
  * exactly as before, unchanged by this conversion.
  */
 
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 import {
     ActionIcon, Box, Button, Divider, Group, Indicator, Pill, Popover, Radio, Select, Stack, Text, Tooltip,
     VisuallyHidden,
@@ -128,7 +128,7 @@ export const DateFilterMenu: React.FC<DateFilterMenuProps> = ({
 
     // Load saved option from localStorage and emit initial date filter data
     const initializedRef = useRef(false);
-    useEffect(() => {
+    const initialiseRange = useEffectEvent(() => {
         if (initializedRef.current) return;
         initializedRef.current = true;
 
@@ -186,10 +186,13 @@ export const DateFilterMenu: React.FC<DateFilterMenuProps> = ({
         setStartDate(initStart);
         setEndDate(initEnd);
         onRefreshData({startDate: initStart, endDate: initEnd, useTime});
-    }, [storageKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        initialiseRange();
+    }, [storageKey]);
 
     // Update local state when dateFilterData changes (compare actual values, not object reference)
-    useEffect(() => {
+    const syncFromFilterData = useEffectEvent(() => {
         if (dateFilterData) {
             const prev = prevDateFilterRef.current;
             const startChanged = !prev || !dateFilterData.startDate.isSame(prev.startDate);
@@ -211,7 +214,10 @@ export const DateFilterMenu: React.FC<DateFilterMenuProps> = ({
             }
         }
         prevDateFilterRef.current = dateFilterData;
-    }, [dateFilterData]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        syncFromFilterData();
+    }, [dateFilterData]);
 
     // Cleanup interval on unmount
     useEffect(() => {

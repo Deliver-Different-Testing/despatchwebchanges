@@ -8,7 +8,7 @@ import {screen, within} from '@testing-library/react';
 import {fireEvent} from '@testing-library/react';
 import dayjs from 'dayjs';
 import {FlightDetailsDialog} from './FlightDetailsDialog';
-import {FlightData, FlightSegmentData} from './types';
+import {type FlightData, type FlightSegmentData} from './types';
 import {renderWithMantine as renderWithTheme} from '../../../test/utils';
 
 // Create a theme for testing

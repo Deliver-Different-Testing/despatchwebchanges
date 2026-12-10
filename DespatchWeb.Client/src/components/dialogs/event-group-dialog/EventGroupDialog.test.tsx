@@ -4,8 +4,8 @@
 
 import React from 'react';
 import {screen} from '@testing-library/react';
-import {EventGroupDialog, EventGroupDialogProps} from './EventGroupDialog';
-import {EventGroupViewModel} from '../../../types';
+import {EventGroupDialog, type EventGroupDialogProps} from './EventGroupDialog';
+import {type EventGroupViewModel} from '../../../types';
 import {renderWithMantine} from '../../../test/utils';
 import {setupUser} from '../../../test/utils/setupUser';
 

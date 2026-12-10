@@ -1,5 +1,6 @@
 import {Dayjs} from "dayjs";
-import {Suggestion} from "./job";
+import {type Suggestion} from "./job";
+import type {IFlightViewModelCommon} from "./interfaces/nationwideFlight.interfaces";
 
 export interface FlightCargoProcessingDto {
     arrivalTime: string;
@@ -38,36 +39,9 @@ export type FlightSegmentDto = FlightSegmentBase<string>;
 
 export type FlightSegment = FlightSegmentBase<Dayjs>;
 
-interface FlightViewModelBase<TTime, TSegment> {
-    airline: string;
-    flightNumber: string;
-    departureTime: TTime;
-    arrivalTime: TTime;
-    departureAirport: string;
-    arrivalAirport: string;
-    duration: string;
-    stops: number;
-    aircraft: string;
-    serviceClasses: string[];
-    isCodeShare: boolean;
-    serviceType: string;
-    isCharter: boolean;
-    serviceTypeDescription: string;
-    amount: number;
-    codeShareAirline: string;
-    airlineId: number;
-    departureTimeZone: string;
-    arrivalTimeZone: string;
-    isMultiSegment: boolean;
-    elapsedTime: number;
-    score: number;
-    connectionId: string;
-    flightSegments: TSegment[];
-}
+export type FlightViewModelDto = IFlightViewModelCommon<string, FlightSegmentDto>;
 
-export type FlightViewModelDto = FlightViewModelBase<string, FlightSegmentDto>;
-
-export type FlightViewModel = FlightViewModelBase<Dayjs, FlightSegment>;
+export type FlightViewModel = IFlightViewModelCommon<Dayjs, FlightSegment>;
 
 export interface GetFlightOptionsParams {
     jobId: number;

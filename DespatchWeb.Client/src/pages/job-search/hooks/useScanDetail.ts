@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import {fetchScanDetail, ScanDetailRecord} from '../../../api/jobSearchApi';
+import {fetchScanDetail, type ScanDetailRecord} from '../../../api/jobSearchApi';
 import {queryKeys} from '../../../api/queryClient';
 import {formatDateForApiWithTzs} from '../../../utils/dateUtils';
 

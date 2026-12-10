@@ -32,15 +32,15 @@ export interface HereMapProps {
     /** Map configuration including job, courier location, zoom, etc. */
     config?: HereMapConfig;
     /** Callback when map is ready */
-    onMapReady?: (params: { map: any; platform: any; defaultLayers: any }) => void;
+    onMapReady?: (params: { map: H.Map; platform: H.service.Platform; defaultLayers: H.service.DefaultLayers }) => void;
 }
 
 // Internal state types
 export interface MapInstance {
-    map: any;
-    behavior: any;
-    ui: any;
-    defaultLayers: any;
+    map: H.Map;
+    behavior: H.mapevents.Behavior;
+    ui: H.ui.UI;
+    defaultLayers: H.service.DefaultLayers;
 }
 
 export interface Point {
@@ -58,7 +58,7 @@ export interface Bounds {
 // Hook return type
 export interface UseHereMapReturn {
     mapInstance: MapInstance | null;
-    platform: any | null;
+    platform: H.service.Platform | null;
     isInitialized: boolean;
     refreshMap: () => void;
     clearMap: () => void;
@@ -130,5 +130,5 @@ export interface UseHereMapOptions {
     mapId: string;
     credentials?: HereMapCredentials;
     config?: HereMapConfig;
-    onMapReady?: (params: { map: any; platform: any; defaultLayers: any }) => void;
+    onMapReady?: (params: { map: H.Map; platform: H.service.Platform; defaultLayers: H.service.DefaultLayers }) => void;
 }

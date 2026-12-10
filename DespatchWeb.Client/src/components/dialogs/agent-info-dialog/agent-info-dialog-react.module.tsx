@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { AgentInfoDialog } from './AgentInfoDialog';
-import { AgentInfo } from '../../../types';
+import { type AgentInfo } from '../../../types';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import { agentApi } from '../../../api/agentApi';
 import {createDialogHost} from '../../../utils/reactDialogHost';

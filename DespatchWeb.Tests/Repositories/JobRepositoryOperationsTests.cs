@@ -6,6 +6,7 @@ using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.JobSeedBuilders;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -1503,35 +1504,6 @@ public class JobRepositoryOperationsTests : IAsyncDisposable
         NewValue = newValue,
         UpdatedByType = updatedByType,
         UpdatedAt = updatedAt
-    };
-
-    private static TucJob CreateJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
-    };
-
-    private static TucJob CreateJobWithParent(int id, string jobNumber, int parentId) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber,
-        ParentId = parentId
-    };
-
-    private static TucJob CreateJobWithAmounts(int id, string jobNumber, decimal? amount = null,
-        decimal? rawBase = null, decimal? fuel = null) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber,
-        UcjbAmount = amount,
-        RawBaseAmount = rawBase,
-        FuelSurchargeAmount = fuel ?? 0
-    };
-
-    private static TucJobArchive CreateArchivedJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
     };
 
 }

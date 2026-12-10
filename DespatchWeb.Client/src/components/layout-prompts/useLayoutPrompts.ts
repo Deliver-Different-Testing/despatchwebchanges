@@ -29,6 +29,7 @@ export interface LayoutPrompts {
 /** One prompt: state that doubles as "open", plus the promise the toolbar is waiting on. */
 function usePrompt<TState, TResult>(closedState: TState) {
     const [state, setState] = useState<TState>(closedState);
+    const [initialClosedState] = useState(closedState);
     const resolverRef = useRef<((result: TResult) => void) | null>(null);
 
     const prompt = useCallback((openState: TState) => new Promise<TResult>(resolve => {
@@ -37,12 +38,10 @@ function usePrompt<TState, TResult>(closedState: TState) {
     }), []);
 
     const resolve = useCallback((result: TResult) => {
-        setState(closedState);
+        setState(initialClosedState);
         resolverRef.current?.(result);
         resolverRef.current = null;
-        // closedState is a constant per call site.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [initialClosedState]);
 
     return [state, prompt, resolve] as const;
 }

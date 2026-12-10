@@ -1,6 +1,6 @@
 import React from 'react';
 import {screen} from '@testing-library/react';
-import {CustomizePanelsDialog, CustomizePanelsDialogProps} from './CustomizePanelsDialog';
+import {CustomizePanelsDialog, type CustomizePanelsDialogProps} from './CustomizePanelsDialog';
 import type {DashboardBox} from '../dashboard-settings-dialog/DashboardSettingsDialog';
 import { createProps, renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';

@@ -7,7 +7,7 @@ import type {Mocked} from 'vitest';
 import {restoreSplitJobs, splitJob, splitJobApi, unSplitJob} from './splitJobApi';
 import {apiClient} from './client';
 import {createMockApiError} from '../test/utils';
-import {AddressViewModel} from '../types';
+import {type AddressViewModel} from '../types';
 import type {SplitJobRequest} from '../types/splitJobs';
 
 vi.mock('./client', () => ({

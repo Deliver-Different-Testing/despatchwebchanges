@@ -1,5 +1,5 @@
 import React from 'react';
-import {SendPodDialog, SendPodJobData, SendPodRequest} from './SendPodDialog';
+import {SendPodDialog, type SendPodJobData, type SendPodRequest} from './SendPodDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {sendPodReport} from '../../../api/jobDetailApi';
 import type {ApiError} from '../../../types';

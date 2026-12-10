@@ -7,6 +7,7 @@ using DespatchWeb.Models;
 using DespatchWeb.Models.Dto;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models.Response;
+using DespatchWeb.Services.IntegrationManager;
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -309,6 +310,28 @@ public class NationwideJobControllerTests
         var response = Assert.IsType<FlightSearchResponse>(jsonResult.Value);
         Assert.Empty(response.Flights);
         Assert.NotNull(response.Message);
+    }
+
+    [Fact]
+    public async Task GetScheduledFlightOptions_IntegrationManagerUnavailable_ReturnsUnavailableMessageNotA500()
+    {
+        _flightServiceMock.GetFlightsAsync(
+                Arg.Any<int>(),
+                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<int?>(),
+                Arg.Any<int?>(),
+                Arg.Any<int?>(),
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<int>())
+            .ThrowsAsync(new IntegrationManagerUnavailableException("Unable to authenticate with Integration Manager."));
+
+        var result = await CreateController().GetScheduledFlightOptions(
+            DateTimeOffset.Now.AddDays(1), 16992, airlineId: null, departureAirportId: 1, arrivalAirportId: 2);
+
+        var response = Assert.IsType<FlightSearchResponse>(Assert.IsType<JsonResult>(result).Value);
+        Assert.Empty(response.Flights);
+        Assert.Contains("currently unavailable", response.Message);
     }
 
     [Fact]

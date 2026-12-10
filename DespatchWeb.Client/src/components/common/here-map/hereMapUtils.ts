@@ -18,15 +18,18 @@ import type {
 import {getMd3Scheme, type Md3Mode} from '../../../theme/md3';
 import {DEFAULT_MAP_CONFIG, getDefaultMapCenter, MAP_CONSTANTS, MARKER_ICONS, MARKER_POSITION_THRESHOLD, SVG_TEMPLATES,} from './HereMap.types';
 
-declare const H: any;
 
-interface RoutingParameters {
+type RoutingSection = {polyline: string};
+type RoutingResult = {routes: {sections: RoutingSection[]}[]};
+type ObjectRemover = {removeObject(obj: H.map.Object): void};
+
+type RoutingParameters = {
     routingMode: string;
     transportMode: string;
     origin: string;
     destination: string;
     return: string;
-}
+};
 
 /**
  * Remove a HERE Maps object from a Map or Group, swallowing the SDK's
@@ -34,7 +37,7 @@ interface RoutingParameters {
  * Use this whenever a removeObject call could race with disposal or with a
  * pending async callback that already cleared the object.
  */
-export function safeRemoveObject(target: any, obj: any): void {
+export function safeRemoveObject(target: ObjectRemover | null | undefined, obj: H.map.Object | null | undefined): void {
     if (!target || !obj) return;
     try {
         target.removeObject(obj);
@@ -43,11 +46,16 @@ export function safeRemoveObject(target: any, obj: any): void {
     }
 }
 
+/** The marker a map-group listener fired for. The typings model listeners with DOM events, which HERE's are not. */
+export function eventMarker(evt: Event): H.map.Marker {
+    return (evt as unknown as H.mapevents.Event).target as H.map.Marker;
+}
+
 /**
  * Batched variant of safeRemoveObject. Falls back to per-object removal if
  * the batch call throws (so one stale object doesn't drop the whole batch).
  */
-export function safeRemoveObjects(target: any, objs: any[] | null | undefined): void {
+export function safeRemoveObjects(target: (ObjectRemover & {removeObjects(objs: H.map.Object[]): void}) | null | undefined, objs: H.map.Object[] | null | undefined): void {
     if (!target || !objs?.length) return;
     try {
         target.removeObjects(objs);
@@ -61,7 +69,7 @@ export function safeRemoveObjects(target: any, objs: any[] | null | undefined): 
 /**
  * Initialize HERE Maps platform with API key
  */
-export function initPlatform(credentials: HereMapCredentials): any {
+export function initPlatform(credentials: HereMapCredentials): H.service.Platform {
     return new H.service.Platform({
         apikey: credentials.apiKey,
     });
@@ -72,7 +80,7 @@ export function initPlatform(credentials: HereMapCredentials): any {
  */
 export function createMap(
     elementId: string,
-    platform: any,
+    platform: H.service.Platform,
     config?: HereMapConfig
 ): MapInstance | null {
     const element = document.getElementById(elementId);
@@ -120,7 +128,7 @@ export function createMap(
 /**
  * Resize map while preserving current view
  */
-export function resizeMapPreserveView(map: any): void {
+export function resizeMapPreserveView(map: H.Map): void {
     if (map && map.getViewPort()) {
         // Store current center and zoom
         const center: Point = map.getCenter();
@@ -143,10 +151,10 @@ export function resizeMapPreserveView(map: any): void {
 function createOrUpdateMarker(
     lat: number,
     lng: number,
-    marker: any,
-    map: any,
+    marker: H.map.Marker | null,
+    map: H.Map,
     iconUrl: string
-): any {
+): H.map.Marker {
     if (!marker) {
         const point = new H.geo.Point(lat, lng);
         const icon = new H.map.Icon(iconUrl, {size: {w: 50, h: 50}});
@@ -164,9 +172,9 @@ function createOrUpdateMarker(
 export function createFromMarker(
     lat: number,
     lng: number,
-    fromMarker: any,
-    map: any
-): any {
+    fromMarker: H.map.Marker | null,
+    map: H.Map
+): H.map.Marker {
     return createOrUpdateMarker(lat, lng, fromMarker, map, MARKER_ICONS.FROM);
 }
 
@@ -176,9 +184,9 @@ export function createFromMarker(
 export function createToMarker(
     lat: number,
     lng: number,
-    toMarker: any,
-    map: any
-): any {
+    toMarker: H.map.Marker | null,
+    map: H.Map
+): H.map.Marker {
     return createOrUpdateMarker(lat, lng, toMarker, map, MARKER_ICONS.TO);
 }
 
@@ -188,11 +196,11 @@ export function createToMarker(
 export function createCourierMarker(
     lat: number,
     lng: number,
-    courierMarker: any,
-    map: any,
+    courierMarker: H.map.Marker | null,
+    map: H.Map,
     flight: boolean = false,
     lngDiff: number | undefined
-): any {
+): H.map.Marker | null {
     if (!courierMarker) {
         if (lngDiff !== undefined && flight) {
             const courierPoint = new H.geo.Point(lat, lng);
@@ -225,9 +233,9 @@ export function createCourierMarker(
 export function addExtraMarker(
     lat: number,
     lng: number,
-    extraMarkers: any[],
-    map: any
-): any[] {
+    extraMarkers: H.map.Marker[],
+    map: H.Map
+): H.map.Marker[] {
     const point = new H.geo.Point(lat, lng);
     const icon = new H.map.Icon(MARKER_ICONS.EXTRA, {
         size: {w: 50, h: 50},
@@ -242,7 +250,7 @@ export function addExtraMarker(
 /**
  * Remove all extra markers from the map
  */
-export function removeExtraMarkers(extraMarkers: any[], map: any): any[] {
+export function removeExtraMarkers(extraMarkers: H.map.Marker[], map: H.Map): H.map.Marker[] {
     extraMarkers.forEach((marker) => {
         safeRemoveObject(map, marker);
     });
@@ -252,14 +260,14 @@ export function removeExtraMarkers(extraMarkers: any[], map: any): any[] {
 /**
  * Remove an object from the map by its ID
  */
-export function removeObjectById(id: string, map: any): void {
+export function removeObjectById(id: string, map: H.Map): void {
     if (!map) {
         console.warn('Map is undefined in removeObjectById');
         return;
     }
 
-    map.getObjects().forEach((object: any) => {
-        if (object.id === id) {
+    map.getObjects().forEach((object) => {
+        if ((object as H.map.Polyline).id === id) {
             safeRemoveObject(map, object);
         }
     });
@@ -268,7 +276,7 @@ export function removeObjectById(id: string, map: any): void {
 /**
  * Remove all extra route lines from the map
  */
-export function removeExtraRouteLines(extraRouteLines: any[], map: any): any[] {
+export function removeExtraRouteLines(extraRouteLines: H.map.Polyline[], map: H.Map): H.map.Polyline[] {
     extraRouteLines.forEach((_, index) => {
         removeObjectById('route' + index, map);
     });
@@ -278,7 +286,7 @@ export function removeExtraRouteLines(extraRouteLines: any[], map: any): any[] {
 /**
  * Expand a bounding box by a factor
  */
-function expandBoundingBox(boundingBox: any, factor: number): any {
+function expandBoundingBox(boundingBox: H.geo.Rect, factor: number): H.geo.Rect {
     const topLeft = boundingBox.getTopLeft();
     const bottomRight = boundingBox.getBottomRight();
 
@@ -302,9 +310,9 @@ export function centerMap(
     toLat: number,
     toLng: number,
     job: IHereMapJob | IHereMapChildJob,
-    routeLine: any,
-    extraRouteLines: any[],
-    map: any
+    routeLine: H.map.Polyline | null,
+    extraRouteLines: H.map.Polyline[],
+    map: H.Map
 ): void {
     const totalLat: number = fromLat + toLat;
     const totalLng: number = fromLng + toLng;
@@ -314,9 +322,9 @@ export function centerMap(
     map.setCenter({lat: centerLat, lng: centerLng});
 
     // Get the current bounding box
-    const boundingBox: any = routeLine
+    const boundingBox: H.geo.Rect | undefined = routeLine
         ? routeLine.getBoundingBox()
-        : extraRouteLines[(job as any).index!]?.getBoundingBox();
+        : extraRouteLines[job.index!]?.getBoundingBox();
 
     if (boundingBox) {
         const expandedBoundingBox = expandBoundingBox(
@@ -386,9 +394,9 @@ export function drawFlightPath(
     fromLng: number,
     toLat: number,
     toLng: number,
-    map: any,
+    map: H.Map,
     id: string
-): any {
+): H.map.Polyline {
     const lineString = new H.geo.LineString();
     const startPoint: Point = {lat: fromLat, lng: fromLng};
     const endPoint: Point = {lat: toLat, lng: toLng};
@@ -409,11 +417,11 @@ export function drawFlightPath(
  * Draw a driving route on the map
  */
 function drawDrivingRoute(
-    section: any,
-    map: any,
+    section: RoutingSection,
+    map: H.Map,
     id: string,
     color: string
-): any {
+): H.map.Polyline {
     const linestring = H.geo.LineString.fromFlexiblePolyline(section.polyline);
     const routeLine = new H.map.Polyline(linestring, {
         style: {strokeColor: color, lineWidth: 3},
@@ -428,16 +436,16 @@ function drawDrivingRoute(
  * Handle route viewport adjustment
  */
 function handleRouteViewport(
-    result: any,
+    result: RoutingResult,
     fromLat: number,
     fromLng: number,
     toLat: number,
     toLng: number,
     job: IHereMapJob,
-    routeLine: any,
-    map: any
+    routeLine: H.map.Polyline,
+    map: H.Map
 ): void {
-    if (result.routes[0].sections.length > 1) {
+    if ((result.routes[0]?.sections.length ?? 0) > 1) {
         const group = new H.map.Group();
         const group1 = new H.map.Marker({lat: fromLat, lng: fromLng});
         const group2 = new H.map.Marker({lat: toLat, lng: toLng});
@@ -455,7 +463,7 @@ function handleRouteViewport(
 /**
  * Handle routing errors
  */
-function handleRoutingError(error: any): void {
+function handleRoutingError(error: Error): void {
     console.error('Routing error:', error.message);
 }
 
@@ -463,12 +471,12 @@ function handleRoutingError(error: any): void {
  * Request the fastest car route between two points and hand the result to `onResult`.
  */
 function requestFastCarRoute(
-    platform: any,
+    platform: H.service.Platform,
     fromLat: number,
     fromLng: number,
     toLat: number,
     toLng: number,
-    onResult: (result: any) => void
+    onResult: (result: RoutingResult) => void
 ): void {
     const routingParameters: RoutingParameters = {
         routingMode: 'fast',
@@ -495,19 +503,19 @@ export function drawRouteLine(
     fromLng: number,
     toLat: number,
     toLng: number,
-    routeLine: any,
+    routeLine: H.map.Polyline | null,
     job: IHereMapJob,
-    map: any,
-    platform: any,
+    map: H.Map,
+    platform: H.service.Platform,
     flight: boolean,
     preserveView?: boolean,
-    onRouteDrawn?: (routeLine: any) => void,
+    onRouteDrawn?: (routeLine: H.map.Polyline) => void,
     signal?: AbortSignal
 ): void {
-    const onResult = (result: any): void => {
+    const onResult = (result: RoutingResult): void => {
         if (signal?.aborted) return;
         if (result.routes.length) {
-            result.routes[0].sections.forEach((section: any) => {
+            result.routes[0]?.sections.forEach((section) => {
                 if (flight) {
                     routeLine = drawFlightPath(
                         fromLat,
@@ -521,6 +529,8 @@ export function drawRouteLine(
                     routeLine = drawDrivingRoute(section, map, 'route', 'black');
                 }
             });
+
+            if (!routeLine) return;
 
             if (!preserveView) {
                 handleRouteViewport(
@@ -557,21 +567,21 @@ export function addExtraRouteLine(
     toLng: number,
     index: number,
     flight: boolean,
-    extraRouteLines: any[],
+    extraRouteLines: H.map.Polyline[],
     job: IHereMapJob,
-    map: any,
-    platform: any,
+    map: H.Map,
+    platform: H.service.Platform,
     isScopedJob?: boolean,
     preserveView?: boolean,
-    onRouteAdded?: (routeLine: any, index: number) => void,
+    onRouteAdded?: (routeLine: H.map.Polyline, index: number) => void,
     signal?: AbortSignal
 ): void {
-    const onResult = (result: any): void => {
+    const onResult = (result: RoutingResult): void => {
         if (signal?.aborted) return;
         if (result.routes.length) {
-            result.routes[0].sections.forEach((section: any) => {
+            result.routes[0]?.sections.forEach((section) => {
                 const routeId = 'route' + index;
-                let routeLine: any;
+                let routeLine: H.map.Polyline;
 
                 if (flight) {
                     routeLine = drawFlightPath(
@@ -611,7 +621,7 @@ export function addExtraRouteLine(
                         extraRouteLines,
                         map
                     );
-                    (job as any).index = job.childJobs[index].index;
+                    job.index = job.childJobs[index].index;
                 }
             }
         }
@@ -632,11 +642,11 @@ function filterValidPoints(points: Point[]): Point[] {
 /**
  * Calculate bounds from an array of points
  */
-function calculateBounds(points: Point[]): Bounds {
-    let minLat = points[0].lat;
-    let maxLat = points[0].lat;
-    let minLng = points[0].lng;
-    let maxLng = points[0].lng;
+function calculateBounds(first: Point, points: Point[]): Bounds {
+    let minLat = first.lat;
+    let maxLat = first.lat;
+    let minLng = first.lng;
+    let maxLng = first.lng;
 
     points.forEach((point) => {
         minLat = Math.min(minLat, point.lat);
@@ -651,7 +661,7 @@ function calculateBounds(points: Point[]): Bounds {
 /**
  * Create a padded bounding box from bounds
  */
-function createPaddedBoundingBox(bounds: Bounds, padding: number): any {
+function createPaddedBoundingBox(bounds: Bounds, padding: number): H.geo.Rect {
     const latDiff: number = (bounds.maxLat - bounds.minLat) * padding;
     const lngDiff: number = (bounds.maxLng - bounds.minLng) * padding;
 
@@ -667,7 +677,7 @@ function createPaddedBoundingBox(bounds: Bounds, padding: number): any {
  * Auto-zoom the map to show all visible points
  */
 export function autoZoomToShowAllPoints(
-    map: any,
+    map: H.Map,
     points: Point[],
     padding: number = MAP_CONSTANTS.DEFAULT_PADDING
 ): void {
@@ -683,13 +693,16 @@ export function autoZoomToShowAllPoints(
         return;
     }
 
+    const firstPoint = validPoints[0];
+    if (!firstPoint) return;
+
     if (validPoints.length === 1) {
-        map.setCenter(validPoints[0]);
+        map.setCenter(firstPoint);
         map.setZoom(MAP_CONSTANTS.SINGLE_POINT_ZOOM);
         return;
     }
 
-    const bounds = calculateBounds(validPoints);
+    const bounds = calculateBounds(firstPoint, validPoints);
     const boundingBox = createPaddedBoundingBox(bounds, padding);
     map.getViewModel().setLookAtData({bounds: boundingBox});
 }
@@ -730,12 +743,12 @@ function addJobPoints(job: IHereMapJob, points: Point[]): void {
 /**
  * Add extra marker points to an array
  */
-function addExtraMarkerPoints(extraMarkers: any[], points: Point[]): void {
+function addExtraMarkerPoints(extraMarkers: H.map.Marker[], points: Point[]): void {
     extraMarkers.forEach((marker) => {
         if (marker?.getGeometry) {
             const geometry = marker.getGeometry();
             if (geometry) {
-                points.push({lat: geometry.lat, lng: geometry.lng});
+                points.push({lat: (geometry as H.geo.Point).lat, lng: (geometry as H.geo.Point).lng});
             }
         }
     });
@@ -747,7 +760,7 @@ function addExtraMarkerPoints(extraMarkers: any[], points: Point[]): void {
 export function getAllVisiblePoints(
     job: IHereMapJob,
     courierLocation?: CourierLocation,
-    extraMarkers: any[] = []
+    extraMarkers: H.map.Marker[] = []
 ): Point[] {
     const points: Point[] = [];
 
@@ -787,7 +800,7 @@ export function applyMapTheme(element: HTMLElement | null | undefined, mode: Md3
  * Maps InfoWindow the maps were migrated from, so it must stay identical between them.
  * Hidden until a marker is hovered; the caller fills `.gm-style-iw-content`.
  */
-export function createMapTooltipElement(map: {getElement(): HTMLElement | null}): HTMLDivElement {
+export function createMapTooltipElement(map: {getElement(): Element | null}): HTMLDivElement {
     const tooltip = document.createElement('div');
     tooltip.className = 'gm-style-iw-wrapper';
     tooltip.style.cssText = `
@@ -829,12 +842,37 @@ export function createMapTooltipElement(map: {getElement(): HTMLElement | null})
     return tooltip;
 }
 
+/** Fills the tooltip and positions it above `marker`; no-op when the marker has no screen position. */
+export function showMapTooltip(
+    tooltip: HTMLDivElement,
+    map: {geoToScreen(point: H.geo.IPoint): {x: number; y: number} | null | undefined},
+    marker: H.map.Marker,
+    html: string,
+): void {
+    const contentEl = tooltip.querySelector('.gm-style-iw-content');
+    if (contentEl) {
+        contentEl.innerHTML = html;
+    }
+    const screenPos = map.geoToScreen(marker.getGeometry() as H.geo.Point);
+    if (screenPos) {
+        tooltip.style.left = `${screenPos.x}px`;
+        tooltip.style.top = `${screenPos.y - 40}px`;
+        tooltip.style.display = 'block';
+    }
+}
+
+export function hideMapTooltip(tooltip: HTMLDivElement | null): void {
+    if (tooltip) {
+        tooltip.style.display = 'none';
+    }
+}
+
 /**
  * Move an existing marker only when it has drifted past the noise threshold, keeping the
  * tracked lat/lng in step so small GPS jitter doesn't repaint the map.
  */
 export function moveMarkerIfChanged(
-    entry: {marker: any; lat: number; lng: number},
+    entry: {marker: H.map.Marker; lat: number; lng: number},
     lat: number,
     lng: number,
 ): void {
@@ -856,11 +894,11 @@ export function moveMarkerIfChanged(
  * were each avoiding with their own copy of this loop.
  */
 export function removeStaleMarkers<K>(
-    markers: Map<K, {marker?: unknown} | undefined>,
+    markers: Map<K, {marker?: H.map.Marker} | undefined>,
     currentIds: Set<K>,
-    markerGroup: any,
+    markerGroup: H.map.Group,
 ): void {
-    const stale: unknown[] = [];
+    const stale: H.map.Marker[] = [];
 
     for (const id of [...markers.keys()]) {
         if (currentIds.has(id)) continue;

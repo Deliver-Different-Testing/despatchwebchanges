@@ -108,6 +108,12 @@ public interface IJobCommandRepository
     Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually);
 
     /// <summary>
+    /// The pricing breakdown type for a free-text line name, from the database's own resolver
+    /// (<c>dbo.PB_fncResolveType</c>), so a line the app writes directly is typed the same way as one rating writes.
+    /// </summary>
+    Task<int?> ResolvePricingBreakdownTypeIdAsync(string chargeName, bool isAccessorial);
+
+    /// <summary>
     /// Records staff-entered pricing miles on a job (or reverts to calculated miles when
     /// <paramref name="miles"/> is null) and writes a journey entry carrying the reason. Does not re-rate.
     /// </summary>
@@ -138,6 +144,12 @@ public interface IJobCommandRepository
     /// commit together or not at all. A dispatcher's allocation always wins.
     /// </summary>
     Task<CourierClaimOutcome> ClaimJobForCourierAsync(int jobId, int courierId, int staffId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves a forward-dated job the courier holds to the tenant's today: the date changes and the ready and deliver-by times
+    /// keep their time of day. Nothing is ever moved backwards or set to now.
+    /// </summary>
+    Task<CourierMoveOutcome> MoveJobToTodayForCourierAsync(int jobId, int courierId, int staffId, CancellationToken cancellationToken = default);
 
     Task<CreateMinimalTucJobResponse> CreateMinimalTucJobAsync(CreateMinimalTucJobInputModel data,
         CancellationToken cancellationToken = default);

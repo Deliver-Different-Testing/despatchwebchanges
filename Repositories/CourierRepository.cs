@@ -314,10 +314,11 @@ public partial class CourierRepository(
             var query = Context.TucCouriers.ForCandidateList(Context)
                 .Where(c =>
                     c.Active == true
-                    && EF.Functions.Like(
-                        c.Code + " " + c.UccrName + " " + c.UccrSurname,
-                        $"%{searchTerm}%"
-                    )
+                    && (EF.Functions.Like(
+                            c.Code + " " + c.UccrName + " " + c.UccrSurname,
+                            $"%{searchTerm}%"
+                        )
+                        || EF.Functions.Like(c.UccrReg, $"%{searchTerm}%"))
                 );
 
             // Filter for DG-certified couriers if dgOnly is true
@@ -347,9 +348,10 @@ public partial class CourierRepository(
                 .Select(c => new Suggestion
                 {
                     Id = c.UccrId,
-                    Text = isUsTenant
+                    Text = (isUsTenant
                         ? c.UccrName + " " + c.UccrSurname
-                        : c.Code + " (" + c.UccrName + " " + c.UccrSurname + ")"
+                        : c.Code + " (" + c.UccrName + " " + c.UccrSurname + ")")
+                        + (c.UccrReg == null || c.UccrReg == "" ? "" : " (" + c.UccrReg + ")")
                 })
                 .ToListAsync();
 
@@ -767,7 +769,8 @@ public partial class CourierRepository(
             .Select(c => new Suggestion
             {
                 Id = c.UccrId,
-                Text = $"{c.Code} - {c.UccrName} {c.UccrSurname}"
+                Text = c.Code + " - " + c.UccrName + " " + c.UccrSurname
+                       + (c.UccrReg == null || c.UccrReg == "" ? "" : " (" + c.UccrReg + ")")
             })
             .ToListAsync();
 
@@ -1283,6 +1286,83 @@ public partial class CourierRepository(
 
     private readonly record struct LastDelivery(string? Locality, string? Region, DateTime CompletedAt);
 
+    private sealed class AvailableCourierRow
+    {
+        public int UccrId { get; init; }
+        public string UccrName { get; init; } = string.Empty;
+        public string UccrSurname { get; init; } = string.Empty;
+        public decimal? Latitude { get; init; }
+        public decimal? Longitude { get; init; }
+        public int ChannelId { get; init; }
+        public string UccrVehicle { get; init; } = string.Empty;
+        public List<int> ClearListAreaIDs { get; init; } = [];
+        public string Code { get; init; } = string.Empty;
+        public int? CourierFleetId { get; init; }
+        public string? CourierFleetName { get; init; }
+        public int DisplayOrder { get; init; }
+    }
+
+    private sealed class AvailableCourierJobRow
+    {
+        public int CourierId { get; init; }
+        public DateTime UcjbDate { get; init; }
+        public DateTime? UcjbTime { get; init; }
+        public int? Minutes { get; init; }
+    }
+
+    private async Task<IReadOnlyList<AvailableCourierPosition>> BuildAvailableCourierPositionsAsync(
+        List<AvailableCourierRow> courierData,
+        List<AvailableCourierJobRow> jobData,
+        DateTime now,
+        List<int> courierIds,
+        CancellationToken cancellationToken)
+    {
+        var jobsByCourier = jobData
+            .GroupBy(j => j.CourierId)
+            .ToDictionary(
+                g => g.Key,
+                g => (Count: g.Count(), TimedJobs: g.Where(j => j.UcjbTime != null).ToList()));
+
+        var lastDeliveries = await GetLastDeliveriesAsync(courierIds, now, cancellationToken);
+        var tenantTimeZone = infoService.GetTenantTimeZone();
+
+        return
+        [
+            .. courierData.Select(c =>
+            {
+                var hasJobs = jobsByCourier.TryGetValue(c.UccrId, out var jobs);
+                var hasLastDelivery = lastDeliveries.TryGetValue(c.UccrId, out var lastDelivery);
+
+                return new AvailableCourierPosition
+                {
+                    CourierId = c.UccrId,
+                    CourierName = c.UccrName + " " + c.UccrSurname,
+                    Latitude = c.Latitude,
+                    Longitude = c.Longitude,
+                    ChannelId = c.ChannelId,
+                    VehicleType = MapVehicleTypeToAbbreviation(c.UccrVehicle),
+                    ClearListAreaIDs = c.ClearListAreaIDs,
+                    Code = c.Code,
+                    IsUrgentArmyDriver = c.CourierFleetId != null &&
+                                         ((CourierFleet)c.CourierFleetId.Value).IsUrgentArmy(),
+                    TotalJobs = hasJobs ? jobs.Count : 0,
+                    OverDueJobs = hasJobs
+                        ? jobs.TimedJobs.Count(j =>
+                            j.UcjbDate.CombineWithTime(j.UcjbTime).AddMinutes(j.Minutes ?? 0) < now)
+                        : 0,
+                    DisplayOrder = c.DisplayOrder,
+                    CourierFleetId = c.CourierFleetId,
+                    CourierFleetName = c.CourierFleetName,
+                    LastDeliveryLocality = hasLastDelivery ? lastDelivery.Locality : null,
+                    LastDeliveryRegion = hasLastDelivery ? lastDelivery.Region : null,
+                    LastDeliveryTime = hasLastDelivery
+                        ? TimeZoneHelper.SetDateTimeWithTimeZone(lastDelivery.CompletedAt, tenantTimeZone)
+                        : null
+                };
+            })
+        ];
+    }
+
     private async Task<IReadOnlyList<AvailableCourierPosition>> GetUsAvailableCourierPositionsAsync(
         CourierLocationRequest data, CancellationToken cancellationToken = default)
     {
@@ -1310,19 +1390,19 @@ public partial class CourierRepository(
             }
 
             var courierData = await query
-                .Select(c => new
+                .Select(c => new AvailableCourierRow
                 {
-                    c.UccrId,
-                    c.UccrName,
-                    c.UccrSurname,
+                    UccrId = c.UccrId,
+                    UccrName = c.UccrName,
+                    UccrSurname = c.UccrSurname,
                     Latitude = c.CourierGps.Latitude ?? 0,
                     Longitude = c.CourierGps.Longitude ?? 0,
                     ChannelId = c.UccrChannelId ?? 0,
-                    c.UccrVehicle,
+                    UccrVehicle = c.UccrVehicle,
                     ClearListAreaIDs = c.CourierGps.ZipPolygon.TblClearListAreaPolygons
                         .Select(x => x.ClearListAreaId).ToList(),
-                    c.Code,
-                    c.CourierFleetId,
+                    Code = c.Code,
+                    CourierFleetId = c.CourierFleetId,
                     CourierFleetName = c.CourierFleet != null ? c.CourierFleet.UccfName : null,
                     DisplayOrder = c.TblClearListAreaOrder != null ? c.TblClearListAreaOrder.Status : 0
                 })
@@ -1340,63 +1420,17 @@ public partial class CourierRepository(
                 .Where(j => j.UcjbCourierId.HasValue &&
                             courierIds.Contains(j.UcjbCourierId.Value))
                 .Where(BaseJobRepository.CurrentWorkJob(currentDate)))
-                .Select(j => new
+                .Select(j => new AvailableCourierJobRow
                 {
                     CourierId = j.UcjbCourierId.Value,
-                    j.UcjbDate,
-                    j.UcjbTime,
+                    UcjbDate = j.UcjbDate,
+                    UcjbTime = j.UcjbTime,
                     Minutes = j.AcceptedJobType.Minutes ?? 0
                 })
                 .TagWith("GetUsAvailableCouriers - Step 2: Job Data")
                 .ToListAsync(cancellationToken);
 
-            var jobsByCourier = jobData
-                .GroupBy(j => j.CourierId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => new
-                    {
-                        Count = g.Count(),
-                        TimedJobs = g.Where(j => j.UcjbTime != null).ToList()
-                    }
-                );
-
-            var lastDeliveries = await GetLastDeliveriesAsync(courierIds, currentDate, cancellationToken);
-            var tenantTimeZone = infoService.GetTenantTimeZone();
-
-            return
-            [
-                .. courierData.Select(c =>
-                {
-                    var jobs = jobsByCourier.GetValueOrDefault(c.UccrId);
-                    var hasLastDelivery = lastDeliveries.TryGetValue(c.UccrId, out var lastDelivery);
-
-                    return new AvailableCourierPosition
-                    {
-                        CourierId = c.UccrId,
-                        CourierName = c.UccrName + " " + c.UccrSurname,
-                        Latitude = c.Latitude,
-                        Longitude = c.Longitude,
-                        ChannelId = c.ChannelId,
-                        VehicleType = MapVehicleTypeToAbbreviation(c.UccrVehicle),
-                        ClearListAreaIDs = c.ClearListAreaIDs,
-                        Code = c.Code,
-                        IsUrgentArmyDriver = c.CourierFleetId != null &&
-                                             ((CourierFleet)c.CourierFleetId.Value).IsUrgentArmy(),
-                        TotalJobs = jobs?.Count ?? 0,
-                        OverDueJobs = jobs?.TimedJobs.Count(j =>
-                            j.UcjbDate.CombineWithTime(j.UcjbTime).AddMinutes(j.Minutes) < currentDate) ?? 0,
-                        DisplayOrder = c.DisplayOrder,
-                        CourierFleetId = c.CourierFleetId,
-                        CourierFleetName = c.CourierFleetName,
-                        LastDeliveryLocality = hasLastDelivery ? lastDelivery.Locality : null,
-                        LastDeliveryRegion = hasLastDelivery ? lastDelivery.Region : null,
-                        LastDeliveryTime = hasLastDelivery
-                            ? TimeZoneHelper.SetDateTimeWithTimeZone(lastDelivery.CompletedAt, tenantTimeZone)
-                            : null
-                    };
-                })
-            ];
+            return await BuildAvailableCourierPositionsAsync(courierData, jobData, currentDate, courierIds, cancellationToken);
         }
         catch (Exception e)
         {
@@ -1431,19 +1465,19 @@ public partial class CourierRepository(
             }
 
             var courierData = await query
-                .Select(c => new
+                .Select(c => new AvailableCourierRow
                 {
-                    c.UccrId,
-                    c.UccrName,
-                    c.UccrSurname,
+                    UccrId = c.UccrId,
+                    UccrName = c.UccrName,
+                    UccrSurname = c.UccrSurname,
                     Latitude = c.CourierGps.Latitude ?? 0,
                     Longitude = c.CourierGps.Longitude ?? 0,
                     ChannelId = c.UccrChannelId ?? 0,
-                    c.UccrVehicle,
+                    UccrVehicle = c.UccrVehicle,
                     ClearListAreaIDs = c.CourierGps.Polygon.TblClearListAreaPolygons
                         .Select(x => x.ClearListAreaId).ToList(),
-                    c.Code,
-                    c.CourierFleetId,
+                    Code = c.Code,
+                    CourierFleetId = c.CourierFleetId,
                     CourierFleetName = c.CourierFleet != null ? c.CourierFleet.UccfName : null,
                     DisplayOrder = c.TblClearListAreaOrder != null ? c.TblClearListAreaOrder.Status : 0
                 })
@@ -1462,64 +1496,17 @@ public partial class CourierRepository(
                 .Where(j => j.UcjbCourierId.HasValue &&
                             courierIds.Contains(j.UcjbCourierId.Value))
                 .Where(BaseJobRepository.CurrentWorkJob(now)))
-                .Select(j => new
+                .Select(j => new AvailableCourierJobRow
                 {
                     CourierId = j.UcjbCourierId.Value,
-                    j.UcjbDate,
-                    j.UcjbTime,
-                    j.AcceptedJobType.Minutes
+                    UcjbDate = j.UcjbDate,
+                    UcjbTime = j.UcjbTime,
+                    Minutes = j.AcceptedJobType.Minutes
                 })
                 .TagWith("GetNzAvailableCouriers - Step 2: Job Data")
                 .ToListAsync(cancellationToken);
 
-            var jobsByCourier = jobData
-                .GroupBy(j => j.CourierId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => new
-                    {
-                        Count = g.Count(),
-                        TimedJobs = g.Where(j => j.UcjbTime != null).ToList()
-                    }
-                );
-
-            var lastDeliveries = await GetLastDeliveriesAsync(courierIds, now, cancellationToken);
-            var tenantTimeZone = infoService.GetTenantTimeZone();
-
-            return
-            [
-                .. courierData.Select(c =>
-                {
-                    var jobs = jobsByCourier.GetValueOrDefault(c.UccrId);
-                    var hasLastDelivery = lastDeliveries.TryGetValue(c.UccrId, out var lastDelivery);
-
-                    return new AvailableCourierPosition
-                    {
-                        CourierId = c.UccrId,
-                        CourierName = c.UccrName + " " + c.UccrSurname,
-                        Latitude = c.Latitude,
-                        Longitude = c.Longitude,
-                        ChannelId = c.ChannelId,
-                        VehicleType = MapVehicleTypeToAbbreviation(c.UccrVehicle),
-                        ClearListAreaIDs = c.ClearListAreaIDs,
-                        Code = c.Code,
-                        IsUrgentArmyDriver = c.CourierFleetId != null &&
-                                             ((CourierFleet)c.CourierFleetId.Value).IsUrgentArmy(),
-                        TotalJobs = jobs?.Count ?? 0,
-                        OverDueJobs = jobs?.TimedJobs.Count(j =>
-                            j.UcjbTime != null &&
-                            j.UcjbDate.CombineWithTime(j.UcjbTime).AddMinutes(j.Minutes ?? 0) < now) ?? 0,
-                        DisplayOrder = c.DisplayOrder,
-                        CourierFleetId = c.CourierFleetId,
-                        CourierFleetName = c.CourierFleetName,
-                        LastDeliveryLocality = hasLastDelivery ? lastDelivery.Locality : null,
-                        LastDeliveryRegion = hasLastDelivery ? lastDelivery.Region : null,
-                        LastDeliveryTime = hasLastDelivery
-                            ? TimeZoneHelper.SetDateTimeWithTimeZone(lastDelivery.CompletedAt, tenantTimeZone)
-                            : null
-                    };
-                })
-            ];
+            return await BuildAvailableCourierPositionsAsync(courierData, jobData, now, courierIds, cancellationToken);
         }
         catch (Exception e)
         {

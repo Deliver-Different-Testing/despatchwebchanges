@@ -1427,6 +1427,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.ChildJobId).HasColumnName("ChildJobID");
             entity.Property(e => e.ChildPrebookJobId).HasColumnName("ChildPrebookJobID");
             entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostSource).HasMaxLength(20);
             entity.Property(e => e.Included).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.JobId).HasColumnName("JobID");
             entity.Property(e => e.PrebookJobId).HasColumnName("PrebookJobID");
@@ -1512,6 +1513,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.Charged).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.ChildJobId).HasColumnName("ChildJobID");
             entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostSource).HasMaxLength(20);
             entity.Property(e => e.Included).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.JobId).HasColumnName("JobID");
             entity.Property(e => e.PrebookJobId).HasColumnName("PrebookJobID");
@@ -5969,6 +5971,7 @@ public partial class DespatchContext : DbContext
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
+            entity.Property(e => e.OutsidePerimeterDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.DriverPayDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);
@@ -6535,6 +6538,7 @@ public partial class DespatchContext : DbContext
                 .HasColumnName("toAddressStreetName");
             entity.Property(e => e.TotalDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TotalDistanceRouteKey).HasMaxLength(64).IsUnicode(false);
+            entity.Property(e => e.OutsidePerimeterDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.DriverPayDistance).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TrackingEmail).HasMaxLength(500);
             entity.Property(e => e.TrackingMobile).HasMaxLength(500);

@@ -1,5 +1,5 @@
 import {openMessagingDialog} from './messaging-dialog-react.module';
-import {clearSessionContext, setSessionContext, SessionContextDto} from '../../../api/session';
+import {clearSessionContext, setSessionContext, type SessionContextDto} from '../../../api/session';
 
 const context = (contactId: number): SessionContextDto => ({
     contactId, staffId: null, firstName: 'A', fullName: 'A B', email: null, dispatcher: null,

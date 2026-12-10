@@ -1,7 +1,7 @@
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
 import {renderWithMantine} from '../../../../test/utils';
-import {ListEmptyState, ListEmptyStateProps} from './ListEmptyState';
+import {ListEmptyState, type ListEmptyStateProps} from './ListEmptyState';
 
 const baseProps = (overrides: Partial<ListEmptyStateProps> = {}): ListEmptyStateProps => ({
     noun: 'drivers',

@@ -15,7 +15,7 @@ import {useWindowEvent} from '@mantine/hooks';
 import {ChevronLeft, ChevronRight, X} from 'lucide-react';
 import {Icon} from '../icon/Icon';
 import {getTimezoneAbbreviation} from '../../../utils/dateUtils';
-import {PodPhotoViewerProps, PodPhoto} from "./pod-photo-viewer.types";
+import {type PodPhotoViewerProps, type PodPhoto} from "./pod-photo-viewer.types";
 
 export type {PodPhoto};
 

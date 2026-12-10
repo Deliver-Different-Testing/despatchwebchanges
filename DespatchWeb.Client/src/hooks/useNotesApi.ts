@@ -8,7 +8,7 @@
 import {QueryClient, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {notesApi} from '../api/notesApi';
-import {CreateNoteRequest, JobNote, NoteHistoryEntry, NoteType, UpdateNoteRequest} from '../types';
+import {type CreateNoteRequest, type JobNote, type NoteHistoryEntry, type NoteType, type UpdateNoteRequest} from '../types';
 
 /**
  * Hook to fetch notes for a job

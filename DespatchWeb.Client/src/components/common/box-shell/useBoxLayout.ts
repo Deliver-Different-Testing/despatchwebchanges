@@ -1,9 +1,9 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 import type {BoxShellProps} from './BoxShell';
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {
     clearBoxVisibility,
-    LayoutStorageKeys,
+    type LayoutStorageKeys,
     loadBoxVisibility,
     loadLastActiveLayoutName,
     loadLayouts,
@@ -114,6 +114,8 @@ export function useBoxLayout({
     const remoteReadyRef = useRef(false);
     const lastSyncedRef = useRef<string | null>(null);
 
+    const rehydrateFromStorage = useEffectEvent(() => reloadFromStorage());
+
     useEffect(() => {
         if (!page) return undefined;
         let cancelled = false;
@@ -126,7 +128,7 @@ export function useBoxLayout({
             .then(() => {
                 if (cancelled) return;
                 const after = JSON.stringify(readLocalRows(storageKeys, defaultLayout));
-                if (after !== before) reloadFromStorage();
+                if (after !== before) rehydrateFromStorage();
             })
             .catch(error => {
                 if (!cancelled) console.error('Failed to load dispatch layouts from server:', error);
@@ -139,9 +141,6 @@ export function useBoxLayout({
         return () => {
             cancelled = true;
         };
-        // reloadFromStorage is declared below; it is stable (useCallback) so the
-        // ref is captured correctly without re-running this mount-only effect.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, storageKeys, defaultLayout]);
 
     useEffect(() => {
@@ -250,11 +249,11 @@ export function useBoxLayout({
     ): void => {
         if (currentLayoutName === DEFAULT_LAYOUT_NAME) return;
         setLayouts(prev => {
-            const index = prev.findIndex(l => l.name === currentLayoutName);
-            if (index === -1) return prev;
-            const nextLayout = producer(prev[index].layout);
-            if (layoutPayloadEquals(nextLayout, prev[index].layout)) return prev;
-            const updated = prev.map((l, i) => i === index ? {...l, layout: nextLayout} : l);
+            const target = prev.find(l => l.name === currentLayoutName);
+            if (!target) return prev;
+            const nextLayout = producer(target.layout);
+            if (layoutPayloadEquals(nextLayout, target.layout)) return prev;
+            const updated = prev.map(l => l === target ? {...l, layout: nextLayout} : l);
             saveLayouts(storageKeys, updated);
             return updated;
         });
@@ -301,8 +300,8 @@ export function useBoxLayout({
     ) => {
         writeCurrentLayout(payload => {
             const sourceCol = payload.columns.find(c => c.id === sourceColumnId);
-            if (!sourceCol || sourceIndex < 0 || sourceIndex >= sourceCol.boxes.length) return payload;
-            const moved = sourceCol.boxes[sourceIndex];
+            const moved = sourceCol?.boxes[sourceIndex];
+            if (!sourceCol || !moved || sourceIndex < 0) return payload;
 
             return {
                 ...payload,

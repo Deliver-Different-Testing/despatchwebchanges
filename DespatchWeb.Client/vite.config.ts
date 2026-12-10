@@ -19,8 +19,7 @@ const proxied = {target: hostTarget, changeOrigin: false};
 
 const testMock = (file: string) => fileURLToPath(new URL(`./src/test/mocks/${file}`, import.meta.url));
 
-const nodeModule = (id: string, names: string) =>
-    new RegExp(`[\\\\/]node_modules[\\\\/](${names})[\\\\/]`).test(id);
+const nodeModule = (names: string) => new RegExp(`[\\\\/]node_modules[\\\\/](${names})[\\\\/]`);
 
 const testProjects: TestProjectInlineConfiguration[] = [
     {
@@ -80,22 +79,26 @@ export default defineConfig(({command}) => ({
     build: {
         outDir: '../wwwroot/dist',
         emptyOutDir: true,
-        chunkSizeWarningLimit: 800,
-        rollupOptions: {
+        chunkSizeWarningLimit: 600,
+        rolldownOptions: {
             output: {
-                manualChunks(id) {
-                    if (!id.includes('node_modules')) return undefined;
-                    if (nodeModule(id, 'react|react-dom|react-router|scheduler')) return 'vendor-react';
-                    if (nodeModule(id, '@mantine|@floating-ui|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|react-textarea-autosize|react-number-format|@deliver-different|clsx|tslib')) {
-                        return 'vendor-mantine';
-                    }
-                    if (nodeModule(id, '@tanstack|axios')) return 'vendor-query';
-                    if (nodeModule(id, '@tabler|lucide-react')) return 'vendor-icons';
-                    if (nodeModule(id, 'dayjs|windows-iana')) return 'vendor-dayjs';
-                    if (nodeModule(id, 'react-markdown|remark-gfm|remark-.*|micromark.*|unified|unist-.*|mdast-.*|hast-.*|vfile|vfile-.*|bail|trough|decode-named-character-reference|character-entities.*|trim-lines|html-url-attributes|space-separated-tokens|comma-separated-tokens|property-information|estree-.*|ccount|escape-string-regexp|devlop|longest-streak|markdown-table|zwitch')) {
-                        return 'vendor-markdown';
-                    }
-                    return undefined;
+                codeSplitting: {
+                    groups: [
+                        {name: 'vendor-react', test: nodeModule('react|react-dom|react-router|scheduler'), priority: 50},
+                        {
+                            name: 'vendor-mantine',
+                            test: nodeModule('@mantine|@floating-ui|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|react-textarea-autosize|react-number-format|@deliver-different|clsx|tslib'),
+                            priority: 40,
+                        },
+                        {name: 'vendor-query', test: nodeModule('@tanstack|axios'), priority: 30},
+                        {name: 'vendor-icons', test: nodeModule('@tabler|lucide-react'), priority: 30},
+                        {name: 'vendor-dayjs', test: nodeModule('dayjs|windows-iana'), priority: 30},
+                        {
+                            name: 'vendor-markdown',
+                            test: nodeModule('react-markdown|remark-.*|micromark.*|unified|unist-.*|mdast-.*|hast-.*|vfile|vfile-.*|bail|trough|decode-named-character-reference|character-entities.*|trim-lines|html-url-attributes|space-separated-tokens|comma-separated-tokens|property-information|estree-.*|ccount|escape-string-regexp|devlop|longest-streak|markdown-table|zwitch'),
+                            priority: 20,
+                        },
+                    ],
                 },
             },
         },

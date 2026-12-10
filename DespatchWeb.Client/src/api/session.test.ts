@@ -1,4 +1,4 @@
-import {clearSessionContext, getSession, setSessionContext, SessionContextDto} from './session';
+import {clearSessionContext, getSession, setSessionContext, type SessionContextDto} from './session';
 
 const dto: SessionContextDto = {
     contactId: 5, staffId: 7, firstName: 'Jane', fullName: 'Jane Doe', email: 'j@t.com',

@@ -3,7 +3,7 @@ import React from 'react';
 import {Menu} from '@mantine/core';
 import {Hammer, MapPin, Play, PlayCircle, Square} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
-import {PrebookListModel, RecurringMode} from '../../../types';
+import {type PrebookListModel, RecurringMode} from '../../../types';
 
 export interface RecurringJobsContextMenuProps {
     anchorPosition: { x: number; y: number } | null;

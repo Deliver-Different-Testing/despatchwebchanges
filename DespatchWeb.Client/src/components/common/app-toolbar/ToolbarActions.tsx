@@ -408,7 +408,7 @@ export const LayoutsMenu: React.FC<LayoutsMenuProps> = ({
                     const isActive = layout.name === currentLayoutName;
                     const isDefault = layout.name === DEFAULT_LAYOUT_NAME;
                     return (
-                        <Group key={index} className={classes.row} gap={0} wrap="nowrap">
+                        <Group key={layout.name} className={classes.row} gap={0} wrap="nowrap">
                             <UnstyledButton
                                 onClick={() => handleLoad(index)}
                                 px="sm"

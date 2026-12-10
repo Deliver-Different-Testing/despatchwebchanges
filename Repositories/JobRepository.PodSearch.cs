@@ -42,7 +42,7 @@ public partial class JobRepository
     /// capped the reachable rows at pageSize * 3 per source while the total counted every match, so
     /// a search could report far more jobs than the grid could ever page to.
     /// <para>
-    /// A job-number search resolves in tiers: an exact number (any date), then numbers starting with
+    /// A job-number search resolves in tiers: an exact number (inside the date window, else the newest on any date), then numbers starting with
     /// the term (inside the date window), and only when both find nothing the original "contains"
     /// match, which cannot use an index. A wildcard search evaluates its predicate once, capped at
     /// <see cref="WildcardMatchCap"/> keys, and answers "too broad" instead of timing out.
@@ -87,12 +87,15 @@ public partial class JobRepository
         await using var countContext = await _contextFactory.CreateDbContextAsync(cancellationToken);
         await using var pageContext = await _contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var jobMatch = data.JobSet && !data.JobIdSet && !data.ForceContains
+        var resolution = data.JobSet && !data.JobIdSet && !data.ForceContains
             ? await ResolveJobNumberMatchAsync(countContext, data, cancellationToken)
-            : JobNumberMatch.Contains;
+            : new JobNumberResolution(JobNumberMatch.Contains);
+        var jobMatch = resolution.Match;
 
-        var (countLive, countArchived) = BuildPodSearchQueries(countContext, data, jobMatch);
-        var (pageLive, pageArchived) = BuildPodSearchQueries(pageContext, data, jobMatch);
+        var (countLive, countArchived) =
+            BuildPodSearchQueries(countContext, data, jobMatch, resolution.OutsideWindowJobId);
+        var (pageLive, pageArchived) =
+            BuildPodSearchQueries(pageContext, data, jobMatch, resolution.OutsideWindowJobId);
 
         // One statement across both sources, so live and archive cannot drift against each other
         // the way two independently-executed counts could. The first page also carries the stats
@@ -165,7 +168,10 @@ public partial class JobRepository
             // that shifted mid-scroll can never cut paging short.
             HasMore = pageKeys.Count == pageSize,
             StatusCounts = statusCounts,
-            MatchMode = matchMode
+            MatchMode = matchMode,
+            OutsideWindowCount = resolution.Outside?.Count,
+            OutsideWindowFrom = resolution.Outside?.From,
+            OutsideWindowTo = resolution.Outside?.To
         };
     }
 
@@ -286,32 +292,68 @@ public partial class JobRepository
     }
 
     /// <summary>
-    /// Picks the cheapest job-number match that finds anything. A job with exactly this number, on any
-    /// date, selects <see cref="JobNumberMatch.Exact"/>; otherwise anything starting with the term inside
-    /// the window selects <see cref="JobNumberMatch.Prefix"/>. Both probes are ucjbNumber index seeks;
-    /// only when both are empty does the search fall back to the "contains" scan.
+    /// Picks the cheapest job-number match that finds anything. A job with exactly this number inside the
+    /// window selects <see cref="JobNumberMatch.Exact"/> and the window applies to it. When the number
+    /// exists only outside the window, Exact is selected too, narrowed to the newest such job, and the
+    /// other holders of the number are counted in <see cref="JobNumberResolution.Outside"/>. Otherwise
+    /// anything starting with the term inside the window selects <see cref="JobNumberMatch.Prefix"/>.
+    /// Every probe is a ucjbNumber index seek; only when all are empty does the search fall back to the
+    /// "contains" scan.
     /// </summary>
-    private static async Task<JobNumberMatch> ResolveJobNumberMatchAsync(DespatchContext context,
+    private static async Task<JobNumberResolution> ResolveJobNumberMatchAsync(DespatchContext context,
         PodSearchRequest data, CancellationToken cancellationToken)
     {
         var term = data.Job.Trim();
+        var fromDate = data.FromDate.Date;
+        var toExclusive = data.ToDate.Date.AddDays(1);
         var (live, archived) = FilteredJobSources(context, data);
-        if (await live.Where(j => j.UcjbNumber == term).Select(j => j.UcjbId)
-                .Concat(archived.Where(j => j.UcjbNumber == term).Select(j => j.UcjbId))
+        if (await live.Where(j => j.UcjbNumber == term && j.UcjbDate >= fromDate && j.UcjbDate < toExclusive)
+                .Select(j => j.UcjbId)
+                .Concat(archived.Where(j => j.UcjbNumber == term && j.UcjbDate.HasValue
+                                                                 && j.UcjbDate.Value >= fromDate
+                                                                 && j.UcjbDate.Value < toExclusive)
+                    .Select(j => j.UcjbId))
                 .TagWith("PodSearch - Exact Job Number Probe")
                 .AnyAsync(cancellationToken))
         {
-            return JobNumberMatch.Exact;
+            return new JobNumberResolution(JobNumberMatch.Exact);
+        }
+
+        var exactHolders = await live.Where(j => j.UcjbNumber == term)
+            .Select(j => new { Id = j.UcjbId, Date = (DateTime?)j.UcjbDate })
+            .Concat(ExcludeLiveDuplicates(archived.Where(j => j.UcjbNumber == term), context.TucJobs)
+                .Select(j => new { Id = j.UcjbId, Date = (DateTime?)j.UcjbDate }))
+            .Take(OutsideWindowCountCap + 1)
+            .TagWith("PodSearch - Exact Job Number Outside Window Probe")
+            .ToListAsync(cancellationToken);
+        if (exactHolders.Count > 0)
+        {
+            var newest = exactHolders.OrderByDescending(h => h.Date).ThenByDescending(h => h.Id).First();
+            var known = exactHolders.Where(h => h.Date.HasValue).Select(h => h.Date!.Value.Date).ToList();
+            var complete = exactHolders.Count <= OutsideWindowCountCap && known.Count > 0;
+            return new JobNumberResolution(
+                JobNumberMatch.Exact,
+                newest.Id,
+                new OutsideWindowMatches(
+                    exactHolders.Count - 1,
+                    complete ? known.Min() : null,
+                    complete ? known.Max() : null));
         }
 
         var (prefixLive, prefixArchived) = BuildPodSearchQueries(context, data, JobNumberMatch.Prefix);
-        return await prefixLive.Select(j => j.UcjbId)
-            .Concat(prefixArchived.Select(j => j.UcjbId))
-            .TagWith("PodSearch - Prefix Job Number Probe")
-            .AnyAsync(cancellationToken)
-            ? JobNumberMatch.Prefix
-            : JobNumberMatch.Contains;
+        return new JobNumberResolution(
+            await prefixLive.Select(j => j.UcjbId)
+                .Concat(prefixArchived.Select(j => j.UcjbId))
+                .TagWith("PodSearch - Prefix Job Number Probe")
+                .AnyAsync(cancellationToken)
+                ? JobNumberMatch.Prefix
+                : JobNumberMatch.Contains);
     }
+
+    private sealed record JobNumberResolution(
+        JobNumberMatch Match,
+        int? OutsideWindowJobId = null,
+        OutsideWindowMatches Outside = null);
 
     /// <summary>
     /// Jobs starting with the term on any date, under the same client, courier and speed filters, up to
@@ -355,12 +397,13 @@ public partial class JobRepository
     /// <param name="context">Context both queries are built against, so the duplicate exclusion
     /// stays a single NOT EXISTS.</param>
     /// <param name="data">Search parameters.</param>
-    /// <param name="jobMatch">How the job-number term matches. An exact match brings in the named job
-    /// on any date — the user named one job — alongside the in-window jobs whose numbers start with the
-    /// term, so an old job with the exact number never hides today's. Client, courier and speed filters
+    /// <param name="jobMatch">How the job-number term matches. Client, courier and speed filters
     /// apply throughout.</param>
+    /// <param name="outsideWindowJobId">With an exact match, the one out-of-window job with the exact
+    /// number to include alongside the in-window jobs whose numbers start with the term.</param>
     private static (IQueryable<TucJob> Live, IQueryable<TucJobArchive> Archived) BuildPodSearchQueries(
-        DespatchContext context, PodSearchRequest data, JobNumberMatch jobMatch = JobNumberMatch.Contains)
+        DespatchContext context, PodSearchRequest data, JobNumberMatch jobMatch = JobNumberMatch.Contains,
+        int? outsideWindowJobId = null)
     {
         IQueryable<TucJob> live;
         IQueryable<TucJobArchive> archived;
@@ -385,7 +428,7 @@ public partial class JobRepository
 
         (live, archived) = FilteredJobSources(context, data);
 
-        if (!exact)
+        if (!exact || !outsideWindowJobId.HasValue)
         {
             live = live.Where(j => j.UcjbDate >= fromDate && j.UcjbDate < toExclusive);
             archived = archived.Where(j =>
@@ -395,16 +438,18 @@ public partial class JobRepository
         // Each match kind is added as its own Where rather than folded into one expression with
         // flags, so the SQL carries only the predicate in play and the seekable ones stay seekable.
         // The exact form still leads with StartsWith, so it seeks the same ucjbNumber range.
-        if (exact)
+        if (exact && outsideWindowJobId.HasValue)
         {
+            var outsideId = outsideWindowJobId.Value;
             live = live.Where(j => j.UcjbNumber.StartsWith(term)
-                                   && (j.UcjbNumber == term || (j.UcjbDate >= fromDate && j.UcjbDate < toExclusive)));
+                                   && (j.UcjbId == outsideId
+                                       || (j.UcjbDate >= fromDate && j.UcjbDate < toExclusive)));
             archived = archived.Where(j => j.UcjbNumber.StartsWith(term)
-                                           && (j.UcjbNumber == term
+                                           && (j.UcjbId == outsideId
                                                || (j.UcjbDate.HasValue && j.UcjbDate.Value >= fromDate
                                                                        && j.UcjbDate.Value < toExclusive)));
         }
-        else if (prefix)
+        else if (exact || prefix)
         {
             live = live.Where(j => j.UcjbNumber.StartsWith(term));
             archived = archived.Where(j => j.UcjbNumber.StartsWith(term));

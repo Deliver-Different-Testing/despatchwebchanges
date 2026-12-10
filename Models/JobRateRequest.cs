@@ -17,6 +17,7 @@ public sealed class JobRateRequest
     public decimal? StoredMiles { get; set; }
     public string? StoredRouteKey { get; set; }
     public bool StoredMilesAreManual { get; set; }
+    public decimal? StoredOutsideDistance { get; set; }
 
     /// <summary>Whether freshly measured miles may be written back to the job (live jobs only).</summary>
     public bool CanStoreMiles { get; set; }

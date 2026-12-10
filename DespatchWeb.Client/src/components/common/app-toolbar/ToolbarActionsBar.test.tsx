@@ -1,7 +1,7 @@
 import React from 'react';
 import {fireEvent, screen} from '@testing-library/react';
 import {renderWithMantine} from '../../../test/utils';
-import {ToolbarActionsBar, ToolbarActionItem} from './ToolbarActionsBar';
+import {ToolbarActionsBar, type ToolbarActionItem} from './ToolbarActionsBar';
 
 const renderBar = (props: {actions: ToolbarActionItem[]; compact?: boolean}) =>
     renderWithMantine(<ToolbarActionsBar {...props} />);

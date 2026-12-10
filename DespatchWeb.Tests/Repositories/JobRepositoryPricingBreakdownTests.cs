@@ -6,6 +6,7 @@ using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using static DespatchWeb.Tests.Helpers.JobSeedBuilders;
 
 namespace DespatchWeb.Tests.Repositories;
 
@@ -2278,18 +2279,6 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
                 ChargeAmount = itemAmount * shareB / 100m, CostAmount = costAmount * shareB / 100m
             });
     }
-
-    private static TucJob CreateJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
-    };
-
-    private static TucJobArchive CreateArchivedJob(int id, string jobNumber) => new()
-    {
-        UcjbId = id,
-        UcjbNumber = jobNumber
-    };
 
     private static TucJobBooking CreatePrebookJob(int id, string jobNumber) => new()
     {

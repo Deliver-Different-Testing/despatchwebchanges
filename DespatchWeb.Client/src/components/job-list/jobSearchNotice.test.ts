@@ -51,12 +51,19 @@ describe('searchNoticeEmptyState', () => {
 
 describe('matchModeLabel', () => {
     it.each([
-        ['exact', 'Job number E3739 from any date, and numbers starting with it'],
+        ['exact', 'Job number E3739, and numbers starting with it'],
         ['prefix', 'Job numbers starting with E3739'],
         ['contains', null],
         [null, null],
     ] as const)('%s → %s', (matchMode, expected) => {
         expect(matchModeLabel(notice({matchMode}))).toBe(expected);
+    });
+
+    it('says the newest outside job is shown when older ones share the number', () => {
+        expect(matchModeLabel(notice({matchMode: 'exact', outsideWindowCount: 1})))
+            .toBe('Newest job E3739 outside the dates; 1 older job shares the number');
+        expect(matchModeLabel(notice({matchMode: 'exact', outsideWindowCount: 3})))
+            .toBe('Newest job E3739 outside the dates; 3 older jobs share the number');
     });
 
     it('needs the term the result was searched with', () => {

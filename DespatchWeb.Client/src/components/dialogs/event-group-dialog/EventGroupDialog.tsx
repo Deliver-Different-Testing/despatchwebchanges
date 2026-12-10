@@ -10,7 +10,7 @@ import timezone from 'dayjs/plugin/timezone';
 import {
     DialogShell, DialogHeader, DialogFooter, dialogContentBg, dialogSize, sectionPaperProps,
 } from '../shared/mantine';
-import { EventGroupViewModel, StaffSuggestion } from '../../../types';
+import { type EventGroupViewModel, type StaffSuggestion } from '../../../types';
 import { formatDateForApi, getInputDateFormat, getTimezoneAbbreviation } from '../../../utils/dateUtils';
 import { Icon } from '../../common/icon/Icon';
 import { NoData } from '../../common/no-data/NoData';
@@ -67,29 +67,23 @@ export const EventGroupDialog: React.FC<EventGroupDialogProps> = ({
         const parsed = value ? dayjs(value) : null;
         if (!parsed?.isValid()) return;
         setLocalEvents(prev => {
-            const updated = [...prev];
-            updated[index] = { ...updated[index], dueTime: parsed.toDate() };
-            return updated;
+            return prev.map((e, i) => i === index ? { ...e, dueTime: parsed.toDate() } : e);
         });
     }, []);
 
     const handleUserChange = useCallback((index: number, user: StaffSuggestion | null) => {
         setLocalEvents(prev => {
-            const updated = [...prev];
-            updated[index] = {
-                ...updated[index],
+            return prev.map((e, i) => i === index ? {
+                ...e,
                 assignTo: user ? { id: user.id, text: user.text } : undefined,
-            };
-            return updated;
+            } : e);
         });
     }, []);
 
     const handleActiveToggle = useCallback((index: number) => {
         setShowNothingSelected(false);
         setLocalEvents(prev => {
-            const updated = [...prev];
-            updated[index] = { ...updated[index], active: !updated[index].active };
-            return updated;
+            return prev.map((e, i) => i === index ? { ...e, active: !e.active } : e);
         });
     }, []);
 

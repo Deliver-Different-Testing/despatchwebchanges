@@ -7,8 +7,8 @@
 import React from 'react';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {NoteManagementDialog} from './NoteManagementDialog';
-import {NoteManagementDialogProps} from './types';
-import {JobNote, NoteType} from '../../../types/notes';
+import {type NoteManagementDialogProps} from './types';
+import {type JobNote, type NoteType} from '../../../types/notes';
 import {renderWithMantineProviders} from '../../../test/utils';
 import {setupUser} from '../../../test/utils/setupUser';
 

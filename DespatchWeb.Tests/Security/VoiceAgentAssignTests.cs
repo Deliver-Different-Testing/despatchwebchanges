@@ -17,18 +17,17 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace DespatchWeb.Tests.Security;
 
@@ -216,6 +215,78 @@ public class VoiceAgentAssignTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
         await NothingWasClaimed();
+    }
+
+    private const string MovePath = "/internal/voice-agent/courier-move-to-today";
+
+    private static async Task<HttpResponseMessage> PostMove(HttpClient client, string? bearer, string body = Body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, MovePath) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        if (bearer is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        request.Headers.Add("X-Tenant-Id", "1");
+        return await client.SendAsync(request);
+    }
+
+    [Theory]
+    [InlineData(CourierMoveOutcome.Moved, "moved")]
+    [InlineData(CourierMoveOutcome.AlreadyToday, "already_today")]
+    [InlineData(CourierMoveOutcome.Unavailable, "unavailable")]
+    [InlineData(CourierMoveOutcome.NotFound, "not_found")]
+    public async Task Move_ForAMappedServiceAccount_ReturnsTheOutcome_AndAttributesTheStaff(CourierMoveOutcome outcome, string expected)
+    {
+        var client = await Server();
+        _dispatch.MoveJobToTodayForCourierAsync(default, default, default, default).ReturnsForAnyArgs(outcome);
+
+        var response = await PostMove(client, ClusterToken());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($$"""{"outcome":"{{expected}}"}""", await response.Content.ReadAsStringAsync());
+        await _dispatch.Received(1).MoveJobToTodayForCourierAsync(10, 7, 42, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(CourierMoveOutcome.InvalidStaff, "invalid_staff")]
+    [InlineData(CourierMoveOutcome.InvalidCourier, "invalid_courier")]
+    public async Task Move_WhenStaffOrCourierIsRefused_IsABadRequest(CourierMoveOutcome outcome, string expected)
+    {
+        var client = await Server();
+        _dispatch.MoveJobToTodayForCourierAsync(default, default, default, default).ReturnsForAnyArgs(outcome);
+
+        var response = await PostMove(client, ClusterToken());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal($$"""{"error":"{{expected}}"}""", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Move_WithAnInvalidBody_IsRefused_AndMovesNothing()
+    {
+        var response = await PostMove(await Server(), ClusterToken(), """{"jobId":10,"courierId":7,"staffId":42}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await _dispatch.DidNotReceiveWithAnyArgs().MoveJobToTodayForCourierAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Move_WithAHubAgentToken_IsRefused_AndMovesNothing()
+    {
+        var response = await PostMove(await Server(), HubAgentToken());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await _dispatch.DidNotReceiveWithAnyArgs().MoveJobToTodayForCourierAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Move_WhenTheServiceThrows_Is500_WithAFixedErrorCode()
+    {
+        var client = await Server();
+        _dispatch.MoveJobToTodayForCourierAsync(default, default, default, default)
+            .ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+
+        var response = await PostMove(client, ClusterToken());
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("""{"error":"move_failed"}""", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

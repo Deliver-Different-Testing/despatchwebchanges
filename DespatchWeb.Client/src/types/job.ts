@@ -2,7 +2,7 @@
  * Job-related interfaces for React components
  */
 
-import {AddressViewModel} from './address';
+import {type AddressViewModel} from './address';
 
 export interface Suggestion {
     id: number;

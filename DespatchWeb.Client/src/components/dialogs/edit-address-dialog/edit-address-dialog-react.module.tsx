@@ -1,6 +1,6 @@
 import React from 'react';
 import {EditAddressDialog} from './EditAddressDialog';
-import {EditAddressDialogViewModel} from '../../../types';
+import {type EditAddressDialogViewModel} from '../../../types';
 import type {ToastService} from '../../../services/toastService';
 import {AddressType} from '../../../types/enums/address-type.enum';
 import {islandTree} from '../../../theme/DfrntMantineProvider';

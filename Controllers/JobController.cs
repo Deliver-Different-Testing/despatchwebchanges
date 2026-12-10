@@ -244,19 +244,11 @@ public class JobController(
                     nameof(breakdown));
             }
 
-            var partnerGuard = await RejectIfAnyPartnerJobAsync(breakdown.JobId, breakdown.ChildJobId);
-            if (partnerGuard != null)
+            var priceEditRejection = await RejectPriceEditAsync(await RejectIfAnyPartnerJobAsync(breakdown.JobId, breakdown.ChildJobId), jobId.Value);
+            if (priceEditRejection != null)
             {
-                return partnerGuard;
+                return priceEditRejection;
             }
-
-            if (!await pricingPermissionService.CanModifyPriceBreakdownAsync())
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    "You do not have permission to modify price breakdowns");
-            }
-
-            await pricingPermissionService.ValidateJobAccessAsync(jobId.Value);
 
             Log.Information("Adding price breakdown for job {JobId} (archived: {IsArchived})", jobId,
                 breakdown.IsArchived);
@@ -306,19 +298,11 @@ public class JobController(
                     nameof(breakdown));
             }
 
-            var partnerGuard = await RejectIfAnyPartnerJobAsync(breakdown.JobId, breakdown.ChildJobId);
-            if (partnerGuard != null)
+            var priceEditRejection = await RejectPriceEditAsync(await RejectIfAnyPartnerJobAsync(breakdown.JobId, breakdown.ChildJobId), jobId.Value);
+            if (priceEditRejection != null)
             {
-                return partnerGuard;
+                return priceEditRejection;
             }
-
-            if (!await pricingPermissionService.CanModifyPriceBreakdownAsync())
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    "You do not have permission to modify price breakdowns");
-            }
-
-            await pricingPermissionService.ValidateJobAccessAsync(jobId.Value);
 
             Log.Information("Updating price breakdown for job {JobId} (archived: {IsArchived})",
                 breakdown.JobId ?? breakdown.PrebookJobId, breakdown.IsArchived);
@@ -363,19 +347,11 @@ public class JobController(
 
         try
         {
-            var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);
-            if (partnerGuard != null)
+            var priceEditRejection = await RejectPriceEditAsync(await RejectIfPartnerJobAsync(request.JobId), request.JobId);
+            if (priceEditRejection != null)
             {
-                return partnerGuard;
+                return priceEditRejection;
             }
-
-            if (!await pricingPermissionService.CanModifyPriceBreakdownAsync())
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    "You do not have permission to modify price breakdowns");
-            }
-
-            await pricingPermissionService.ValidateJobAccessAsync(request.JobId);
 
             Log.Information("Deleting price breakdown for charge {ChargeId} (archived: {IsArchived})",
                 request.ChargeId, request.IsArchived);
@@ -420,19 +396,11 @@ public class JobController(
 
         try
         {
-            var partnerGuard = await RejectIfPartnerJobAsync(request.JobId);
-            if (partnerGuard != null)
+            var priceEditRejection = await RejectPriceEditAsync(await RejectIfPartnerJobAsync(request.JobId), request.JobId);
+            if (priceEditRejection != null)
             {
-                return partnerGuard;
+                return priceEditRejection;
             }
-
-            if (!await pricingPermissionService.CanModifyPriceBreakdownAsync())
-            {
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    "You do not have permission to modify price breakdowns");
-            }
-
-            await pricingPermissionService.ValidateJobAccessAsync(request.JobId);
 
             Log.Information("Updating split pricing breakdown for job {JobId}", request.JobId);
 
@@ -1559,7 +1527,7 @@ public class JobController(
 
             try
             {
-                var isUsTenant = infoService.IsUsTenant();
+                var isUsTenant = infoService.UsesUsRating(); // the rating engine (US and AU), not the country
                 if (isUsTenant)
                 {
                     var jobDetails = await jobQueryRepository.GetJobDetailsForRatingAsync(parentId.Value);
@@ -2138,7 +2106,7 @@ public class JobController(
                 return Ok();
             }
 
-            var isUsTenant = infoService.IsUsTenant();
+            var isUsTenant = infoService.UsesUsRating(); // the rating engine (US and AU), not the country
             if (isUsTenant)
             {
                 var jobDetails = await jobQueryRepository.GetJobBookingDetailsForRatingAsync(jobId);
@@ -2947,7 +2915,7 @@ public class JobController(
 
         await jobCommandRepository.SetJobRatedManuallyAsync(jobId, isBooking, false);
 
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating();
 
         if (isUsCustomer)
         {
@@ -3287,7 +3255,7 @@ public class JobController(
             var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
-            if (infoService.IsUsTenant())
+            if (infoService.UsesUsRating())
             {
                 await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
             }
@@ -3380,7 +3348,7 @@ public class JobController(
     {
         var isArchived = !isBooking && await jobQueryRepository.IsJobArchived(jobId);
 
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating();
 
         ApiRerate result;
         if (isUsCustomer)
@@ -3519,6 +3487,23 @@ public class JobController(
             Log.Error(ex, "Error rejecting partner rate for job {JobId}", request.JobId);
             return Json(new PartnerInboundJobActionResponse { Success = false, ErrorMessage = ex.Message });
         }
+    }
+
+    private async Task<IActionResult> RejectPriceEditAsync(IActionResult partnerGuard, int jobId)
+    {
+        if (partnerGuard != null)
+        {
+            return partnerGuard;
+        }
+
+        if (!await pricingPermissionService.CanModifyPriceBreakdownAsync())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                "You do not have permission to modify price breakdowns");
+        }
+
+        await pricingPermissionService.ValidateJobAccessAsync(jobId);
+        return null;
     }
 
     private async Task<IActionResult> RejectIfPartnerJobAsync(int jobId)

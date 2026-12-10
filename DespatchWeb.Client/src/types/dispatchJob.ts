@@ -9,10 +9,10 @@
 import type React from 'react';
 import type {Dayjs} from 'dayjs';
 import type {AddressViewModel} from './address';
-import type {JobNumberMatchMode} from './interfaces/job.interface';
+import type {IDispatchJobRoutingFields, JobNumberMatchMode} from './interfaces/job.interface';
 import type {ShowToastFn} from '../services/toastService';
 
-import {RequestOptions} from "../api/requestOptions";
+import {type RequestOptions} from "../api/requestOptions";
 
 // Re-export shared types that the AngularJS layer already defines
 export interface DispatchJobSuggestion {
@@ -77,7 +77,7 @@ export interface AiCourierSuggestion {
  * Core dispatch job model — the transformed domain object
  * that React receives from the AngularJS home controller.
  */
-export interface DispatchJob {
+export interface DispatchJob extends IDispatchJobRoutingFields<DispatchJobSuggestion> {
     // Core identifiers
     selected?: boolean;
     /** Job search: an exact job-number match dated outside the searched window. */
@@ -129,30 +129,6 @@ export interface DispatchJob {
     pickupContact?: string;
     deliveryContact?: string;
 
-    // Routing data
-    direct?: boolean;
-    speed?: string;
-    notify?: string;
-    vehicle?: DispatchJobSuggestion;
-
-    // Job properties
-    client?: string;
-    clientId?: number;
-    clientName?: string;
-    refA?: string;
-    jobType?: number;
-    minutes?: number;
-    pickupTime?: number;
-    alertLatePickup?: number;
-    deliveryTime?: number;
-    alertLateDelivery?: number;
-    // Late call fields
-    lp?: number;
-    ld?: number;
-
-    // Job flags
-    locked?: boolean;
-    isPartnerJob?: boolean;
     invoiced?: boolean;
     allowSplit?: boolean;
     isActive?: boolean;

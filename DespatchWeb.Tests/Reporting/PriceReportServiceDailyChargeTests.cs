@@ -1,6 +1,5 @@
 using DeliverDifferentReporting.Services;
 using DespatchWeb.Interfaces;
-using DespatchWeb.Models.Dto;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Services;
 using Microsoft.AspNetCore.Http;

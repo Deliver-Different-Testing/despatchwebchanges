@@ -12,12 +12,11 @@ import type {Dayjs} from "dayjs";
 // Type-only both ways: `job.interface` imports IFlightSegment back from here,
 // and erased imports keep that cycle harmless.
 
-export interface IFlightViewModel {
+export interface IFlightViewModelCommon<TTime, TSegment> {
     airline: string;
-    airlineCode?: string;
     flightNumber: string;
-    departureTime: Dayjs;
-    arrivalTime: Dayjs;
+    departureTime: TTime;
+    arrivalTime: TTime;
     departureAirport: string;
     arrivalAirport: string;
     duration: string;
@@ -33,13 +32,15 @@ export interface IFlightViewModel {
     airlineId: number;
     departureTimeZone: string;
     arrivalTimeZone: string;
-
-    // Multi-segment support
     isMultiSegment: boolean;
     elapsedTime: number;
     score: number;
     connectionId: string;
-    flightSegments: IFlightSegment[];
+    flightSegments: TSegment[];
+}
+
+export interface IFlightViewModel extends IFlightViewModelCommon<Dayjs, IFlightSegment> {
+    airlineCode?: string;
 
     // Private
     _departureTimeStr: string;
@@ -98,30 +99,5 @@ export interface AssignFlightToJobRequest {
     packageDeliveryNotes?: string;
 }
 
-export interface IFlightViewModelDto {
-    airline: string;
-    flightNumber: string;
-    departureTime: string; // ISO string from API
-    arrivalTime: string;   // ISO string from API
-    departureAirport: string;
-    arrivalAirport: string;
-    duration: string;
-    stops: number;
-    aircraft: string;
-    serviceClasses: string[];
-    isCodeShare: boolean;
-    serviceType: string;
-    isCharter: boolean;
-    serviceTypeDescription: string;
-    amount: number;
-    codeShareAirline: string;
-    airlineId: number;
-    departureTimeZone: string;
-    arrivalTimeZone: string;
-    isMultiSegment: boolean;
-    elapsedTime: number;
-    score: number;
-    connectionId: string;
-    flightSegments: IFlightSegmentDto[];
-}
+export type IFlightViewModelDto = IFlightViewModelCommon<string, IFlightSegmentDto>;
 

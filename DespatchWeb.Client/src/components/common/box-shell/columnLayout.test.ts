@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {
     addColumnToPayload,
     MAX_COLUMNS,

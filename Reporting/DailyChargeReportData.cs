@@ -124,7 +124,7 @@ public sealed class DailyChargeReportData
 
         foreach (var line in job.Current)
         {
-            switch (PriceLineClassifier.Classify(line.ChargeName))
+            switch (PriceLineClassifier.Classify(line.PricingBreakdownTypeId, line.ChargeName))
             {
                 case PriceLineClassifier.Bucket.Fuel:
                     fuel += line.ChargeAmount;

@@ -2,12 +2,12 @@ import {pluralise} from '../../../utils/pluralise';
 import React, {useMemo, useState} from 'react';
 import {useComplianceList, useComplianceReminderPreview, useSendComplianceReminders} from '../../../hooks/useDriverManagementApi';
 import {
-    ComplianceFilter,
-    ComplianceReminderChannel,
-    ComplianceReminderResult,
-    CourierCompliance,
-    FleetOption,
-    PaginatedRequest,
+    type ComplianceFilter,
+    type ComplianceReminderChannel,
+    type ComplianceReminderResult,
+    type CourierCompliance,
+    type FleetOption,
+    type PaginatedRequest,
 } from '../../../types';
 import {driverManagementApi} from '../../../api/driverManagementApi';
 import {summarizeCompliance} from '../../../api/aiAssistantApi';
@@ -15,11 +15,11 @@ import {AiSummaryCard} from '../../../components/common/ai-summary-card/AiSummar
 import {isAiEnabled} from '../../../utils/aiSettings';
 import {
     DataTable,
-    DataTableColumn,
+    type DataTableColumn,
     FilterToolbar,
     getComplianceTypeColor,
     ListEmptyState,
-    SortState,
+    type SortState,
     StatCard,
 } from './shared';
 import type {ShowToastFn} from '../../../services/toastService';

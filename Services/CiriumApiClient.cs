@@ -1,8 +1,5 @@
 #nullable enable
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text.Json;
-using DespatchWeb.Helpers;
 using DespatchWeb.Services.IntegrationManager;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
@@ -107,7 +104,7 @@ public sealed class CiriumApiClient(
         var (baseUrl, bearerToken) = await access.ResolveAsync(nameof(CiriumApiClient), ct);
         if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(bearerToken))
         {
-            throw new InvalidOperationException(
+            throw new IntegrationManagerUnavailableException(
                 baseUrl is null
                     ? "Integration Manager URL is not configured."
                     : "Unable to authenticate with Integration Manager.");

@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
-import {apiClient, ApiError} from '../api/client';
-import {setSessionContext, SessionContextDto} from '../api/session';
+import {apiClient, type ApiError} from '../api/client';
+import {setSessionContext, type SessionContextDto} from '../api/session';
 
 export const sessionContextKey = ['session', 'context'] as const;
 

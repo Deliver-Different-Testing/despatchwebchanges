@@ -682,26 +682,8 @@ public partial class JobRepository
                 throw new ArgumentOutOfRangeException(nameof(property), property, null);
         }
 
-        var entries = Context.ChangeTracker.Entries()
-            .Where(e => e.State == EntityState.Modified)
-            .ToList();
+        await SaveTrackedChangesWithLoggingAsync();
 
-        var logMessages = new List<string> { $"Entities to be updated: {entries.Count}" };
-
-        foreach (var entry in entries)
-        {
-            logMessages.Add($"Entity: {entry.Entity.GetType().Name}");
-            logMessages.AddRange(
-                entry.Properties
-                    .Where(p => p.IsModified)
-                    .Select(p => $"  {p.Metadata.Name}: {p.OriginalValue} -> {p.CurrentValue}")
-            );
-        }
-
-        Log.Debug("{ChangeTrackerInfo}", string.Join(", ", logMessages));
-
-        var changeCount = await Context.SaveChangesAsync();
-        Log.Debug("Changes saved: {ChangeCount}", changeCount);
 
         // Add additional notes for undeliverable location
         if (property == JobProperty.UndeliverableLocationID && job.UndeliverableLocation?.Message != null)
@@ -1357,26 +1339,8 @@ public partial class JobRepository
                 throw new ArgumentOutOfRangeException(nameof(property), property, null);
         }
 
-        var entries = Context.ChangeTracker.Entries()
-            .Where(e => e.State == EntityState.Modified)
-            .ToList();
+        await SaveTrackedChangesWithLoggingAsync();
 
-        var logMessages = new List<string> { $"Entities to be updated: {entries.Count}" };
-
-        foreach (var entry in entries)
-        {
-            logMessages.Add($"Entity: {entry.Entity.GetType().Name}");
-            logMessages.AddRange(
-                entry.Properties
-                    .Where(p => p.IsModified)
-                    .Select(p => $"  {p.Metadata.Name}: {p.OriginalValue} -> {p.CurrentValue}")
-            );
-        }
-
-        Log.Debug("{ChangeTrackerInfo}", string.Join(", ", logMessages));
-
-        var changeCount = await Context.SaveChangesAsync();
-        Log.Debug("Changes saved: {ChangeCount}", changeCount);
     }
 
     public async Task ChangeArchivedJobCourierAsync(int jobId, int newCourierId)
@@ -1615,4 +1579,28 @@ public partial class JobRepository
             JobProperty.DeliverToLeaveID => query.Include(j => j.DeliverToLeave),
             _ => query
         };
+
+    private async Task SaveTrackedChangesWithLoggingAsync()
+    {
+        var entries = Context.ChangeTracker.Entries()
+            .Where(e => e.State == EntityState.Modified)
+            .ToList();
+
+        var logMessages = new List<string> { $"Entities to be updated: {entries.Count}" };
+
+        foreach (var entry in entries)
+        {
+            logMessages.Add($"Entity: {entry.Entity.GetType().Name}");
+            logMessages.AddRange(
+                entry.Properties
+                    .Where(p => p.IsModified)
+                    .Select(p => $"  {p.Metadata.Name}: {p.OriginalValue} -> {p.CurrentValue}")
+            );
+        }
+
+        Log.Debug("{ChangeTrackerInfo}", string.Join(", ", logMessages));
+
+        var changeCount = await Context.SaveChangesAsync();
+        Log.Debug("Changes saved: {ChangeCount}", changeCount);
+    }
 }

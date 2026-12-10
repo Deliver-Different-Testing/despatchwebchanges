@@ -19,6 +19,7 @@ export function itHidesAccessorialChargesForNetworkPartner(renderMenu: RenderMen
         try {
             renderMenu({currentJob: jobWithAccessorials});
             const [, npMenuButton] = screen.getAllByRole('button', {name: 'Job actions'});
+            if (!npMenuButton) throw new Error('Network partner job actions button not rendered');
             await user.click(npMenuButton);
             expect(screen.queryByRole('menuitem', {name: 'Accessorial charges'})).not.toBeInTheDocument();
         } finally {
@@ -40,6 +41,7 @@ export function itHidesActionForNetworkPartner(renderMenu: RenderMenu, job: Disp
         try {
             renderMenu({currentJob: job});
             const [, npMenuButton] = screen.getAllByRole('button', {name: 'Job actions'});
+            if (!npMenuButton) throw new Error('Network partner job actions button not rendered');
             await user.click(npMenuButton);
             expect(screen.queryByRole('menuitem', {name: label})).not.toBeInTheDocument();
         } finally {

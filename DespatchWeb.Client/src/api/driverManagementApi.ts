@@ -1,24 +1,24 @@
 import {apiClient, downloadBlob} from './client';
 import {
-    PaginatedRequest,
-    PaginatedResponse,
-    FleetOption,
-    CourierDataDashboard,
-    TodayActiveDriverFilter,
-    TodayActiveDriverPaginated,
-    ComplianceFilter,
-    CourierCompliancePaginated,
-    ComplianceReminderRequest,
-    ComplianceReminderResult,
-    AfterHoursFilter,
-    AfterHoursPaginated,
-    AfterHoursCourierScheduleItem,
-    DriverEmail,
-    GroupEmailData,
-    CourierDailyEarningsPaginated,
-    DriverPayPeriodOverview,
+    type PaginatedRequest,
+    type PaginatedResponse,
+    type FleetOption,
+    type CourierDataDashboard,
+    type TodayActiveDriverFilter,
+    type TodayActiveDriverPaginated,
+    type ComplianceFilter,
+    type CourierCompliancePaginated,
+    type ComplianceReminderRequest,
+    type ComplianceReminderResult,
+    type AfterHoursFilter,
+    type AfterHoursPaginated,
+    type AfterHoursCourierScheduleItem,
+    type DriverEmail,
+    type GroupEmailData,
+    type CourierDailyEarningsPaginated,
+    type DriverPayPeriodOverview,
 } from '../types';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 export const driverManagementApi = {
     searchAllCouriers(searchTerm: string, options?: RequestOptions): Promise<FleetOption[]> {

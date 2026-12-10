@@ -9,8 +9,8 @@ import React from 'react';
 
 import { EditParcelDimensionsDialog } from './EditParcelDimensionsDialog';
 import {
-    EditParcelDimensionsDialogOptions,
-    EditParcelDimensionsDialogResult,
+    type EditParcelDimensionsDialogOptions,
+    type EditParcelDimensionsDialogResult,
 } from './types';
 import type { ToastService } from '../../../services/toastService';
 import {islandTree} from '../../../theme/DfrntMantineProvider';

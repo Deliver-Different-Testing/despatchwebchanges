@@ -7,7 +7,7 @@ import React from 'react';
 import {renderHook, waitFor} from '@testing-library/react';
 import {useAddressSearch, useLocationDetails, useHereMapsApiKey} from './useAddressApi';
 import {addressApi} from '../api/addressApi';
-import {HereMapsLocationResult, HereMapsLookupResponse} from '../types';
+import {type HereMapsLocationResult, type HereMapsLookupResponse} from '../types';
 import {createQueryWrapper} from '../test/utils';
 
 // Mock the addressApi

@@ -131,8 +131,9 @@ export const OpenJobsList: React.FC<OpenJobsListProps> = ({
         const grouped: Record<string, DriverViewModel> = {};
 
         openJobs.forEach((job) => {
-            if (!grouped[job.driverName]) {
-                grouped[job.driverName] = {
+            let driver = grouped[job.driverName];
+            if (!driver) {
+                driver = {
                     name: job.driverName,
                     jobs: [],
                     completedToday: job.completedToday,
@@ -140,8 +141,9 @@ export const OpenJobsList: React.FC<OpenJobsListProps> = ({
                     lastCompletedAt: job.lastCompleted,
                     expanded: false,
                 };
+                grouped[job.driverName] = driver;
             }
-            grouped[job.driverName].jobs.push(toViewJob(job));
+            driver.jobs.push(toViewJob(job));
         });
 
         return Object.values(grouped);

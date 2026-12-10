@@ -1,4 +1,4 @@
-﻿import {ISuggestion} from "../types/interfaces/job.interface";
+﻿import type {ISuggestion} from "../types/interfaces/job.interface";
 
 export function getMinsSelectionOptions(
     startSeconds: number = 30,

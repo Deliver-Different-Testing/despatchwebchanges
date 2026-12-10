@@ -21,7 +21,7 @@ import {
 import { ArrowDownAZ, Search, X } from 'lucide-react';
 import { Icon } from '../icon/Icon';
 import { NoData } from '../no-data';
-import { IDriverWorkOverview, SortOrder, CurrentWorkAllDriversProps } from './CurrentWorkAllDrivers.types';
+import { type IDriverWorkOverview, type SortOrder, type CurrentWorkAllDriversProps } from './CurrentWorkAllDrivers.types';
 import classes from './CurrentWorkAllDrivers.module.css';
 
 /** How loaded a driver is — a workload signal, so it climbs the semantic ramp. */

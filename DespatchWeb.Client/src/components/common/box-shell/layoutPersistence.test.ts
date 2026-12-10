@@ -1,6 +1,6 @@
-import {IBox, ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type IBox, type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {
-    LayoutStorageKeys,
+    type LayoutStorageKeys,
     boxVisibilityKey,
     clearBoxVisibility,
     addMissingFactoryBoxes,
@@ -48,6 +48,16 @@ describe('loadLayouts', () => {
         expect(result).toHaveLength(2);
         expect(result[0]).toBe(defaultLayout);
         expect(result[1].name).toBe('Custom');
+    });
+
+    it('drops stored entries that are not layouts but keeps the valid ones', () => {
+        const custom: ILayout = {name: 'Custom', layout: {columns: []}};
+        localStorage.setItem(keys.layoutsKey, JSON.stringify([
+            null, 'oops', {name: 'NoLayout'}, {name: 'BadColumns', layout: {columns: 'x'}}, {layout: {columns: []}}, custom,
+        ]));
+
+        const result = loadLayouts(keys, defaultLayout);
+        expect(result.map(l => l.name)).toEqual(['Default', 'Custom']);
     });
 
     it('discards a stored default even when it carries an adjusted arrangement', () => {

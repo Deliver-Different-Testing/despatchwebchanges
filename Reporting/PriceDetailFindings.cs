@@ -23,7 +23,7 @@ public static class PriceDetailFindings
             {
                 var implied = job.CurrentLinesTotal * (1 + FuelRate);
                 var hasFuelLine =
-                    job.Current.Any(l => l.ChargeName.Contains("Fuel", StringComparison.OrdinalIgnoreCase));
+                    job.Current.Any(l => PriceLineClassifier.IsFuel(l.PricingBreakdownTypeId, l.ChargeName));
                 if (!hasFuelLine && Within(job.Header.HeaderAmount ?? 0m, implied))
                 {
                     findings.Add(new PriceFinding(no, "Header fuel, no fuel line",

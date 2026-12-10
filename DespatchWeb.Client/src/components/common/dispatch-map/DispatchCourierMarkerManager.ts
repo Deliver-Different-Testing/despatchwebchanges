@@ -7,7 +7,7 @@
 import type {CourierMarkerData, IAvailableCourierPosition} from './DispatchMap.types';
 import type {LastDeliveryLabelMode} from '../../../types/courierFlagLastDelivery';
 import {COURIER_LABEL_COLORS, ICON_CACHE_LIMIT, MARKER_COLORS} from './DispatchMap.types';
-import {createMapTooltipElement, moveMarkerIfChanged, removeStaleMarkers, safeRemoveObject} from '../here-map/hereMapUtils';
+import {createMapTooltipElement, eventMarker, hideMapTooltip, moveMarkerIfChanged, removeStaleMarkers, safeRemoveObject, showMapTooltip} from '../here-map/hereMapUtils';
 import type {CourierFlagColors, CourierFlagLines} from '../here-map/courierFlagSvg';
 import {
     courierFlagAnchor,
@@ -19,24 +19,23 @@ import {
     getCourierStatus,
 } from '../here-map/courierFlagSvg';
 
-declare const H: any;
 
 export class DispatchCourierMarkerManager {
-    private readonly map: any;
-    private readonly markerGroup: any;
+    private readonly map: H.Map;
+    private readonly markerGroup: H.map.Group;
     private courierMarkers: Map<number, CourierMarkerData> = new Map();
-    private iconCache: Map<string, any> = new Map();
+    private iconCache: Map<string, H.map.Icon> = new Map();
     private tooltipElement: HTMLDivElement | null = null;
     private autoZoomEnabled: boolean = true;
     private largeViewEnabled: boolean = false;
     private lastDeliveryMode: LastDeliveryLabelMode | undefined;
 
     // Store bound handlers for cleanup
-    private readonly handleTap: (evt: any) => void;
-    private readonly handlePointerEnter: (evt: any) => void;
+    private readonly handleTap: (evt: Event) => void;
+    private readonly handlePointerEnter: (evt: Event) => void;
     private readonly handlePointerLeave: () => void;
 
-    constructor(map: any, _?: any) {
+    constructor(map: H.Map, _?: unknown) {
         this.map = map;
         this.markerGroup = new H.map.Group();
         this.map.addObject(this.markerGroup);
@@ -45,8 +44,8 @@ export class DispatchCourierMarkerManager {
         this.createTooltipElement();
 
         // Bind handlers for later removal
-        this.handleTap = (evt: any) => {
-            const marker = evt.target;
+        this.handleTap = (evt: Event) => {
+            const marker = eventMarker(evt);
             if (marker && marker.getData) {
                 const courier = marker.getData();
                 if (courier?.latitude && courier?.longitude) {
@@ -55,8 +54,8 @@ export class DispatchCourierMarkerManager {
             }
         };
 
-        this.handlePointerEnter = (evt: any) => {
-            const marker = evt.target;
+        this.handlePointerEnter = (evt: Event) => {
+            const marker = eventMarker(evt);
             if (marker && marker.getData && !this.largeViewEnabled) {
                 const courier = marker.getData();
                 if (courier) {
@@ -101,7 +100,7 @@ export class DispatchCourierMarkerManager {
         removeStaleMarkers(this.courierMarkers, currentIds, this.markerGroup);
 
         // Update existing or add new markers
-        const markersToAdd: any[] = [];
+        const markersToAdd: H.map.Marker[] = [];
 
         filteredCouriers.forEach((courier) => {
             if (!this.isValidCoordinates(courier.latitude, courier.longitude)) {
@@ -179,8 +178,8 @@ export class DispatchCourierMarkerManager {
     /**
      * Create a courier marker
      */
-    private createCourierMarker(courier: IAvailableCourierPosition, largeView: boolean): any {
-        const point = new H.geo.Point(courier.latitude, courier.longitude);
+    private createCourierMarker(courier: IAvailableCourierPosition, largeView: boolean): H.map.Marker {
+        const point = new H.geo.Point(courier.latitude!, courier.longitude!);
         const icon = this.getOrCreateIcon(courier, largeView);
 
         return new H.map.Marker(point, {
@@ -192,13 +191,14 @@ export class DispatchCourierMarkerManager {
     /**
      * Get or create cached icon
      */
-    private getOrCreateIcon(courier: IAvailableCourierPosition, largeView: boolean): any {
+    private getOrCreateIcon(courier: IAvailableCourierPosition, largeView: boolean): H.map.Icon {
         const lines = this.getFlagLines(courier, largeView);
         const status = getCourierStatus(courier);
         const cacheKey = courierFlagCacheKey(lines, status, largeView);
 
-        if (this.iconCache.has(cacheKey)) {
-            return this.iconCache.get(cacheKey);
+        const cachedIcon = this.iconCache.get(cacheKey);
+        if (cachedIcon) {
+            return cachedIcon;
         }
 
         const colors = this.getLabelColors(courier, largeView);
@@ -242,7 +242,7 @@ export class DispatchCourierMarkerManager {
             lastDelivery: this.lastDeliveryMode,
         });
         return largeView
-            ? {...lines, primary: courier.courierName.split(' ')[0]}
+            ? {...lines, primary: courier.courierName.split(' ')[0] ?? ''}
             : lines;
     }
 
@@ -265,43 +265,19 @@ export class DispatchCourierMarkerManager {
         return COURIER_LABEL_COLORS.HAS_JOBS;
     }
 
-    /**
-     * Show tooltip on hover
-     */
-    private showTooltip(marker: any, courier: IAvailableCourierPosition): void {
+    private showTooltip(marker: H.map.Marker, courier: IAvailableCourierPosition): void {
         if (!this.tooltipElement) return;
-
-        // Set content
-        const contentEl = this.tooltipElement.querySelector('.gm-style-iw-content');
-        if (contentEl) {
-            contentEl.innerHTML = createCourierTooltipHtml(courier);
-        }
-
-        // Get screen position of marker
-        const position = marker.getGeometry();
-        const screenPos = this.map.geoToScreen(position);
-
-        if (screenPos) {
-            // Position tooltip above the marker
-            this.tooltipElement.style.left = `${screenPos.x}px`;
-            this.tooltipElement.style.top = `${screenPos.y - 40}px`; // Offset above flag marker
-            this.tooltipElement.style.display = 'block';
-        }
+        showMapTooltip(this.tooltipElement, this.map, marker, createCourierTooltipHtml(courier));
     }
 
-    /**
-     * Hide tooltip
-     */
     private hideTooltip(): void {
-        if (this.tooltipElement) {
-            this.tooltipElement.style.display = 'none';
-        }
+        hideMapTooltip(this.tooltipElement);
     }
 
     /**
      * Get marker group for bounds fitting
      */
-    getMarkerGroup(): any {
+    getMarkerGroup(): H.map.Group {
         return this.markerGroup;
     }
 

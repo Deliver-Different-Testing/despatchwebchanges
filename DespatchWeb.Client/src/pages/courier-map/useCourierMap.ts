@@ -46,9 +46,9 @@ export function useCourierMap({
     const onMarkerTapRef = useRef(onMarkerTap);
     onMarkerTapRef.current = onMarkerTap;
     const mapContainerRef = useRef<HTMLDivElement>(null);
-    const mapInstanceRef = useRef<any>(null);
-    const platformRef = useRef<any>(null);
-    const defaultLayersRef = useRef<any>(null);
+    const mapInstanceRef = useRef<H.Map | null>(null);
+    const platformRef = useRef<H.service.Platform | null>(null);
+    const defaultLayersRef = useRef<H.service.DefaultLayers | null>(null);
     const markerManagerRef = useRef<CourierMarkerManager | null>(null);
     const userZoomLevelRef = useRef<number | null>(null);
 
@@ -100,7 +100,7 @@ export function useCourierMap({
 
             // Track user zoom changes
             mapInstanceRef.current.addEventListener('mapviewchangeend', () => {
-                userZoomLevelRef.current = mapInstanceRef.current.getZoom();
+                userZoomLevelRef.current = mapInstanceRef.current?.getZoom() ?? userZoomLevelRef.current;
             });
 
             setIsInitialized(true);

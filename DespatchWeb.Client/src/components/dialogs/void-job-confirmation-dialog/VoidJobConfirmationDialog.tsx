@@ -3,7 +3,7 @@ import {Alert, Badge, Box, Button, Checkbox, Group, Loader, Paper, Stack, Switch
 import {Info, Trash2, TriangleAlert} from 'lucide-react';
 import {Icon, UI_ICON_SIZE} from '../../common/icon/Icon';
 import {DialogShell, DialogHeader, DialogFooter, dialogContentBg, sectionPaperProps} from '../shared/mantine';
-import {RelatedJob, VoidJobDialogJob, VoidJobResult} from '../../../types';
+import {type RelatedJob, type VoidJobDialogJob, type VoidJobResult} from '../../../types';
 import type {ShowToastFn} from '../../../services/toastService';
 import {errorMessageOf} from '../../../utils/errorMessage';
 

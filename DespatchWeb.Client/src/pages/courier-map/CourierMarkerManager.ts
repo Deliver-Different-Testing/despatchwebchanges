@@ -23,9 +23,12 @@ import {
 } from './CourierMapPage.types';
 import {
     createMapTooltipElement,
+    eventMarker,
     moveMarkerIfChanged,
     removeStaleMarkers,
     safeRemoveObject,
+    showMapTooltip,
+    hideMapTooltip,
 } from '../../components/common/here-map/hereMapUtils';
 import type {CourierFlagDisplaySettings, CourierFlagLines} from '../../components/common/here-map/courierFlagSvg';
 import {
@@ -41,24 +44,23 @@ import {
 /** Matches today's existing flag content, used when no display settings are supplied. */
 const DEFAULT_DISPLAY_SETTINGS: CourierFlagDisplaySettings = {markerLabel: 'name', showJobCount: true};
 
-declare const H: any;
 
 export class CourierMarkerManager {
-    private readonly map: any;
-    private readonly markerGroup: any;
+    private readonly map: H.Map;
+    private readonly markerGroup: H.map.Group;
     private courierMarkers: Map<number, CourierMarker> = new Map();
-    private iconCache: Map<string, any> = new Map();
+    private iconCache: Map<string, H.map.Icon> = new Map();
     private statusColors: Record<DriverStatus, MarkerColor>;
     private displaySettings: CourierFlagDisplaySettings;
     private tooltipElement: HTMLDivElement | null = null;
 
-    private readonly handlePointerEnter: (evt: any) => void;
+    private readonly handlePointerEnter: (evt: Event) => void;
     private readonly handlePointerLeave: () => void;
-    private readonly handleTap: (evt: any) => void;
+    private readonly handleTap: (evt: Event) => void;
     private selectedCourierId: number | null = null;
 
     constructor(
-        map: any,
+        map: H.Map,
         statusColors: Record<DriverStatus, MarkerColor> = MARKER_COLORS,
         displaySettings: CourierFlagDisplaySettings = DEFAULT_DISPLAY_SETTINGS,
         onMarkerTap?: (courier: IAvailableCourierPosition) => void,
@@ -71,15 +73,16 @@ export class CourierMarkerManager {
 
         this.tooltipElement = createMapTooltipElement(this.map);
 
-        this.handlePointerEnter = (evt: any) => {
-            const courier = evt?.target?.getData?.();
+        this.handlePointerEnter = (evt: Event) => {
+            const marker = eventMarker(evt);
+            const courier = marker?.getData?.();
             if (courier) {
-                this.showTooltip(evt.target, courier);
+                this.showTooltip(marker, courier);
             }
         };
         this.handlePointerLeave = () => this.hideTooltip();
-        this.handleTap = (evt: any) => {
-            const courier = evt?.target?.getData?.();
+        this.handleTap = (evt: Event) => {
+            const courier = eventMarker(evt)?.getData?.();
             if (courier) {
                 onMarkerTap?.(courier);
             }
@@ -98,7 +101,7 @@ export class CourierMarkerManager {
         removeStaleMarkers(this.courierMarkers, currentIds, this.markerGroup);
 
         // Update existing or add new markers
-        const markersToAdd: any[] = [];
+        const markersToAdd: H.map.Marker[] = [];
 
         couriers.forEach((courier) => {
             if (courier.latitude === null || courier.longitude === null) {
@@ -209,7 +212,7 @@ export class CourierMarkerManager {
     /**
      * Fit all couriers in view
      */
-    fitAllCouriers(): any {
+    fitAllCouriers(): H.geo.Rect | null {
         if (this.courierMarkers.size === 0) return null;
 
         const bounds = this.markerGroup.getBoundingBox();
@@ -268,12 +271,13 @@ export class CourierMarkerManager {
         return this.displaySettings.markerScale ?? DEFAULT_MARKER_SCALE;
     }
 
-    private getOrCreateIcon(courier: IAvailableCourierPosition, isSelected: boolean): any {
+    private getOrCreateIcon(courier: IAvailableCourierPosition, isSelected: boolean): H.map.Icon {
         const lines = this.getFlagLines(courier, isSelected);
         const cacheKey = this.getFlagCacheKey(courier, isSelected);
 
-        if (this.iconCache.has(cacheKey)) {
-            return this.iconCache.get(cacheKey);
+        const cachedIcon = this.iconCache.get(cacheKey);
+        if (cachedIcon) {
+            return cachedIcon;
         }
 
         const icon = new H.map.Icon(
@@ -293,30 +297,17 @@ export class CourierMarkerManager {
         return icon;
     }
 
-    private createCourierMarker(driver: IAvailableCourierPosition, isSelected: boolean): any {
-        const point = new H.geo.Point(driver.latitude, driver.longitude);
+    private createCourierMarker(driver: IAvailableCourierPosition, isSelected: boolean): H.map.Marker {
+        const point = new H.geo.Point(driver.latitude!, driver.longitude!);
         return new H.map.Marker(point, {icon: this.getOrCreateIcon(driver, isSelected), data: driver});
     }
 
-    private showTooltip(marker: any, courier: IAvailableCourierPosition): void {
+    private showTooltip(marker: H.map.Marker, courier: IAvailableCourierPosition): void {
         if (!this.tooltipElement) return;
-
-        const contentEl = this.tooltipElement.querySelector('.gm-style-iw-content');
-        if (contentEl) {
-            contentEl.innerHTML = createCourierTooltipHtml(courier);
-        }
-
-        const screenPos = this.map.geoToScreen(marker.getGeometry());
-        if (screenPos) {
-            this.tooltipElement.style.left = `${screenPos.x}px`;
-            this.tooltipElement.style.top = `${screenPos.y - 40}px`;
-            this.tooltipElement.style.display = 'block';
-        }
+        showMapTooltip(this.tooltipElement, this.map, marker, createCourierTooltipHtml(courier));
     }
 
     private hideTooltip(): void {
-        if (this.tooltipElement) {
-            this.tooltipElement.style.display = 'none';
-        }
+        hideMapTooltip(this.tooltipElement);
     }
 }

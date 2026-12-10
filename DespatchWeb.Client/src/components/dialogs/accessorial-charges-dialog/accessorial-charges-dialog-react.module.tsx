@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { AccessorialChargesDialog } from './AccessorialChargesDialog';
-import { AccessorialChargesJob, OpenAccessorialChargesDialogOptions } from './types';
+import { type AccessorialChargesJob, type OpenAccessorialChargesDialogOptions } from './types';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

@@ -5,7 +5,7 @@
  * by Recurring Jobs, Overview, Task Dashboard, etc.
  */
 
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {ActionIcon, Box, Tooltip} from '@mantine/core';
 import {EyeOff, GripVertical, RefreshCw} from 'lucide-react';
 import {PANEL_CONTROL_GLYPH_SIZE, PANEL_CONTROL_HEIGHT, panelIconButtonClassName} from '../panel-controls';
@@ -92,14 +92,14 @@ export const BoxHeader: React.FC<BoxHeaderProps> = ({
     const dragHandleRef = useRef<HTMLButtonElement>(null);
 
     // Restore focus to the handle after a reorder remounts the panel tree.
+    const [focusOnMount] = useState(focusHandleOnMount);
+    const notifyHandleFocused = useEffectEvent(() => onHandleFocused?.());
     useEffect(() => {
-        if (focusHandleOnMount) {
+        if (focusOnMount) {
             dragHandleRef.current?.focus();
-            onHandleFocused?.();
+            notifyHandleFocused();
         }
-        // Mount-only: focusHandleOnMount reflects the moved panel at mount time.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [focusOnMount]);
 
     const handleReorderKeyDown = (event: React.KeyboardEvent) => {
         if (event.key === 'ArrowUp' && onMoveUp) {

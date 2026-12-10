@@ -9,7 +9,7 @@ import React from 'react';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {setupUser} from '../../../test/utils/setupUser';
 import {renderWithMantine} from '../../../test/utils';
-import {ChangeCourierDialog, ChangeCourierDialogProps} from './ChangeCourierDialog';
+import {ChangeCourierDialog, type ChangeCourierDialogProps} from './ChangeCourierDialog';
 
 const userEvent = setupUser();
 
