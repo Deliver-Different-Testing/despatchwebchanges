@@ -26,6 +26,9 @@ public class DeliveryJourneyServiceStaticTests
     [InlineData("FuelSurchargeAmount", "Fuel Surcharge")]
     [InlineData("RuralDelivery", "Rural Delivery")]
     [InlineData("PricingBreakdown", "Pricing")]
+    [InlineData("ucjbLatePick", "Late Pickup (minutes)")]
+    [InlineData("ucjbLateDel", "Late Delivery (minutes)")]
+    [InlineData("ItemNotReadyNotification", "Item Not Ready")]
     public void FormatFieldName_KnownFields_ReturnsExpectedDisplayName(string? fieldName, string? expected)
     {
         var result = DeliveryJourneyService.FormatFieldName(fieldName);
@@ -61,6 +64,8 @@ public class DeliveryJourneyServiceStaticTests
     [InlineData("ucjbVoid", "cancel")]
     [InlineData("ucjbAttention", "warning")]
     [InlineData("ucjbLocked", "lock")]
+    [InlineData("ucjbLatePick", "running_with_errors")]
+    [InlineData("ItemNotReadyNotification", "hourglass_empty")]
     [InlineData("ucjbFromAddr", "location_on")]
     [InlineData("ucjbToAddr", "pin_drop")]
     [InlineData("ucjbAmount", "payments")]
