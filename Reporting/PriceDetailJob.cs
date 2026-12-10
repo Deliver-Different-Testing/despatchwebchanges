@@ -39,7 +39,7 @@ public sealed class PriceDetailJob(
     public decimal BucketTotal(PriceLineClassifier.Bucket b, bool booked = false) =>
         booked
             ? Booked.Where(l => PriceLineClassifier.Classify(l.ChargeName) == b).Sum(l => l.Amount)
-            : Current.Where(l => PriceLineClassifier.Classify(l.ChargeName) == b).Sum(l => l.ChargeAmount);
+            : Current.Where(l => PriceLineClassifier.Classify(l.PricingBreakdownTypeId, l.ChargeName) == b).Sum(l => l.ChargeAmount);
 
     public string RateBasis(bool booked)
     {

@@ -9,7 +9,7 @@
 import React from 'react';
 import {Button, Flex} from '@mantine/core';
 import {dialogFooterBg, dialogFooterBorder, dialogStickyChromeStyle} from './styles';
-import {DialogFooterProps} from "./DialogFooterProps";
+import {type DialogFooterProps} from "./DialogFooterProps";
 import {useGlassAllowed} from '../../../../hooks/useGlassStrategy';
 
 export const DialogFooter: React.FC<DialogFooterProps> = ({

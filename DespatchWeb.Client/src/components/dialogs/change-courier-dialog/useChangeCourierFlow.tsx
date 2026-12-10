@@ -15,8 +15,10 @@ import {changeArchivedJobCourier, getCourierChangeEligibility} from '../../../ap
 import {ConfirmDialog} from '../confirm-dialog/ConfirmDialog';
 import {ChangeCourierDialog} from './ChangeCourierDialog';
 
+const INVOICED_MESSAGE = 'This job has already been invoiced and the courier can no longer be changed.';
+
 const BLOCKED_MESSAGES: Record<string, string> = {
-    invoiced: 'This job has already been invoiced and the courier can no longer be changed.',
+    invoiced: INVOICED_MESSAGE,
     settled: 'The courier on this job has already been paid in a settlement run and can no longer be changed.',
     notArchived: 'This job is not archived — change the courier by dispatching it instead.',
 };
@@ -51,7 +53,7 @@ export function useChangeCourierFlow({showToast, onChanged}: ChangeCourierFlowOp
         try {
             const eligibility = await getCourierChangeEligibility(job.id);
             if (!eligibility.canChange) {
-                setBlockedMessage(BLOCKED_MESSAGES[eligibility.reason ?? 'invoiced'] ?? BLOCKED_MESSAGES.invoiced);
+                setBlockedMessage(BLOCKED_MESSAGES[eligibility.reason ?? 'invoiced'] ?? INVOICED_MESSAGE);
                 return;
             }
             setTarget({jobId: job.id, jobNo: job.jobNo, currentCourierName: eligibility.currentCourierName});

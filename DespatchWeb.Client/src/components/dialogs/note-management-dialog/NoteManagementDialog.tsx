@@ -1,5 +1,5 @@
 import {getSession} from '../../../api/session';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useEffectEvent, useMemo, useState} from 'react';
 import {
     ActionIcon,
     Alert,
@@ -32,9 +32,9 @@ import {
 } from 'lucide-react';
 import {IconTruck} from '@tabler/icons-react';
 import {DialogShell, DialogHeader, DialogFooter, dialogSize} from '../shared/mantine';
-import {CreateNoteRequest, NoteType, UpdateNoteRequest} from '../../../types';
+import {type CreateNoteRequest, type NoteType, type UpdateNoteRequest} from '../../../types';
 import {getTimezoneAbbreviation} from '../../../utils/dateUtils';
-import {NoteManagementDialogProps} from "./types";
+import {type NoteManagementDialogProps} from "./types";
 import {useNoteHistory} from '../../../hooks/useNotesApi';
 import {NoteHistory} from './NoteHistory';
 import {Icon} from '../../common/icon/Icon';
@@ -134,11 +134,13 @@ export const NoteManagementDialog: React.FC<NoteManagementDialogProps> = ({
     );
 
     // Load note types when dialog opens
-    useEffect(() => {
+    const loadTypesOnOpen = useEffectEvent(() => {
         if (open) {
             void loadNoteTypes();
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadNoteTypes is inline; only load on dialog open
+    });
+    useEffect(() => {
+        loadTypesOnOpen();
     }, [open]);
 
     // Reset form when note changes or dialog opens
@@ -161,8 +163,9 @@ export const NoteManagementDialog: React.FC<NoteManagementDialogProps> = ({
 
     // Set default note type when types are loaded
     useEffect(() => {
-        if (isNew && noteTypeId === 0 && noteTypes.length > 0) {
-            setNoteTypeId(noteTypes[0].id || 0);
+        const firstNoteType = noteTypes[0];
+        if (isNew && noteTypeId === 0 && firstNoteType) {
+            setNoteTypeId(firstNoteType.id || 0);
         }
     }, [noteTypes, isNew, noteTypeId]);
 

@@ -1,14 +1,14 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {Box, Button, Collapse, Group, Loader, NumberInput, Paper, Select, Stack, Text, TextInput, Textarea} from '@mantine/core';
 import {ChevronDown, ChevronUp, Lock, Map as MapGlyph, Save, Search} from 'lucide-react';
 import {IconMapPin, IconTruck} from '@tabler/icons-react';
 import {Icon} from '../../common/icon/Icon';
 import {SearchSelect} from '../../common/search-select/SearchSelect';
 import {
-    EditAddressDialogViewModel,
-    HereMapsLocationResult,
-    HereMapsLookupResponse,
-    ShipmentDetails,
+    type EditAddressDialogViewModel,
+    type HereMapsLocationResult,
+    type HereMapsLookupResponse,
+    type ShipmentDetails,
 } from '../../../types';
 import {useAddressSearch, useHereMapsApiKey} from '../../../hooks/useAddressApi';
 import {addressApi} from '../../../api/addressApi';
@@ -33,25 +33,6 @@ import {
 // inherits the same visual language as the job-detail headers.
 const PICKUP_MARKER_ICON_URL = 'https://img.icons8.com/ios-filled/50/2196f3/marker.png';
 const DELIVERY_MARKER_ICON_URL = 'https://img.icons8.com/ios-filled/50/4caf50/marker.png';
-
-/**
- * Minimal HERE Maps type definitions for the SDK objects used in this component.
- * The full HERE Maps SDK is loaded via a script tag and has no TypeScript definitions.
- */
-interface HereMapsMapInstance {
-    dispose(): void;
-    removeObject(obj: unknown): void;
-    addObject(obj: unknown): void;
-    setCenter(coords: {lat: number; lng: number}): void;
-    setZoom(zoom: number): void;
-    getViewPort(): {resize(): void};
-    addEventListener(event: string, callback: (evt: HereMapsTapEvent) => void): void;
-    screenToGeo(x: number, y: number): {lat: number; lng: number};
-}
-
-interface HereMapsTapEvent {
-    currentPointer: {viewportX: number; viewportY: number};
-}
 
 // Default center coordinates (US)
 const DEFAULT_CENTER = {lat: 39.8283, lng: -98.5795};
@@ -136,16 +117,16 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
 
     // Map state
     const mapContainerRef = useRef<HTMLDivElement>(null);
-    const mapInstanceRef = useRef<HereMapsMapInstance | null>(null);
-    const platformRef = useRef<unknown>(null);
-    const markerRef = useRef<unknown>(null);
+    const mapInstanceRef = useRef<H.Map | null>(null);
+    const platformRef = useRef<H.service.Platform | null>(null);
+    const markerRef = useRef<H.map.Marker | null>(null);
     const handleMapClickRef = useRef<(lat: number, lng: number) => Promise<void>>(undefined);
     // MapZoomViewControls needs live map/platform/defaultLayers references;
     // ref-only storage wouldn't trigger the overlay to render once the SDK
     // finishes initialising, so we mirror them into state.
-    const [mapInstance, setMapInstance] = useState<unknown>(null);
-    const [platformInstance, setPlatformInstance] = useState<unknown>(null);
-    const [defaultLayers, setDefaultLayers] = useState<unknown>(null);
+    const [mapInstance, setMapInstance] = useState<H.Map | null>(null);
+    const [platformInstance, setPlatformInstance] = useState<H.service.Platform | null>(null);
+    const [defaultLayers, setDefaultLayers] = useState<H.service.DefaultLayers | null>(null);
 
     // React Query hooks
     const {data: addressOptions = [], isFetching: isSearchingAddresses} = useAddressSearch(
@@ -175,13 +156,18 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
     }, [open]);
 
     // Initialize map when API key is available
+    const initialView = useEffectEvent(() => latitude && longitude
+        ? {center: {lat: latitude, lng: longitude}, zoom: SELECTED_ZOOM}
+        : {center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM});
+    const addInitialMarker = useEffectEvent(() => {
+        if (latitude && longitude) addMarker(latitude, longitude);
+    });
     useEffect(() => {
-        if (!dialogFullyOpen || !hereMapsApiKey || !mapContainerRef.current) return;
+        const container = mapContainerRef.current;
+        if (!dialogFullyOpen || !hereMapsApiKey || !container) return;
         if (mapInstanceRef.current) return; // Already initialized
 
         const initMap = (): (() => void) | undefined => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- HERE Maps SDK loaded on demand with no TypeScript definitions
-        const H = (window as Record<string, any>).H;
 
         try {
             // Initialize platform
@@ -193,13 +179,10 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
             const defaultLayers = platform.createDefaultLayers({engineType});
 
             // Initialize map
-            const initialCenter = latitude && longitude
-                ? {lat: latitude, lng: longitude}
-                : DEFAULT_CENTER;
-            const initialZoom = latitude && longitude ? SELECTED_ZOOM : DEFAULT_ZOOM;
+            const {center: initialCenter, zoom: initialZoom} = initialView();
 
             const map = new H.Map(
-                mapContainerRef.current,
+                container,
                 defaultLayers.raster.normal.map,
                 {
                     zoom: initialZoom,
@@ -222,17 +205,13 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
             map.getViewPort().resize();
 
             // Add initial marker if coordinates exist
-            if (latitude && longitude) {
-                addMarker(latitude, longitude);
-            }
+            addInitialMarker();
 
             // Add click listener
-            map.addEventListener('tap', async (evt: HereMapsTapEvent) => {
-                const coord = map.screenToGeo(
-                    evt.currentPointer.viewportX,
-                    evt.currentPointer.viewportY
-                );
-                await handleMapClickRef.current?.(coord.lat, coord.lng);
+            map.addEventListener('tap', (evt: Event) => {
+                const {viewportX, viewportY} = (evt as unknown as H.mapevents.Event).currentPointer;
+                const coord = map.screenToGeo(viewportX, viewportY);
+                void handleMapClickRef.current?.(coord.lat, coord.lng);
             });
 
             // Handle window resize
@@ -263,7 +242,6 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
             cancelled = true;
             cleanup?.();
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- map init only after dialog transition/apiKey; lat/lng/addMarker change during drag
     }, [dialogFullyOpen, hereMapsApiKey]);
 
     // Cleanup map on dialog close
@@ -345,9 +323,7 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
 
     // Add or update marker on map
     const addMarker = useCallback((lat: number, lng: number) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- HERE Maps SDK loaded via script tag with no TypeScript definitions
-        const H = (window as Record<string, any>).H;
-        if (!mapInstanceRef.current || !H) return;
+        if (!mapInstanceRef.current || typeof H === 'undefined') return;
 
         // Remove existing marker
         if (markerRef.current) {
@@ -404,7 +380,7 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
             // ZIP Code (first 5 digits)
             if (address.postalCode) {
                 const zipMatch = address.postalCode.match(/^(\d{5})/);
-                setAddressLine7(zipMatch ? zipMatch[1] : address.postalCode);
+                setAddressLine7(zipMatch?.[1] ?? address.postalCode);
             } else {
                 setAddressLine7('');
             }
@@ -434,8 +410,8 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
             setIsLoadingAddress(true);
             const results = await addressApi.fetchNearestAddress(lat, lng);
 
-            if (results && results.length > 0) {
-                const location = results[0];
+            const location = results?.[0];
+            if (location) {
                 setAddressSearchText(location.address.label);
 
                 // Get detailed location info

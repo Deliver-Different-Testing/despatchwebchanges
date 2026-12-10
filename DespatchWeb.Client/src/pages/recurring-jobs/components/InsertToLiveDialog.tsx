@@ -7,9 +7,9 @@ import dayjs, {Dayjs} from 'dayjs';
 import {insertScopeColors} from '../../../theme/designTokens';
 import {recurringJobsApi} from '../../../api/recurringJobsApi';
 import {
-    InsertRecurringToLiveResult,
+    type InsertRecurringToLiveResult,
     InsertToLiveScope,
-    PrebookListModel,
+    type PrebookListModel,
 } from '../../../types';
 import type {ShowToastFn} from '../../../services/toastService';
 import {

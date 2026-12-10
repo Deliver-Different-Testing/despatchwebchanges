@@ -4,7 +4,7 @@ import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {renderWithMantine} from '../../test/utils';
 import {QueryClient} from '@tanstack/react-query';
 import {RecurringJobsPage} from './RecurringJobsPage';
-import {RecurringJobsPageProps, PrebookListModel, PaginatedRecurringJobsResponse} from '../../types';
+import {type RecurringJobsPageProps, type PrebookListModel, type PaginatedRecurringJobsResponse} from '../../types';
 
 // Mock JobDetails to avoid AngularJS dependency chain
 vi.mock('../../components/common/job-details/JobDetails', () => ({

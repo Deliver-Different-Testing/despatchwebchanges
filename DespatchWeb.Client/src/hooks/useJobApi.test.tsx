@@ -7,7 +7,7 @@ import React from 'react';
 import {renderHook, waitFor} from '@testing-library/react';
 import {useRelatedJobs, useClientSearch} from './useJobApi';
 import {jobApi} from '../api/jobApi';
-import {RelatedJobDto, Suggestion} from '../types';
+import {type RelatedJobDto, type Suggestion} from '../types';
 import {createQueryWrapper} from '../test/utils';
 import {expectQueryHookEmptyData, expectQueryHookError} from '../test/utils/queryHookCaseHelpers';
 

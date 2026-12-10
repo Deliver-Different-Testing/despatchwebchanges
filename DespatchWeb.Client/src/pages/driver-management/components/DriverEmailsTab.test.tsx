@@ -5,7 +5,7 @@ import {MantineTestProvider} from '../../../test/utils';
 import {createTestQueryClient} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {DriverEmailsTab} from './DriverEmailsTab';
-import {DriverEmail, PaginatedResponse} from '../../../types';
+import {type DriverEmail, type PaginatedResponse} from '../../../types';
 import {useDriverEmails, useSendEmailToCouriers} from '../../../hooks/useDriverManagementApi';
 import {itShowsLoadingIndicator, itShowsRetryableErrorState} from './driverTabLoadStates.testHelpers';
 

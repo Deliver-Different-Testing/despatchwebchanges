@@ -57,6 +57,7 @@ public static partial class JobMappings
             CalculateDimsOncePerJob = job.DimensionsType == 2,
             StoredTotalDistance = job.TotalDistance,
             StoredTotalDistanceRouteKey = job.TotalDistanceRouteKey,
+            StoredOutsidePerimeterDistance = job.OutsidePerimeterDistance,
             TotalDistanceIsManual = job.TotalDistanceIsManual
         };
 

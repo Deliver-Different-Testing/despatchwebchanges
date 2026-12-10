@@ -9,7 +9,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {DfrntMantineProvider} from '../../../theme/DfrntMantineProvider';
 import {SplitPricingDialog, type SplitPricingResult} from './SplitPricingDialog';
-import {SplitPricingPreview} from "../../../types/splitJobs";
+import {type SplitPricingPreview} from "../../../types/splitJobs";
 
 export function openSplitPricingDialog(
     jobNo: string,

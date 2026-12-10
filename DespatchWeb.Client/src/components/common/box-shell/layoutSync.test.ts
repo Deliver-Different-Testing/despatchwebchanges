@@ -1,8 +1,8 @@
 import type {MockedFunction} from 'vitest';
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
 import {
-    LayoutSnapshot,
-    LayoutStorageKeys,
+    type LayoutSnapshot,
+    type LayoutStorageKeys,
     boxVisibilityKey,
 } from './layoutPersistence';
 import {
@@ -13,7 +13,7 @@ import {
     snapshotToRows,
 } from './layoutSync';
 import {getLayouts, saveLayouts} from '../../../api/dispatchLayoutApi';
-import {DispatchLayoutDto} from "../../../types/dispatchLayout";
+import {type DispatchLayoutDto} from "../../../types/dispatchLayout";
 
 vi.mock('../../../api/dispatchLayoutApi');
 
@@ -77,6 +77,19 @@ describe('snapshotToRows / rowsToSnapshot', () => {
         expect(snapshot.lastActiveLayout).toBe('Wide');
 
         expect(snapshotToRows(snapshot, defaultLayout)).toEqual(rows);
+    });
+
+    it('skips rows whose JSON parses but is not a layout payload', () => {
+        const rows: DispatchLayoutDto[] = [
+            {name: 'Null', layoutJson: 'null', isActive: false},
+            {name: 'Empty', layoutJson: '{}', isActive: false},
+            {name: 'BadColumns', layoutJson: JSON.stringify({layout: {columns: 5}}), isActive: true},
+            {name: 'Wide', layoutJson: JSON.stringify({layout: customLayout.layout, boxVisibility: {}}), isActive: false},
+        ];
+
+        const snapshot = rowsToSnapshot(rows, defaultLayout);
+        expect(snapshot.layouts.map(l => l.name)).toEqual(['Default', 'Wide']);
+        expect(snapshot.lastActiveLayout).toBe('Default');
     });
 
     it('discards a Default row a previous version wrote, keeping the code default', () => {

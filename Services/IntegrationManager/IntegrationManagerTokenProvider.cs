@@ -1,7 +1,6 @@
 #nullable enable
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -106,6 +105,8 @@ public sealed class IntegrationManagerTokenProvider(
             {
                 Content = new FormUrlEncodedContent(form)
             };
+
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));

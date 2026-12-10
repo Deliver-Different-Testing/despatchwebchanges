@@ -27,5 +27,11 @@ public partial class PricingBreakdownArchive
 
     public bool IsAccessorial { get; set; }
 
+    public int? PricingBreakdownTypeId { get; set; }
+
+    public string CostSource { get; set; }
+
+    public DateTime? CostSetAtUtc { get; set; }
+
     public int? ChildJobId { get; set; }
 }

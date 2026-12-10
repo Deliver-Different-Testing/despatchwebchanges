@@ -9,6 +9,7 @@ using DespatchWeb.Models;
 using DespatchWeb.Models.Dto;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Models.Response;
+using DespatchWeb.Services.IntegrationManager;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Serilog;
@@ -209,10 +210,10 @@ public class NationwideJobController(
                 Message = e.Message
             });
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException or IntegrationManagerUnavailableException)
         {
             stopwatch.Stop();
-            Log.Error(e, "FlightStats API error for job {JobId}", jobId);
+            Log.Error(e, "Flight search dependency unavailable for job {JobId}", jobId);
             return Json(new FlightSearchResponse
             {
                 Flights = [],

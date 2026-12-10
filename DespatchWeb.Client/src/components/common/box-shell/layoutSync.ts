@@ -1,13 +1,14 @@
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
+import {isLayoutBody} from './layoutGuards';
 import {getLayouts, saveLayouts} from '../../../api/dispatchLayoutApi';
 import {
-    BoxVisibilityRecord,
-    LayoutSnapshot,
-    LayoutStorageKeys,
+    type BoxVisibilityRecord,
+    type LayoutSnapshot,
+    type LayoutStorageKeys,
     readLocalSnapshot,
     writeLocalSnapshot,
 } from './layoutPersistence';
-import {DispatchLayoutDto} from "../../../types/dispatchLayout";
+import {type DispatchLayoutDto} from "../../../types/dispatchLayout";
 
 const PUSH_DEBOUNCE_MS = 750;
 
@@ -47,16 +48,21 @@ export function rowsToSnapshot(rows: DispatchLayoutDto[], defaultLayout: ILayout
     let lastActiveLayout = defaultLayout.name;
 
     for (const row of rows) {
-        let payload: PerLayoutPayload;
+        let payload: Partial<PerLayoutPayload> | null;
         try {
-            payload = JSON.parse(row.layoutJson) as PerLayoutPayload;
+            payload = JSON.parse(row.layoutJson) as Partial<PerLayoutPayload> | null;
         } catch (error) {
             console.error(`Skipping layout "${row.name}" with invalid JSON:`, error);
             continue;
         }
+        const layoutBody = payload?.layout;
+        if (!isLayoutBody(layoutBody)) {
+            console.error(`Skipping layout "${row.name}" with no usable layout`);
+            continue;
+        }
         if (row.name === defaultLayout.name) continue;
-        layouts.push({name: row.name, layout: payload.layout});
-        if (payload.boxVisibility) boxVisibility[row.name] = payload.boxVisibility;
+        layouts.push({name: row.name, layout: layoutBody});
+        if (payload?.boxVisibility) boxVisibility[row.name] = payload.boxVisibility;
         if (row.isActive) lastActiveLayout = row.name;
     }
 

@@ -27,10 +27,7 @@ import type { MapZoomViewControlsHandle } from '../../components/common/dispatch
 import { BELOW_APP_BAR_HEIGHT } from '../../components/common/app-toolbar/appBarMetrics';
 import { queryKeys } from '../../api';
 import { getAvailableCourierLocations, getAllFleetOptions } from '../../api/courierApi';
-import { LIVE_TEMPLATE } from './CourierMapDisplaySettings';
-import type { CourierMapDisplaySettings } from './CourierMapDisplaySettings';
-import { getPreference, savePreference } from '../../api/preferencesApi';
-import { StaffPreferenceKey } from '../../types/enums/staff-preference-key.enum';
+import { useSharedMapView } from '../../hooks/useSharedMapView';
 import { loadSelectedFleetIds, saveSelectedFleetIds } from './courierMapFleetFilterStorage';
 import { useCourierFlagLastDelivery } from '../../hooks/useCourierFlagLastDelivery';
 
@@ -61,33 +58,15 @@ export function CourierMapPage({
     // making onMarkerTap's identity (and therefore the map's init effect) depend on it.
     const handleDriverClickRef = useRef<(driver: IAvailableCourierPosition) => void>(() => {});
 
-    // Display settings — defaults to the Live template until/unless a saved StaffPreference
-    // loads, matching the DispatchCourierDisplayMode pattern (see courierDisplayMode.ts).
-    const [displaySettings, setDisplaySettings] = useState<CourierMapDisplaySettings>(LIVE_TEMPLATE);
+    // Display settings — shared with every other map's view/traffic (see useSharedMapView); the
+    // Live template applies until/unless a saved StaffPreference loads.
+    const {settings: displaySettings, saveSettings: handleDisplaySettingsChange} = useSharedMapView();
     const mapViewControlsRef = useRef<MapZoomViewControlsHandle>(null);
     const { mode: lastDelivery } = useCourierFlagLastDelivery(isUsCustomer);
     const flagDisplaySettings = useMemo(
         () => ({ ...displaySettings, lastDelivery }),
         [displaySettings, lastDelivery]
     );
-
-    useEffect(() => {
-        let cancelled = false;
-        getPreference(StaffPreferenceKey.CourierMapDisplaySettings)
-            .then((raw) => {
-                if (cancelled || !raw) return;
-                // Merged over the defaults so a preference saved before a setting existed still has it.
-                setDisplaySettings({...LIVE_TEMPLATE, ...(JSON.parse(raw) as Partial<CourierMapDisplaySettings>)});
-            })
-            .catch((err) => console.error('[CourierMapPage] failed to load display settings preference:', err));
-        return () => { cancelled = true; };
-    }, []);
-
-    const handleDisplaySettingsChange = useCallback((next: CourierMapDisplaySettings) => {
-        setDisplaySettings(next);
-        savePreference(StaffPreferenceKey.CourierMapDisplaySettings, JSON.stringify(next))
-            .catch((err) => console.error('[CourierMapPage] failed to save display settings preference:', err));
-    }, []);
 
     // Drive the map's own satellite/roadmap/traffic rail from the current display settings —
     // a preset click still goes through that rail's existing logic, it's just not duplicated
@@ -214,9 +193,10 @@ export function CourierMapPage({
             lastAutoSelectSearchRef.current = null;
             return;
         }
-        if (searchMatchedCouriers.length === 1 && lastAutoSelectSearchRef.current !== trimmed) {
+        const [onlyMatch] = searchMatchedCouriers;
+        if (searchMatchedCouriers.length === 1 && onlyMatch && lastAutoSelectSearchRef.current !== trimmed) {
             lastAutoSelectSearchRef.current = trimmed;
-            handleDriverClick(searchMatchedCouriers[0]);
+            handleDriverClick(onlyMatch);
         }
     }, [debouncedSearchTerm, searchMatchedCouriers, handleDriverClick]);
 

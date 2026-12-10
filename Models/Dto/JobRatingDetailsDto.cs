@@ -54,6 +54,7 @@ public record JobRatingDetailsDto
 
     public decimal? StoredTotalDistance { get; init; }
     public string? StoredTotalDistanceRouteKey { get; init; }
+    public decimal? StoredOutsidePerimeterDistance { get; init; }
     public bool TotalDistanceIsManual { get; init; }
     public decimal? PreviousRate { get; init; }
 

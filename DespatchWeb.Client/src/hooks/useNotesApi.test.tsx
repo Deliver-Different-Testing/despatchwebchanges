@@ -17,7 +17,7 @@ import {
     useNoteHistory,
 } from './useNotesApi';
 import {notesApi} from '../api/notesApi';
-import {JobNote, NoteType, NoteHistoryEntry} from '../types';
+import {type JobNote, type NoteType, type NoteHistoryEntry} from '../types';
 import dayjs from 'dayjs';
 import {createQueryWrapper} from '../test/utils';
 

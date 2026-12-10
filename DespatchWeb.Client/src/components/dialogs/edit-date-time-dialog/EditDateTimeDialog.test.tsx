@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import {EditDateTimeDialog} from './EditDateTimeDialog';
-import {EditDateTimeDialogProps} from './types';
+import {type EditDateTimeDialogProps} from './types';
 import {renderWithMantine} from '../../../test/utils';
 
 dayjs.extend(utc);

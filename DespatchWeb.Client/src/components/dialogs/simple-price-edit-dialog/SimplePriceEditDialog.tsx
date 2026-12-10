@@ -7,7 +7,7 @@ import { DialogShell, DialogHeader, DialogFooter, ReasonField, isReasonValid } f
 import { Icon } from '../../common/icon/Icon';
 import { pricingModeColors } from '../../../theme/designTokens';
 
-import { SimplePriceEditDialogProps, PricingMode, ChildPriceUpdate } from './types';
+import { type SimplePriceEditDialogProps, type PricingMode, type ChildPriceUpdate } from './types';
 import {errorMessageOf} from '../../../utils/errorMessage';
 import {usePricingReasonMode} from '../../../hooks/usePricingReasonMode';
 
@@ -150,13 +150,16 @@ export const SimplePriceEditDialog: React.FC<SimplePriceEditDialogProps> = ({
         setErrorMessage('');
 
         const childUpdates: ChildPriceUpdate[] = selectedMode === 'recalculate' ? [] : (childJobs ?? [])
-            .filter(c => Math.abs((childAmounts[c.jobId] ?? c.charge) - c.charge) > 0.001)
-            .map(c => ({
-                jobId: c.jobId,
-                isPrebook: c.isPrebook,
-                isBulkJob: c.isBulkJob,
-                newPrice: childAmounts[c.jobId],
-            }));
+            .flatMap(c => {
+                const newPrice = childAmounts[c.jobId];
+                if (newPrice === undefined || Math.abs(newPrice - c.charge) <= 0.001) return [];
+                return [{
+                    jobId: c.jobId,
+                    isPrebook: c.isPrebook,
+                    isBulkJob: c.isBulkJob,
+                    newPrice,
+                }];
+            });
 
         try {
             const resultAmount = await onSubmit(selectedMode, amount, childUpdates, needsReason ? reason.trim() : '');

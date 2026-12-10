@@ -27,6 +27,7 @@ public class PartnerJobLinkServiceTests : IAsyncDisposable
     public PartnerJobLinkServiceTests()
     {
         _tenant.IsUsTenant().Returns(true);
+        _tenant.UsesUsRating().Returns(true);
         _queries.GetJobDetailsForRatingAsync(Arg.Any<int>()).Returns(new JobRatingDetailsDto { IsManuallyRated = false });
     }
 
@@ -115,6 +116,21 @@ public class PartnerJobLinkServiceTests : IAsyncDisposable
         await Service().UnlinkAsync(manual, PartnerUnlinkReason.RecallApplied, null, null, TestContext.Current.CancellationToken);
 
         await _rating.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+    }
+
+    [Fact]
+    public async Task Unlink_ForAnAustralianTenant_ReRatesThroughTheUsEngine_NotTheNzOne()
+    {
+        // Australia is not a US tenant, but it is rated by the same (Excelerator) engine
+        _tenant.IsUsTenant().Returns(false);
+        _tenant.UsesUsRating().Returns(true);
+        await SeedPairingsAsync();
+        var job = await SeedJobAsync(1, inboundCopy: false);
+
+        await Service().UnlinkAsync(job, PartnerUnlinkReason.RecallApplied, null, null, TestContext.Current.CancellationToken);
+
+        await _rating.Received(1).RateJobUsAsync(Arg.Any<JobRatingDetailsDto>());
+        await _rating.DidNotReceive().RateJobNzAsync(Arg.Any<JobRatingDetailsDtoNz>());
     }
 
     [Fact]

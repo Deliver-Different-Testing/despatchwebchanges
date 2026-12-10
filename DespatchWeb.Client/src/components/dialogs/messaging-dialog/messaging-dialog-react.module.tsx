@@ -1,6 +1,6 @@
 import React from 'react';
 import { MessagingDialog } from './MessagingDialog';
-import { OpenMessagingDialogOptions } from './types';
+import { type OpenMessagingDialogOptions } from './types';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 import {getContactId, getSession} from '../../../api/session';

@@ -5,8 +5,8 @@
  */
 
 import {apiClient} from './client';
-import {RelatedJobDto, VoidJobRequest, VoidBulkJobRequest, CreateJobRequest, QuickCreateJobResult, Suggestion} from '../types';
-import {RequestOptions} from "./requestOptions";
+import {type RelatedJobDto, type VoidJobRequest, type VoidBulkJobRequest, type CreateJobRequest, type QuickCreateJobResult, type Suggestion} from '../types';
+import {type RequestOptions} from "./requestOptions";
 
 /**
  * Get related jobs for multi-select void operation

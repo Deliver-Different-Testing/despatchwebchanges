@@ -1,7 +1,5 @@
 ﻿using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
-using DespatchWeb.Interfaces;
-using DespatchWeb.Repositories;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using TimeZone = DespatchWeb.EntityClasses.TimeZone;
@@ -98,6 +96,33 @@ public class JobRepositoryBulkJobDetailStatusTests : JobRepositoryTestBase
         Assert.False(result.Job.Released);
         Assert.False(result.Job.Done);
         Assert.Equal((int)JobStatus.New, result.Job.ResolvedStatusId);
+    }
+
+    [Fact]
+    public async Task GetBulkDispatchJobDetailAsync_ReleasedRow_CarriesTheLiveJobId()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            SeedLookups(context);
+            context.TucJobs.Add(CreateLiveJob(100, isDone: false));
+            context.TblBulkJobs.Add(CreateBulkJob(1, (int)JobStatus.New, released: true, liveJobId: 100));
+            context.TblBulkJobs.Add(CreateBulkJob(2, (int)JobStatus.New));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            // tblCourier is a keyless view in the model, so EnsureCreated builds no table for it.
+            await context.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE tblCourier (CourierID INTEGER PRIMARY KEY, Code TEXT)",
+                TestContext.Current.CancellationToken);
+        }
+
+        var repository = CreateRepository();
+
+        var released = await repository.GetBulkDispatchJobDetailAsync(1);
+        var unreleased = await repository.GetBulkDispatchJobDetailAsync(2);
+
+        Assert.Equal(1, released.Id);
+        Assert.Equal(100, released.LinkedJobId);
+        Assert.Null(unreleased.LinkedJobId);
     }
 
     [Fact]

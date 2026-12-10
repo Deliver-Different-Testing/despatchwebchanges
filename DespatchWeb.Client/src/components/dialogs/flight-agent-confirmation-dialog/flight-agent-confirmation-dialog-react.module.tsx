@@ -15,7 +15,7 @@ import duration from 'dayjs/plugin/duration';
 import {FlightAgentConfirmationDialog} from './FlightAgentConfirmationDialog';
 import {formatDateForApi, getIanaTimezone, getTenantTimezone} from '../../../utils/dateUtils';
 import {nationwideApi} from '../../../api/nationwideApi';
-import {AgentSuggestion, FlightAgentDialogResult, FlightCargoProcessing, FlightViewModel, ToastService,} from './types';
+import {type AgentSuggestion, type FlightAgentDialogResult, type FlightCargoProcessing, type FlightViewModel, type ToastService,} from './types';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

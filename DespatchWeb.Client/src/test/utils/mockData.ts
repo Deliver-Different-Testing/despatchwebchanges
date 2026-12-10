@@ -10,7 +10,7 @@ import type { AddressViewModel } from '../../types/address';
 import type { AgentInfo } from '../../types/agent';
 import type { DispatchJob } from '../../types/dispatchJob';
 import type { EventType, AddEventJob } from '../../types/event';
-import Task, {TaskAssignee} from '../../types/tasks';
+import type {Task, TaskAssignee} from '../../types/tasks';
 import type { PrebookListModel } from '../../types/recurringJobs';
 import type {
     FlightSegment,

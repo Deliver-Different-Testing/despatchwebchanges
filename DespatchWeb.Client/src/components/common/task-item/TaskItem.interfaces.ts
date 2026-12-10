@@ -6,10 +6,10 @@
  */
 
 import {Dayjs} from 'dayjs';
-import type Task from '../../../types/tasks';
+import type {Task} from '../../../types/tasks';
 
 export type {TaskAssignee} from '../../../types/tasks';
-export type {default as Task} from '../../../types/tasks';
+export type {Task} from '../../../types/tasks';
 
 export interface TaskItemConfig {
     showJobId?: boolean;

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 import type {Dayjs} from 'dayjs';
 import type {DispatchJob} from '../../../types/dispatchJob';
 import type {Agent} from '../../../types/agent';
@@ -166,6 +166,11 @@ export function useFlightAgentWidget({job, timeZone, onWarning}: UseFlightAgentW
      * reset the search, load the nearby airports for both ends and default the
      * selectors from the job, or load agents for an agent job.
      */
+    const loadAgentsForTarget = useEffectEvent(() => loadAgents());
+    const airportDefaults = useEffectEvent(() => ({from: job?.fromAirportId, to: job?.toAirportId}));
+    const jobId = job?.id;
+    const assignedAgent = job?.assignedAgent;
+    const assignedFlight = job?.assignedFlight;
     useEffect(() => {
         let cancelled = false;
 
@@ -180,11 +185,11 @@ export function useFlightAgentWidget({job, timeZone, onWarning}: UseFlightAgentW
         // The previous job's agent load no longer owns the spinner (its finally skips once the job moves on).
         setAgentsLoading(false);
 
-        if (!job) return;
+        if (jobId === undefined) return;
 
         if (isAgentJob) {
-            if (!job.assignedAgent) {
-                void loadAgents();
+            if (!assignedAgent) {
+                void loadAgentsForTarget();
             } else {
                 setAgentOptions([]);
                 setAgentMessage('Agent already assigned to this job');
@@ -192,39 +197,39 @@ export function useFlightAgentWidget({job, timeZone, onWarning}: UseFlightAgentW
             return () => { cancelled = true; };
         }
 
-        if (job.assignedFlight) {
+        if (assignedFlight) {
             setFlightMessage('Flight already assigned to this job');
             return () => { cancelled = true; };
         }
 
         void (async () => {
             const [outbound, inbound] = await Promise.all([
-                nationwideApi.getNearbyAirports(job.id, true).catch(() => []),
-                nationwideApi.getNearbyAirports(job.id, false).catch(() => []),
+                nationwideApi.getNearbyAirports(jobId, true).catch(() => []),
+                nationwideApi.getNearbyAirports(jobId, false).catch(() => []),
             ]);
             if (cancelled) return;
 
             setOutboundAirportOptions(outbound);
             setInboundAirportOptions(inbound);
-            setSelectedOutboundAirport(outbound.find(a => a.id === job.fromAirportId));
-            setSelectedInboundAirport(inbound.find(a => a.id === job.toAirportId));
+            setSelectedOutboundAirport(outbound.find(a => a.id === airportDefaults().from));
+            setSelectedInboundAirport(inbound.find(a => a.id === airportDefaults().to));
         })();
 
         return () => { cancelled = true; };
-    // `loadAgents` is keyed on the same job; re-running on its identity would double-fetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [job?.id, isAgentJob, job?.assignedFlight, job?.assignedAgent]);
+    }, [jobId, isAgentJob, assignedFlight, assignedAgent]);
 
     /*
      * Once both airports resolve, search. Kept separate from the seeding effect
      * so a manual airport change re-runs the search without re-fetching the
      * airport lists.
      */
-    useEffect(() => {
+    const searchOnceAirportsResolve = useEffectEvent(() => {
         if (!job || isAgentJob || job.assignedFlight) return;
         if (!selectedOutboundAirport || !selectedInboundAirport) return;
         void runFlightSearch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        searchOnceAirportsResolve();
     }, [job?.id, selectedOutboundAirport?.id, selectedInboundAirport?.id, selectedAirline?.id, includeNearbyAirports]);
 
     const filteredFlightOptions = useMemo(

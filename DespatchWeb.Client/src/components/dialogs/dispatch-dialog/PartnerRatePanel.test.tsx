@@ -12,7 +12,7 @@ import {PartnerRatePanel} from './PartnerRatePanel';
 import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 import type {PartnerRateForJobResponse} from '../../../api/jobListApi';
-import {PartnerRatePanelProps} from "./PartnerRatePanelProps";
+import {type PartnerRatePanelProps} from "./PartnerRatePanelProps";
 
 const rateCardResponse: PartnerRateForJobResponse = {
     rateCardRate: 85.00,

@@ -1,4 +1,4 @@
-import {SummarySeverity, TimelineStatus} from "../api/aiAssistantApi";
+import {type SummarySeverity, type TimelineStatus} from "../api/aiAssistantApi";
 
 export interface AiUsageInfo {
     inputTokens: number;

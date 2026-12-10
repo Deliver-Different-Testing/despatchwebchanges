@@ -247,6 +247,7 @@ export function JobDetails({config}: JobDetailsProps) {
             });
         },
     });
+    const singleRateChange = pendingRateChanges.length === 1 ? pendingRateChanges[0] : undefined;
 
     // Photos
     const {
@@ -730,13 +731,13 @@ export function JobDetails({config}: JobDetailsProps) {
                 </Box>
             )}
             {/* Price Change Modal — one job keeps the original modal; a family gets the list. */}
-            {pendingRateChanges.length === 1 && (
+            {singleRateChange && (
                 <PriceChangeModal
                     open={true}
-                    jobNumber={pendingRateChanges[0].jobNo}
-                    oldPrice={pendingRateChanges[0].oldPrice}
-                    newPrice={pendingRateChanges[0].newPrice}
-                    description={pendingRateChanges[0].description}
+                    jobNumber={singleRateChange.jobNo}
+                    oldPrice={singleRateChange.oldPrice}
+                    newPrice={singleRateChange.newPrice}
+                    description={singleRateChange.description}
                     isApplying={isApplyingRate}
                     onAccept={confirmRateChange}
                     onKeep={dismissRateChange}

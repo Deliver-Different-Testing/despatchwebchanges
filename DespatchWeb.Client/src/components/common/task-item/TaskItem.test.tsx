@@ -18,7 +18,7 @@ import { renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 import dayjs from 'dayjs';
 import {TaskItem} from './TaskItem';
-import {Task, TaskItemProps} from './TaskItem.interfaces';
+import {type Task, type TaskItemProps} from './TaskItem.interfaces';
 
 // Shared fast userEvent instance (see setupUser).
 const userEvent = setupUser();

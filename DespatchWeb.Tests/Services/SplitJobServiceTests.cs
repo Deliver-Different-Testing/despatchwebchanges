@@ -10,7 +10,6 @@ using DespatchWeb.Services;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using DespatchWeb.Tests.Helpers;
 
 namespace DespatchWeb.Tests.Services;
 
@@ -1094,6 +1093,7 @@ public class SplitJobServiceTests : IAsyncDisposable
     public async Task SplitJobAsync_Us_ReRatesChildrenOnTheTransactionConnection()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         SeedJob();
         var service = CreateService();
 
@@ -1692,6 +1692,7 @@ public class SplitJobServiceTests : IAsyncDisposable
     {
         // US tenants rate via the distance/stored-proc path, not the NZ DFRNT path.
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         SeedMultiPartJob();
 
         var service = CreateService();
@@ -2188,6 +2189,38 @@ public class SplitJobServiceTests : IAsyncDisposable
 
         // Mileage is the primary basis — the rating engine isn't consulted at all.
         await _rateJobServiceMock.DidNotReceive().GetJobRateNzAsync(Arg.Any<JobRatingDetailsDtoNz>());
+    }
+
+    [Fact]
+    public async Task SplitJobAsync_AustralianTenant_RecordsPerLegDistanceInKilometres()
+    {
+        // Australia is rated by the Excelerator engine in kilometres, and a leg with no route key reuses its stored distance as it is on a re-rate,
+        // so the 9 and 1 road miles are stored as kilometres (a leg stored in miles would be priced about 38% short).
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+        SeedJob(configure: j =>
+        {
+            j.UcjbAmount = 89.00m;
+            j.PickUpLatitude = -37.00m;
+            j.PickUpLongitude = 174.76m;
+            j.DeliveryLatitude = -36.80m;
+            j.DeliveryLongitude = 174.76m;
+        });
+        SeedParentPricingLines();
+        _rateJobServiceMock
+            .GetRoadDistanceMilesAsync(Arg.Any<decimal?>(), Arg.Any<decimal?>(), Arg.Any<decimal?>(),
+                Arg.Any<decimal?>())
+            .Returns(call => call.ArgAt<decimal?>(0) == -37.00m ? 9d : 1d);
+
+        var (pickupId, deliveryId) = await CreateService().SplitJobAsync(100, "TestUser", CreateMeetingPointAddress(),
+            ct: TestContext.Current.CancellationToken);
+
+        await using var verifyCtx = new DespatchContext(_db.Options);
+        var pickup = await verifyCtx.TucJobs.FirstAsync(j => j.UcjbId == pickupId, cancellationToken: TestContext.Current.CancellationToken);
+        var delivery = await verifyCtx.TucJobs.FirstAsync(j => j.UcjbId == deliveryId, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(14.48m, pickup.TotalDistance);  // 9 mi
+        Assert.Equal(1.61m, delivery.TotalDistance); // 1 mi
     }
 
     [Fact]

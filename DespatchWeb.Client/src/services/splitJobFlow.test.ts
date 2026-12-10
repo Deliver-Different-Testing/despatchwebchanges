@@ -7,7 +7,7 @@ import type {Mock} from 'vitest';
  * Covers: validation, address dialog cancel, courier dialog, successful flow, API error.
  */
 
-import {executeSplitJobFlow, SplitJobFlowOptions} from './splitJobFlow';
+import {executeSplitJobFlow, type SplitJobFlowOptions} from './splitJobFlow';
 import type {DispatchJob} from '../types/dispatchJob';
 import type {ShowToastFn} from './toastService';
 import dayjs from 'dayjs';

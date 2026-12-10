@@ -6,7 +6,7 @@
 
 import React from 'react';
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
-import {PriceBreakdown, PriceBreakdownDialog, PriceBreakdownDialogProps} from './PriceBreakdownDialog';
+import {type PriceBreakdown, PriceBreakdownDialog, type PriceBreakdownDialogProps} from './PriceBreakdownDialog';
 import {createProps, renderWithMantine} from '../../../test/utils';
 
 const mockBreakdowns: PriceBreakdown[] = [

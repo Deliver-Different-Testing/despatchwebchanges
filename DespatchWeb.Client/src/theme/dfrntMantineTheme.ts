@@ -345,17 +345,20 @@ function surfacesFor(mode: Md3Mode): string[] {
 function strongShade(ramp: readonly string[], mode: Md3Mode, min: number, fallback: string): string {
     const order = mode === 'light' ? [6, 7, 8, 9] : [3, 2, 1, 0];
     const surfaces = surfacesFor(mode);
-    return order.map(i => ramp[i]).find(hex => surfaces.every(bg => contrastRatio(hex, bg) >= min)) ?? fallback;
+    return order.flatMap(i => ramp[i] ?? []).find(hex => surfaces.every(bg => contrastRatio(hex, bg) >= min)) ?? fallback;
 }
 
 /** Standard: shade 5 of each ramp. High contrast: a shade that reaches 4.5:1 on the scheme. */
 function indicatorVariables(theme: ResolverTheme, highContrast?: {mode: Md3Mode; fallback: string}): Record<string, string> {
-    return Object.fromEntries(Object.entries(INDICATOR_RAMPS).map(([name, ramp]) => [
-        `--dd-indicator-${name}`,
-        highContrast
-            ? strongShade(theme.colors[ramp], highContrast.mode, 4.5, highContrast.fallback)
-            : `var(--mantine-color-${ramp}-5)`,
-    ]));
+    return Object.fromEntries(Object.entries(INDICATOR_RAMPS).map(([name, ramp]) => {
+        const shades = theme.colors[ramp];
+        return [
+            `--dd-indicator-${name}`,
+            highContrast && shades
+                ? strongShade(shades, highContrast.mode, 4.5, highContrast.fallback)
+                : `var(--mantine-color-${ramp}-5)`,
+        ];
+    }));
 }
 
 /**
@@ -379,12 +382,15 @@ function highContrastVariables(theme: ResolverTheme, mode: Md3Mode): Record<stri
         ...indicatorVariables(theme, {mode, fallback: text}),
     };
     for (const name of ROLE_RAMPS) {
-        const strong = strongShade(theme.colors[name], mode, TEXT_MIN_CONTRAST_HIGH, text);
+        const ramp = theme.colors[name];
+        if (!ramp) continue;
+        const strong = strongShade(ramp, mode, TEXT_MIN_CONTRAST_HIGH, text);
         vars[`--mantine-color-${name}-light-color`] = strong;
         vars[`--mantine-color-${name}-text`] = strong;
         vars[`--mantine-color-${name}-outline`] = strong;
     }
-    vars['--mantine-color-anchor'] = vars['--mantine-color-brand-text'];
+    const brandText = vars['--mantine-color-brand-text'];
+    if (brandText) vars['--mantine-color-anchor'] = brandText;
     return vars;
 }
 

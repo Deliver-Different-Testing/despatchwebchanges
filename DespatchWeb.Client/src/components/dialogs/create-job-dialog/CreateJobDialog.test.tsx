@@ -5,7 +5,7 @@
 import type {Mock} from 'vitest';
 import React from 'react';
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
-import {CreateJobDialog, CreateJobDialogProps} from './CreateJobDialog';
+import {CreateJobDialog, type CreateJobDialogProps} from './CreateJobDialog';
 import { createProps, renderWithMantine } from '../../../test/utils';
 
 // Mantine outside, MUI inside: the form is still MUI but its date field is Mantine.

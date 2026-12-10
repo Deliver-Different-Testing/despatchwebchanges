@@ -8,7 +8,7 @@ import {useMemo} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {tasksApi} from '../api/tasksApi';
-import {EventTypeSuggestion, StaffSuggestion, Task, TaskFiltersRequest} from '../types';
+import {type EventTypeSuggestion, type StaffSuggestion, type Task, type TaskFiltersRequest} from '../types';
 import type {DeliveryJourney} from '../components/common/task-history/TaskHistory.interfaces';
 import type {DispatchServiceInterface, TasksServiceInterface} from '../components/common/task-item/TaskItem.interfaces';
 import {Dayjs} from 'dayjs';

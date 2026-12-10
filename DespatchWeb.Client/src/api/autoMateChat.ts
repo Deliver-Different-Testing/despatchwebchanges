@@ -3,6 +3,12 @@ import type {AutoMateChatRequest, AutoMateStreamEvent} from '../types/autoMateCh
 
 const CHAT_URL = '/Ai/Chat';
 
+const STREAM_EVENT_TYPES: ReadonlySet<unknown> = new Set(['text_delta', 'tool_use', 'status', 'done', 'error']);
+
+function isAutoMateStreamEvent(value: unknown): value is AutoMateStreamEvent {
+    return typeof value === 'object' && value !== null && STREAM_EVENT_TYPES.has((value as {type?: unknown}).type);
+}
+
 /** The server's `{ error, code }` body when it failed before streaming; the rate limiter's own 429 has no body. */
 async function readErrorReason(response: Response): Promise<{error: string | null; code?: string}> {
     try {
@@ -69,7 +75,8 @@ export async function* streamChat(
                 if (!trimmed.startsWith('data: ')) continue;
 
                 try {
-                    const event: AutoMateStreamEvent = JSON.parse(trimmed.slice(6));
+                    const event: unknown = JSON.parse(trimmed.slice(6));
+                    if (!isAutoMateStreamEvent(event)) continue;
                     yield event;
                     if (event.type === 'done' || event.type === 'error') return;
                 } catch {

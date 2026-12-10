@@ -9,7 +9,7 @@ import { EventGroupDialog } from './EventGroupDialog';
 import { getIanaTimezone, getTenantTimezone } from '../../../utils/dateUtils';
 import { getEventTypeGroups, getActiveStaff } from '../../../api/tasksApi';
 import { saveTasks } from './saveTasks';
-import { EventGroupViewModel, StaffSuggestion } from '../../../types';
+import { type EventGroupViewModel, type StaffSuggestion } from '../../../types';
 import type { ToastService } from '../../../services/toastService';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';

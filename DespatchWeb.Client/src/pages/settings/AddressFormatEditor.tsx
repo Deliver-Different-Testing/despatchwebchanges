@@ -59,6 +59,7 @@ function reorderWithinZone(fields: AddressFieldKey[], from: number, to: number):
     if (from === to || to < 0 || to >= fields.length) return fields;
     const next = [...fields];
     const [moved] = next.splice(from, 1);
+    if (moved === undefined) return fields;
     next.splice(to, 0, moved);
     return next;
 }

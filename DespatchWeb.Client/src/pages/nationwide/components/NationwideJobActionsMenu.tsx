@@ -1,7 +1,7 @@
 import React from 'react';
 import {JobActionsMenu, type JobAction} from '../../../components/common/job-actions-menu/JobActionsMenu';
 import type {DispatchJob} from '../../../types/dispatchJob';
-import {isAgentScopedSession} from '../../../components/dialogs/dispatch-dialog/dispatchSession';
+import {accessorialChargesAction, addStopAction, addTaskAction, attachmentsAction, lockAction, unlockAction} from '../../../components/common/job-actions-menu/sharedJobActions';
 
 /**
  * Job-detail action menu for the React Nationwide page, rendered as an overflow
@@ -26,18 +26,12 @@ export interface NationwideJobActionsMenuProps {
 }
 
 const ACTIONS: JobAction<NationwideJobActionId>[] = [
-    {id: 'addStop', label: 'Add stop', icon: 'pin_drop',
-        available: job => job.isAgentJob},
-    {id: 'accessorialCharges', label: 'Accessorial charges', icon: 'receipt_long',
-        available: job => !!job.accessorialChargeGroupId && !isAgentScopedSession()},
-    {id: 'attachments', label: 'Attachments', icon: 'cloud_upload',
-        available: () => true},
-    {id: 'addTask', label: 'Add task', icon: 'edit_calendar',
-        available: () => true},
-    {id: 'unlock', label: 'Unlock job', icon: 'lock_open',
-        available: job => !!job.locked && !job.invoiced},
-    {id: 'lock', label: 'Lock job', icon: 'lock',
-        available: job => !job.locked && !job.invoiced},
+    addStopAction,
+    accessorialChargesAction,
+    attachmentsAction,
+    addTaskAction,
+    unlockAction,
+    lockAction,
 ];
 
 export const NationwideJobActionsMenu: React.FC<NationwideJobActionsMenuProps> = ({currentJob, onAction}) => (

@@ -31,6 +31,12 @@ public partial class PricingBreakdown
 
     public bool IsAccessorial { get; set; }
 
+    public int? PricingBreakdownTypeId { get; set; }
+
+    public string CostSource { get; set; }
+
+    public DateTime? CostSetAtUtc { get; set; }
+
     public virtual TucJob ChildJob { get; set; }
 
     public virtual TucJobBooking ChildPrebookJob { get; set; }

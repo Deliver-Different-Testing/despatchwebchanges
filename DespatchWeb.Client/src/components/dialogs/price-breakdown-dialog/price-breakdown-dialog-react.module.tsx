@@ -1,5 +1,5 @@
 import React from 'react';
-import {PriceBreakdownDialog, PriceBreakdown} from './PriceBreakdownDialog';
+import {PriceBreakdownDialog, type PriceBreakdown} from './PriceBreakdownDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {pricingBreakdownApi} from '../../../api/pricingBreakdownApi';
 import {linkedStopsApi} from '../../../api/linkedStopsApi';

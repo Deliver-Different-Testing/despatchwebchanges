@@ -8,17 +8,17 @@
 
 import {apiClient} from './client';
 import {transformDispatchJobDTO} from '../utils/dtoMappings';
-import dayjs from 'dayjs';
+import dayjs, {type Dayjs} from 'dayjs';
 import {formatDateForApiWithTzs} from '../utils/dateUtils';
 import type {IJobSearchResultDto, IDispatchJobDto} from '../types/interfaces/job.interface';
 import type {DispatchJob, JobListSearchParams, JobSearchResult} from '../types/dispatchJob';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function transformResult(dto: IJobSearchResultDto, jobTerm?: string): JobSearchResult {
     return {
-        jobs: dto.jobs.map(transformDispatchJobDTO) as any,
+        jobs: dto.jobs.map(transformDispatchJobDTO) as unknown as DispatchJob[],
         totalCount: dto.totalCount,
         hasMore: dto.hasMore,
         statusCounts: dto.statusCounts ?? null,
@@ -37,7 +37,7 @@ function transformResult(dto: IJobSearchResultDto, jobTerm?: string): JobSearchR
 
 function formatDate(date: unknown): string | undefined {
     if (!date) return undefined;
-    return formatDateForApiWithTzs(date as any);
+    return formatDateForApiWithTzs(date as Date | Dayjs | string);
 }
 
 // ── POD Search (Job Search page) ─────────────────────────────────────
@@ -125,13 +125,8 @@ export async function fetchDispatchBulkJobDetail(
     return transformDispatchJobDTO(dto) as unknown as DispatchJob;
 }
 
-// ── Dispatch Jobs (Home page) ────────────────────────────────────────
-
-export async function fetchDispatchJobs(
-    params: JobListSearchParams,
-    options?: RequestOptions,
-): Promise<JobSearchResult> {
-    const dto = await apiClient.get<IJobSearchResultDto>('/job', {
+function dispatchListQuery(params: JobListSearchParams) {
+    return {
         startDate: formatDate(params.startDate),
         endDate: formatDate(params.endDate),
         useTime: params.useTime,
@@ -143,6 +138,17 @@ export async function fetchDispatchJobs(
         searchText: params.searchText ?? '',
         statusFilter: params.statusFilter,
         despatchViewIds: params.despatchViewIds,
+    };
+}
+
+// ── Dispatch Jobs (Home page) ────────────────────────────────────────
+
+export async function fetchDispatchJobs(
+    params: JobListSearchParams,
+    options?: RequestOptions,
+): Promise<JobSearchResult> {
+    const dto = await apiClient.get<IJobSearchResultDto>('/job', {
+        ...dispatchListQuery(params),
     }, options);
 
     return transformResult(dto);
@@ -155,17 +161,7 @@ export async function fetchClearListJobs(
     options?: RequestOptions,
 ): Promise<JobSearchResult> {
     const dto = await apiClient.get<IJobSearchResultDto>('/job/GetJobsByClearListEnvelope', {
-        startDate: formatDate(params.startDate),
-        endDate: formatDate(params.endDate),
-        useTime: params.useTime,
-        order: params.order ?? 'time',
-        orderDirection: params.orderDirection ?? 'asc',
-        isInternal: params.isInternal,
-        page: params.page ?? 0,
-        pageSize: params.pageSize ?? 50,
-        searchText: params.searchText ?? '',
-        statusFilter: params.statusFilter,
-        despatchViewIds: params.despatchViewIds,
+        ...dispatchListQuery(params),
         selectedClearListId: params.selectedClearListId,
     }, options);
 

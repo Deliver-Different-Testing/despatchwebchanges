@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./.tsbuildinfo/test.tsbuildinfo",
+    "noUncheckedIndexedAccess": false,
+    "types": ["vitest/globals", "node", "vite/client", "vite-plugin-pwa/react", "heremaps"]
+  },
+  "include": ["src"],
+  "exclude": []
+}

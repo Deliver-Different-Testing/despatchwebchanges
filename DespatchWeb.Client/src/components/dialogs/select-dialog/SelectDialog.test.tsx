@@ -8,7 +8,7 @@ import { setupUser } from '../../../test/utils/setupUser';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../../../test/utils';
 import { SelectDialog } from './SelectDialog';
-import { SelectDialogProps, SelectDialogItem } from './types';
+import { type SelectDialogProps, type SelectDialogItem } from './types';
 
 const sampleItems: SelectDialogItem[] = [
     { id: 1, text: 'Option A' },

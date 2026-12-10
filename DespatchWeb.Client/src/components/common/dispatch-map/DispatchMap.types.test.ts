@@ -271,7 +271,7 @@ describe('DispatchMap Type Definitions', () => {
     describe('JobMarkerData', () => {
         it('should accept valid job marker data', () => {
             const markerData: JobMarkerData = {
-                marker: {},
+                marker: {} as H.map.Marker,
                 jobId: 123,
                 type: AddressType.Pickup,
                 isCurrentJob: true,
@@ -284,7 +284,7 @@ describe('DispatchMap Type Definitions', () => {
 
         it('should accept delivery type', () => {
             const markerData: JobMarkerData = {
-                marker: {},
+                marker: {} as H.map.Marker,
                 jobId: 456,
                 type: AddressType.Delivery,
                 isCurrentJob: false,
@@ -297,7 +297,7 @@ describe('DispatchMap Type Definitions', () => {
     describe('CourierMarkerData', () => {
         it('should accept valid courier marker data', () => {
             const markerData: CourierMarkerData = {
-                marker: {},
+                marker: {} as H.map.Marker,
                 courierId: 789,
                 lat: 40.7128,
                 lng: -74.006,

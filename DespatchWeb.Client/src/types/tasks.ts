@@ -11,7 +11,7 @@ export interface TaskAssignee {
     text: string;
 }
 
-interface Task {
+export interface Task {
     id: number;
     title: string;
     description: string;
@@ -32,8 +32,7 @@ interface Task {
     _createdDateString?: string;
     _createdTimeString?: string;
 }
-
-export default Task
+
 
 export interface TaskFiltersRequest {
     searchText?: string;

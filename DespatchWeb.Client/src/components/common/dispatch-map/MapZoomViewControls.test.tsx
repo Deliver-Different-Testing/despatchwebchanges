@@ -1,3 +1,4 @@
+import type {Mock} from 'vitest';
 
 import React from 'react';
 import {screen, fireEvent, act} from '@testing-library/react';
@@ -6,6 +7,19 @@ import {MapZoomViewControls} from './MapZoomViewControls';
 import type {MapZoomViewControlsHandle} from './MapZoomViewControls';
 import {renderWithMantine as renderWithTheme} from '../../../test/utils';
 import {ColorModeContext} from '../../../hooks/useColorMode';
+import {getPreference, savePreference} from '../../../api/preferencesApi';
+import {resetSharedMapSettingsForTests} from '../../../services/sharedMapSettings';
+
+vi.mock('../../../api/preferencesApi', () => ({
+    getPreference: vi.fn(),
+    savePreference: vi.fn(),
+}));
+
+beforeEach(() => {
+    resetSharedMapSettingsForTests();
+    vi.mocked(getPreference).mockResolvedValue(null);
+    vi.mocked(savePreference).mockResolvedValue(undefined);
+});
 
 function createMockMap() {
     return {
@@ -14,7 +28,7 @@ function createMockMap() {
         setBaseLayer: vi.fn(),
         addLayer: vi.fn(),
         removeLayer: vi.fn(),
-    };
+    } as unknown as H.Map & {setBaseLayer: Mock; addLayer: Mock; removeLayer: Mock; setZoom: Mock};
 }
 
 function createMockLayers(opts: {includeTraffic?: boolean} = {}) {
@@ -26,7 +40,7 @@ function createMockLayers(opts: {includeTraffic?: boolean} = {}) {
             satellite: {map: {id: 'satellite-layer'}},
             terrain: {map: {id: 'terrain-layer'}},
         },
-    };
+    } as unknown as H.service.DefaultLayers & {vector: {traffic: {map: H.map.layer.Layer; litenight: H.map.layer.Layer}}};
 }
 
 const inMode = (mode: 'light' | 'dark', ui: React.ReactElement) => (
@@ -34,13 +48,69 @@ const inMode = (mode: 'light' | 'dark', ui: React.ReactElement) => (
 );
 
 describe('MapZoomViewControls', () => {
+    describe('shared map view', () => {
+        it('opens on the view and traffic the user saved elsewhere, over the parent defaults', async () => {
+            vi.mocked(getPreference).mockResolvedValue(JSON.stringify({mapView: 'satellite', trafficEnabled: true, markerScale: 2}));
+            const map = createMockMap();
+            renderWithTheme(<MapZoomViewControls map={map} platform={null} defaultLayers={createMockLayers()}/>);
+
+            await vi.waitFor(() => expect(map.setBaseLayer).toHaveBeenCalledWith({id: 'satellite-layer'}));
+            expect(map.addLayer).toHaveBeenCalledWith({id: 'traffic-layer'});
+        });
+
+        it('keeps the parent defaults when nothing is saved', async () => {
+            const map = createMockMap();
+            renderWithTheme(<MapZoomViewControls map={map} platform={null} defaultLayers={createMockLayers()}/>);
+
+            await vi.waitFor(() => expect(getPreference).toHaveBeenCalled());
+            expect(map.setBaseLayer).not.toHaveBeenCalled();
+            expect(map.addLayer).not.toHaveBeenCalled();
+        });
+
+        it('saves a rail change without losing the other saved settings', async () => {
+            vi.mocked(getPreference).mockResolvedValue(JSON.stringify({markerScale: 2, singleColor: '#112233'}));
+            const user = setupUser();
+            renderWithTheme(<MapZoomViewControls map={createMockMap()} platform={null} defaultLayers={createMockLayers()}/>);
+            await vi.waitFor(() => expect(getPreference).toHaveBeenCalled());
+
+            await user.click(screen.getByLabelText('Toggle traffic conditions'));
+
+            await vi.waitFor(() => expect(savePreference).toHaveBeenCalled());
+            const saved = JSON.parse(vi.mocked(savePreference).mock.calls[0][1]);
+            expect(saved).toMatchObject({trafficEnabled: true, markerScale: 2, singleColor: '#112233'});
+        });
+
+        it('carries a change made on one map to another that is already open', async () => {
+            const user = setupUser();
+            const first = createMockMap();
+            const second = createMockMap();
+            renderWithTheme(<>
+                <MapZoomViewControls map={first} platform={null} defaultLayers={createMockLayers()}/>
+                <MapZoomViewControls map={second} platform={null} defaultLayers={createMockLayers()}/>
+            </>);
+
+            await user.click(screen.getAllByLabelText('Toggle traffic conditions')[0]);
+
+            await vi.waitFor(() => expect(second.addLayer).toHaveBeenCalledWith({id: 'traffic-layer'}));
+        });
+
+        it('leaves the shared choice alone when asked not to sync', async () => {
+            vi.mocked(getPreference).mockResolvedValue(JSON.stringify({trafficEnabled: true}));
+            const map = createMockMap();
+            renderWithTheme(<MapZoomViewControls map={map} platform={null} defaultLayers={createMockLayers()} syncSharedView={false}/>);
+
+            await vi.waitFor(() => expect(getPreference).toHaveBeenCalled());
+            expect(map.addLayer).not.toHaveBeenCalled();
+        });
+    });
+
     describe('map theme picker', () => {
         beforeEach(() => window.localStorage.clear());
 
         it('pins the map dark while the app is light, and tints its surfaces', async () => {
             const user = setupUser();
             const el = document.createElement('div');
-            const map = {...createMockMap(), getElement: () => el};
+            const map = {...createMockMap(), getElement: () => el} as unknown as ReturnType<typeof createMockMap>;
             renderWithTheme(<ColorModeContext.Provider value={{mode: 'light', preference: 'light', setPreference: vi.fn()}}>
                 <MapZoomViewControls map={map} platform={null} defaultLayers={createMockLayers()}/>
             </ColorModeContext.Provider>);

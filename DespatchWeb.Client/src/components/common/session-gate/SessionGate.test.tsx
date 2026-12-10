@@ -1,7 +1,7 @@
 import type {Mock} from 'vitest';
 import {screen, waitFor} from '@testing-library/react';
 import {apiClient} from '../../../api/client';
-import {clearSessionContext, SessionContextDto} from '../../../api/session';
+import {clearSessionContext, type SessionContextDto} from '../../../api/session';
 import {renderWithProviders} from '../../../test/utils';
 import {redirectTo} from '../../../utils/navigation';
 import {SessionGate} from './SessionGate';

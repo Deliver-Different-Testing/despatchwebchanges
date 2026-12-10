@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import {DateRangeDialog, DateRange} from './DateRangeDialog';
+import {DateRangeDialog, type DateRange} from './DateRangeDialog';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
 

@@ -433,6 +433,9 @@ public partial class TucJob
 
     public string? TotalDistanceRouteKey { get; set; }
 
+    /// <summary>km/mi of the route outside every rating perimeter, stored at booking so a re-rate reuses it (perimeter surcharge).</summary>
+    public decimal? OutsidePerimeterDistance { get; set; }
+
     public bool TotalDistanceIsManual { get; set; }
 
     public decimal? DriverPayDistance { get; set; }

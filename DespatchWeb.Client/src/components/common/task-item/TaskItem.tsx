@@ -36,7 +36,7 @@ import {
 import {DatePicker, TimePicker} from '@mantine/dates';
 import {Clock, Search, User, UserMinus, UserPlus} from 'lucide-react';
 import dayjs from 'dayjs';
-import {TaskItemProps, TaskItemConfig, Task} from './TaskItem.interfaces';
+import {type TaskItemProps, type TaskItemConfig, type Task} from './TaskItem.interfaces';
 import {
     formatRelativeTime, getIanaTimezone, getTenantTimezone, getTimezoneAbbreviation,
 } from '../../../utils/dateUtils';
@@ -98,8 +98,9 @@ const priorityColor: Partial<Record<NonNullable<Task['priority']>, string>> = {
  * a white row) while `red`/`orange` reach a real tint two steps in. Picking one shade
  * number for all three is what makes a "filled" chip disappear.
  */
+const grayFactTone = {bg: 'light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))', fg: 'light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-0))'};
 const factTone: Record<string, {bg: string; fg: string}> = {
-    gray: {bg: 'light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))', fg: 'light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-0))'},
+    gray: grayFactTone,
     red: {bg: 'light-dark(var(--mantine-color-red-2), var(--mantine-color-red-9))', fg: 'light-dark(var(--mantine-color-red-9), var(--mantine-color-red-1))'},
     orange: {bg: 'light-dark(var(--mantine-color-orange-2), var(--mantine-color-orange-9))', fg: 'light-dark(var(--mantine-color-orange-9), var(--mantine-color-orange-1))'},
 };
@@ -136,8 +137,8 @@ const Fact = ({label, value, stamp, hideLabel, color = 'gray', maw}: FactProps) 
         tt="none"
         fz={FZ_CHIP}
         fw={500}
-        bg={(factTone[color] ?? factTone.gray).bg}
-        c={(factTone[color] ?? factTone.gray).fg}
+        bg={(factTone[color] ?? grayFactTone).bg}
+        c={(factTone[color] ?? grayFactTone).fg}
         maw={maw}
         data-task-meta={stamp}
     >
@@ -339,7 +340,7 @@ export const TaskItem = React.memo(function TaskItem(props: TaskItemProps) {
      */
     const handleTimeApply = useCallback(async () => {
         const [hours, minutes] = (timeDraft ?? '').split(':').map(Number);
-        if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return;
+        if (hours === undefined || minutes === undefined || !Number.isFinite(hours) || !Number.isFinite(minutes)) return;
         const newTime = (task.dueDate?.isValid() ? task.dueDate : dayjs())
             .hour(hours).minute(minutes).second(0);
 

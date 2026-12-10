@@ -14,7 +14,7 @@ import { suppressConsoleError } from '../../../test/utils';
 import {renderWithMantine} from '../../../test/utils';
 import {SLOW_LOAD_HINT_MS} from '../../../hooks/useMessaging';
 import { setupUser } from '../../../test/utils/setupUser';
-import {ChatMessage, MessageDeliveryType, OtherMessagePartyType, QuickResponse, RecentConversation} from './types';
+import {type ChatMessage, MessageDeliveryType, OtherMessagePartyType, type QuickResponse, type RecentConversation} from './types';
 
 vi.mock('../../../api/messagingApi', () => {
     const methods = {

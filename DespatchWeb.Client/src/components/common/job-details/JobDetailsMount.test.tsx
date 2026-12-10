@@ -3,6 +3,7 @@ import {act, render} from '@testing-library/react';
 import {JobDetailsMount} from './JobDetailsMount';
 import {refreshJobDetails} from './jobDetailsRefresh';
 import type {MountJobDetailsConfig} from './JobDetails.types';
+import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 let mounts = 0;
 let configs: MountJobDetailsConfig[] = [];
@@ -41,7 +42,7 @@ describe('JobDetailsMount', () => {
         const {container, getByTestId} = render(<JobDetailsMount {...props}/>);
         const box = container.querySelector('#test-detail');
         expect(box).toContainElement(getByTestId('panel'));
-        expect(box).toHaveStyle({backgroundColor: 'var(--mantine-color-gray-1)'});
+        expect(inlineStyle(box, 'background-color')).toBe('var(--mantine-color-gray-1)');
         expect(lastConfig().jobId).toBe(1);
     });
 

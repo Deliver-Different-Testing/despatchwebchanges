@@ -1,9 +1,9 @@
 
-import {pluralise} from '../../utils/pluralise';
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 import {Box, Progress, VisuallyHidden} from '@mantine/core';
-import {useDebouncedValue, useDisclosure, useHotkeys, useLocalStorage, useUncontrolled} from '@mantine/hooks';
+import {useDebouncedValue, useHotkeys, useLocalStorage, useUncontrolled} from '@mantine/hooks';
 import dayjs from 'dayjs';
+import {pluralise} from '../../utils/pluralise';
 import type {
     DensityMode,
     DispatchJob,
@@ -15,215 +15,33 @@ import {JobListStatsHeader} from './JobListStatsHeader';
 import {CATEGORY_LABELS, JobListToolbar} from './JobListToolbar';
 import {JobListViewOptions} from './JobListViewOptions';
 import {JobListColumnEditor} from './JobListColumnEditor';
-import {availableColumns, DEFAULT_COLUMN_WIDTHS, orderColumns} from './jobListColumns';
 import {HeaderSlotPortal} from '../common/header-slot/HeaderSlotPortal';
 import {JobListTable} from './JobListTable';
-import {flattenLineFormat, formatAddressWithFields, getDeliveryAddressUs, getPickupAddressUs} from './jobAddressFormat';
 import {JobListContextMenu} from './JobListContextMenu';
 import {JobListFooter} from './JobListFooter';
 import {JobSearchMatchBar} from './JobSearchMatchBar';
 import {matchModeLabel, searchNoticeEmptyState} from './jobSearchNotice';
-import type {AddressViewModel} from '../../types/address';
-import {
-    addRestoreEvent,
-    allocateJobs,
-    bulkUpdateReadStatus,
-    restoreJobs,
-    getRestorePodImpact,
-    updateJobReadStatus,
-    getActivePartnerOptions,
-    getPartnerRateForJob,
-} from '../../api/jobListApi';
+import {getActivePartnerOptions, getPartnerRateForJob, updateJobReadStatus} from '../../api/jobListApi';
 import {useJobListData} from '../../hooks/useJobListData';
 import {useMultiSelect} from '../../hooks/useMultiSelect';
-import {isDone, isInTransit, isUrgent, needsDispatch, priorityRank} from './jobListHelpers';
+import {isDone, isInTransit, needsDispatch} from './jobListHelpers';
+import {matchesCategory, matchesSearch, sortJobs} from './jobListFiltering';
+import {useJobListBulkActions} from './useJobListBulkActions';
+import {useJobListColumnPrefs} from './useJobListColumnPrefs';
 import {
     jobListStorageKey,
     loadJobListCategory,
-    loadJobListColumnsFromServer,
     persistJobListCategory,
-    persistJobListColumnsToServer,
     toStatusFilter,
 } from './jobListPreferences';
 import {loadEffectiveAddressFormat, type EffectiveAddressFormat} from './addressFormatPreferences';
 import {queryClient, queryKeys} from '../../api/queryClient';
 import {getNoteTypes} from '../../api/notesApi';
-import {DispatchDialog, type DispatchConfirmation} from '../dialogs/dispatch-dialog';
+import {DispatchDialog} from '../dialogs/dispatch-dialog';
 import {isAgentScopedSession} from '../dialogs/dispatch-dialog/dispatchSession';
-import {assignAgentToJobs, assignNpAgentToJobs} from '../../api/dispatchExecutorApi';
 import {RestoreConfirmationDialog} from '../dialogs/restore-confirmation-dialog';
-import type {RestorePodImpactSummary} from '../dialogs/restore-confirmation-dialog';
-import {needsRestoreConfirmation, summarisePodImpact} from '../../services/restorePodImpact';
-import {errorMessageOf} from '../../utils/errorMessage';
-
-// ── Constants ────────────────────────────────────────────────────────
-
 
 const DEFAULT_STORAGE_PREFIX = 'jobListReact';
-
-// ── Filter / Sort Helpers ────────────────────────────────────────────
-
-function matchesCategory(job: DispatchJob, category: JobCategory, undeliverableIsDone: boolean): boolean {
-    switch (category) {
-        case 'needs-dispatch':
-            return needsDispatch(job);
-        case 'in-progress':
-            return !isDone(job, undeliverableIsDone);
-        case 'delivered':
-            return isDone(job, undeliverableIsDone);
-        default:
-            return true;
-    }
-}
-
-// Hoisted helpers to avoid closure allocation per matchesSearch call
-function safeIncludes(value: unknown, q: string): boolean {
-    if (value === null || value === undefined) return false;
-    return String(value).toLowerCase().includes(q);
-}
-
-function searchAddress(address: AddressViewModel | undefined, q: string): boolean {
-    if (!address) return false;
-    return (
-        safeIncludes(address.addressLine1, q) ||
-        safeIncludes(address.addressLine2, q) ||
-        safeIncludes(address.addressLine3, q) ||
-        safeIncludes(address.addressLine4, q) ||
-        safeIncludes(address.addressLine5, q) ||
-        safeIncludes(address.addressLine6, q) ||
-        safeIncludes(address.addressLine7, q) ||
-        safeIncludes(address.addressLine8, q) ||
-        safeIncludes(address.fullAddress, q)
-    );
-}
-
-function matchesSearch(job: DispatchJob, query: string): boolean {
-    if (!query) return true;
-    // query is already lowercased and trimmed by the caller
-    return (
-        safeIncludes(job.jobNo, query) ||
-        safeIncludes(job.client, query) ||
-        safeIncludes(job.refA, query) ||
-        safeIncludes(job.statusName, query) ||
-        safeIncludes(job.assignedCourier?.text, query) ||
-        safeIncludes(job.pickupContact, query) ||
-        safeIncludes(job.deliveryContact, query) ||
-        searchAddress(job.pickupAddress, query) ||
-        searchAddress(job.deliveryAddress, query) ||
-        safeIncludes(job.speed, query) ||
-        safeIncludes(job.notify, query) ||
-        safeIncludes(job.conNote, query) ||
-        safeIncludes(job.assignedAgent?.agentName, query) ||
-        safeIncludes(job.assignedFlight?.flightNumber, query)
-    );
-}
-
-/** `null` means "no value to order by" — those rows sink to the bottom whichever way the sort runs. */
-function getSortValue(
-    job: DispatchJob,
-    column: string,
-    isUsCustomer?: boolean,
-    addressFormat?: EffectiveAddressFormat,
-): string | number | null {
-    switch (column) {
-        case 'date':
-            return job.booked ? dayjs(job.booked).startOf('day').valueOf() : 0;
-        case 'time': {
-            if (job.booked && job.time) {
-                const bookedDate = dayjs(job.booked);
-                const timeOnly = dayjs(job.time);
-                return bookedDate.hour(timeOnly.hour()).minute(timeOnly.minute()).second(timeOnly.second()).valueOf();
-            }
-            return job.time ? dayjs(job.time).valueOf() : (job.booked ? dayjs(job.booked).valueOf() : 0);
-        }
-        case 'speed':
-            return job.speed || '';
-        case 'vehicle':
-            return job.vehicle?.text || '';
-        case 'jobNo':
-            return job.jobNo || '';
-        case 'client':
-            return job.client || '';
-        case 'refA':
-            return job.refA || '';
-        case 'pickup':
-            return addressFormat?.pickup
-                ? formatAddressWithFields(job.pickupAddress, flattenLineFormat(addressFormat.pickup), job.from)
-                : getPickupAddressUs(job);
-        case 'delivery':
-            return addressFormat?.delivery
-                ? formatAddressWithFields(job.deliveryAddress, flattenLineFormat(addressFormat.delivery), job.toAddress)
-                : getDeliveryAddressUs(job);
-        case 'courier':
-            return isUsCustomer
-                ? (job.courierData?.courierName || job.assignedCourier?.text || job.networkPartnerName || '')
-                : String(job.courierData?.courierNumber || job.assignedCourier?.id || job.networkPartnerName || '');
-        case 'remaining':
-            return job.remain ?? null;
-        case 'status':
-            return job.status || job.statusName || '';
-        case 'isArchived':
-            return job.isArchived ? 1 : 0;
-        case 'priority':
-            return priorityRank(job);
-        default:
-            return '';
-    }
-}
-
-function sortJobs(
-    jobs: DispatchJob[],
-    sortState: JobListSort,
-    isUsCustomer?: boolean,
-    addressFormat?: EffectiveAddressFormat,
-): DispatchJob[] {
-    const sorted = [...jobs];
-
-    if (!sortState.column || !sortState.direction) {
-        // Default: urgent first, then by delivery time
-        // Pre-compute valueOf for each job to avoid repeated dayjs construction during sort
-        const timeCache = new Map<number, number>();
-        for (const job of sorted) {
-            timeCache.set(job.id, job.time ? dayjs(job.time).valueOf() : (job.booked ? dayjs(job.booked).valueOf() : 0));
-        }
-        return sorted.sort((a, b) => {
-            const aUrgent = isUrgent(a);
-            const bUrgent = isUrgent(b);
-            if (aUrgent && !bUrgent) return -1;
-            if (!aUrgent && bUrgent) return 1;
-            return (timeCache.get(a.id) ?? 0) - (timeCache.get(b.id) ?? 0);
-        });
-    }
-
-    // Pre-compute sort values once (O(n)) instead of recomputing in every comparison (O(n log n))
-    const col = sortState.column!;
-    const sortCache = new Map<number, string | number | null>();
-    for (const job of sorted) {
-        sortCache.set(job.id, getSortValue(job, col, isUsCustomer, addressFormat));
-    }
-
-    return sorted.sort((a, b) => {
-        const aValue = sortCache.get(a.id)!;
-        const bValue = sortCache.get(b.id)!;
-
-        // Ahead of the direction flip, so a value-less row stays last both ways.
-        if (aValue === null || bValue === null) {
-            if (aValue === bValue) return 0;
-            return aValue === null ? 1 : -1;
-        }
-
-        let comparison: number;
-        if (typeof aValue === 'string' && typeof bValue === 'string') {
-            comparison = aValue.localeCompare(bValue);
-        } else if (typeof aValue === 'number' && typeof bValue === 'number') {
-            comparison = aValue - bValue;
-        } else {
-            comparison = String(aValue).localeCompare(String(bValue));
-        }
-
-        return sortState.direction === 'desc' ? -comparison : comparison;
-    });
-}
 
 // ── Main Component ───────────────────────────────────────────────────
 
@@ -311,46 +129,6 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
         deserialize: (value) => (value as DensityMode) || 'dense',
         getInitialValueInEffect: false,
     });
-    const [columnWidths, setColumnWidths] = useLocalStorage<Record<string, number>>({
-        key: getStorageKey('columnWidths'),
-        defaultValue: {...DEFAULT_COLUMN_WIDTHS},
-        // A saved width map only covers the columns the user actually resized,
-        // so it layers over the defaults rather than replacing them.
-        deserialize: (value) => {
-            try {
-                return value ? {...DEFAULT_COLUMN_WIDTHS, ...JSON.parse(value)} : {...DEFAULT_COLUMN_WIDTHS};
-            } catch {
-                return {...DEFAULT_COLUMN_WIDTHS};
-            }
-        },
-        getInitialValueInEffect: false,
-    });
-    const [columnOrder, setColumnOrder] = useLocalStorage<string[]>({
-        key: getStorageKey('columnOrder'),
-        defaultValue: [],
-        getInitialValueInEffect: false,
-    });
-    const [hiddenColumns, setHiddenColumns] = useLocalStorage<string[]>({
-        key: getStorageKey('hiddenColumns'),
-        defaultValue: [],
-        getInitialValueInEffect: false,
-    });
-    // "Edit columns" mode for this list's own column editor — local to this
-    // panel instance, opened from its own toolbar button.
-    const [columnEditMode, setColumnEditMode] = useState(false);
-    useEffect(() => {
-        let cancelled = false;
-        loadJobListColumnsFromServer(storagePrefix).then((prefs) => {
-            if (cancelled || !prefs) return;
-            setColumnOrder(prefs.columnOrder);
-            setColumnWidths({...DEFAULT_COLUMN_WIDTHS, ...prefs.columnWidths});
-            setHiddenColumns(prefs.hiddenColumns);
-        }).catch((error) => console.error(`Failed to load job list columns (${storagePrefix}) from server:`, error));
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [storagePrefix]);
 
     // Effective address format: user's own override, else the tenant default,
     // resolved independently per side — a side left undefined (unresolved yet,
@@ -379,6 +157,11 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
     const [contextMenuPos, setContextMenuPos] = useState<{ mouseX: number; mouseY: number } | null>(null);
 
     const isJobSearchPage = appPage === 3; // AppPage.JobSearch
+    const {
+        columnWidths, setColumnWidths, setColumnOrder, hiddenColumns, setHiddenColumns,
+        columnEditMode, editorColumns, tableColumns,
+        handleColumnWidthsChange, handleResetColumns, handleEditColumns, handleDoneEditingColumns,
+    } = useJobListColumnPrefs(storagePrefix, isUsCustomer, isJobSearchPage);
     // Live-dispatching affordance: the dispatch job list only, not job search.
     const showLoggedInSwitch = appPage === 1 && !hideLoggedInSwitch; // AppPage.Dispatch
     // Forced off where the switch is hidden, so a stored `true` can't keep
@@ -484,9 +267,12 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
     const multiSelect = useMultiSelect(visibleJobIds);
 
     // Clear multi-select when category or search changes
-    useEffect(() => {
+    const clearSelectionOnFilterChange = useEffectEvent(() => {
         multiSelect.clear();
-    }, [selectedCategory, searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    useEffect(() => {
+        clearSelectionOnFilterChange();
+    }, [selectedCategory, searchQuery]);
 
     // Escape key clears multi-select. The empty tags-to-ignore list keeps the
     // previous document-level reach — Escape works from inside the search box
@@ -599,220 +385,18 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
         setDensityMode(mode);
     }, [setDensityMode]);
 
-    const handleColumnWidthsChange = useCallback((widths: Record<string, number>) => {
-        setColumnWidths(widths);
-    }, [setColumnWidths]);
-
-    const handleResetColumns = useCallback(() => {
-        const defaults = {columnWidths: {...DEFAULT_COLUMN_WIDTHS}, columnOrder: [] as string[], hiddenColumns: [] as string[]};
-        setColumnWidths(defaults.columnWidths);
-        setColumnOrder(defaults.columnOrder);
-        setHiddenColumns(defaults.hiddenColumns);
-        persistJobListColumnsToServer(storagePrefix, defaults);
-    }, [storagePrefix, setColumnWidths, setColumnOrder, setHiddenColumns]);
-
-    const handleEditColumns = useCallback(() => setColumnEditMode(true), []);
-
-    const handleDoneEditingColumns = useCallback(() => {
-        setColumnEditMode(false);
-        persistJobListColumnsToServer(storagePrefix, {columnOrder, columnWidths, hiddenColumns});
-    }, [storagePrefix, columnOrder, columnWidths, hiddenColumns]);
-
-    // Every configurable column for this tenant/page, in the user's order —
-    // what the editor lists. The table then drops the hidden ones.
-    const editorColumns = useMemo(
-        () => orderColumns(availableColumns(isUsCustomer, isJobSearchPage), columnOrder),
-        [isUsCustomer, isJobSearchPage, columnOrder],
-    );
-    const tableColumns = useMemo(
-        () => editorColumns.filter(col => col.locked || !hiddenColumns.includes(col.key)),
-        [editorColumns, hiddenColumns],
-    );
 
     const handleRefresh = useCallback(() => {
         hookDataRef.current.refresh();
     }, []);
 
-    // ── Bulk action handlers ───────────────────────────────────────────
+    const {
+        bulkRestoreConfirm, setBulkRestoreConfirm, performBulkRestore,
+        handleBulkRestore, handleBulkMarkRead, handleBulkMarkUnread,
+        bulkDispatchOpen, closeBulkDispatch, handleBulkDispatchClick,
+        handleBulkDispatchCourier, handleBulkSendToPartner, handleJobDispatch,
+    } = useJobListBulkActions(jobs, multiSelect, showToast, handleRefresh);
 
-    const [bulkRestoreConfirm, setBulkRestoreConfirm] = useState<RestorePodImpactSummary | null>(null);
-    const [bulkRestoreChecking, setBulkRestoreChecking] = useState(false);
-
-    // A bulk ("scheduled") row's id is a BulkJobId, which the live-job endpoints would read as an
-    // unrelated tucJob: read status goes to the job it generated, and live-only actions skip it.
-    const selectedLiveJobIds = useCallback(
-        () => [...multiSelect.selectedIds].filter(id => !jobs.find(j => j.id === id)?.isBulkJob),
-        [multiSelect.selectedIds, jobs],
-    );
-    // Archived jobs live only in the archive tables and restore operates on live (tucJob) rows,
-    // so restoring one silently no-ops — exclude them.
-    const selectedRestorableIds = useCallback(
-        () => selectedLiveJobIds().filter(id => !jobs.find(j => j.id === id)?.isArchived),
-        [selectedLiveJobIds, jobs],
-    );
-    // A scheduled row not yet sent to live has no job to carry its read status, so it is skipped.
-    const selectedReadStatusIds = useCallback(
-        () => [...multiSelect.selectedIds].flatMap(id => {
-            const job = jobs.find(j => j.id === id);
-            if (!job?.isBulkJob) return [id];
-            return job.linkedJobId != null ? [job.linkedJobId] : [];
-        }),
-        [multiSelect.selectedIds, jobs],
-    );
-
-    const performBulkRestore = useCallback(async (removeCapturedImages = false) => {
-        const ids = selectedRestorableIds();
-        if (ids.length === 0) {
-            showToast("Archived and scheduled jobs can't be restored", 'warning');
-            return;
-        }
-        try {
-            await Promise.all(ids.map(id => addRestoreEvent(id)));
-            await restoreJobs(ids, removeCapturedImages);
-            showToast(`${ids.length} ${pluralise(ids.length, 'job')} restored`, 'success');
-            multiSelect.clear();
-            // Invalidate job detail (and related/photos) so an open detail panel reflects the
-            // reset status, then refresh the list.
-            await queryClient.invalidateQueries({queryKey: queryKeys.jobs.all});
-            hookDataRef.current.refresh();
-        } catch (err) {
-            showToast(errorMessageOf(err, "Couldn't restore the jobs. Check your connection and try again."), 'error');
-        }
-    }, [multiSelect, showToast, selectedRestorableIds]);
-
-    const handleBulkRestore = useCallback(async () => {
-        const restorableIds = selectedRestorableIds();
-        if (restorableIds.length === 0) {
-            showToast("Archived and scheduled jobs can't be restored", 'warning');
-            return;
-        }
-        if (bulkRestoreChecking) return;
-
-        // Restoring re-opens a completed job and always clears the POD name, so find out what it
-        // would cost before doing it. A failed check falls back to confirming completed jobs only.
-        setBulkRestoreChecking(true);
-        let summary: RestorePodImpactSummary = {jobsWithPodName: 0, imageCount: 0};
-        try {
-            summary = summarisePodImpact(await getRestorePodImpact(restorableIds));
-        } catch {
-            // Never block a restore on the pre-check.
-        } finally {
-            setBulkRestoreChecking(false);
-        }
-
-        const anyCompleted = restorableIds.some(id => jobs.find(j => j.id === id)?.done);
-        if (needsRestoreConfirmation(anyCompleted, summary)) {
-            setBulkRestoreConfirm(summary);
-            return;
-        }
-        void performBulkRestore();
-    }, [jobs, performBulkRestore, showToast, bulkRestoreChecking, selectedRestorableIds]);
-
-    const handleBulkMarkRead = useCallback(async () => {
-        const ids = selectedReadStatusIds();
-        if (ids.length === 0) {
-            showToast("Scheduled jobs that haven't been sent to live can't be marked as read", 'warning');
-            return;
-        }
-        try {
-            await bulkUpdateReadStatus(ids, true);
-            showToast(`${ids.length} ${pluralise(ids.length, 'job')} marked as read`, 'success');
-            multiSelect.clear();
-            hookDataRef.current.refresh();
-        } catch (err) {
-            showToast(errorMessageOf(err, "Couldn't mark the jobs as read. Check your connection and try again."), 'error');
-        }
-    }, [multiSelect, showToast, selectedReadStatusIds]);
-
-    const handleBulkMarkUnread = useCallback(async () => {
-        const ids = selectedReadStatusIds();
-        if (ids.length === 0) {
-            showToast("Scheduled jobs that haven't been sent to live can't be marked as unread", 'warning');
-            return;
-        }
-        try {
-            await bulkUpdateReadStatus(ids, false);
-            showToast(`${ids.length} ${pluralise(ids.length, 'job')} marked as unread`, 'success');
-            multiSelect.clear();
-            hookDataRef.current.refresh();
-        } catch (err) {
-            showToast(errorMessageOf(err, "Couldn't mark the jobs as unread. Check your connection and try again."), 'error');
-        }
-    }, [multiSelect, showToast, selectedReadStatusIds]);
-
-    // Bulk dispatch dialog state. The universal DispatchDialog is rendered at the
-    // panel level so the toolbar's "Dispatch" button just toggles open=true.
-    const [bulkDispatchOpen, {open: openBulkDispatch, close: closeBulkDispatch}] = useDisclosure(false);
-    const handleBulkDispatchClick = useCallback(() => {
-        if (multiSelect.selectCount > 0) openBulkDispatch();
-    }, [multiSelect.selectCount, openBulkDispatch]);
-
-    const handleBulkDispatchCourier = useCallback(async (
-        {type, destination, emailSubject, emailNote, resend}: DispatchConfirmation,
-    ) => {
-        const ids = selectedLiveJobIds();
-        if (ids.length === 0) {
-            throw new Error("Scheduled jobs can't be dispatched. Send them to live first.");
-        }
-        try {
-            let message: string;
-            let severity: 'success' | 'warning' = 'success';
-
-            if (type === 'Agent' || type === 'NP') {
-                // Server-side batches so one job failing its flight gate reports rather
-                // than aborting the rest — and so the agent email fires once per job.
-                const result = type === 'Agent'
-                    ? await assignAgentToJobs(ids, destination.id, false, emailSubject, emailNote, resend ?? false)
-                    : await assignNpAgentToJobs(ids, destination.id);
-
-                const noun = type === 'Agent' ? 'agent' : 'network partner';
-                message = `${result.assigned} ${pluralise(result.assigned, 'job')} assigned to ${noun} ${destination.text}`;
-
-                if (result.failed > 0) {
-                    const reasons = [...new Set(
-                        result.results.filter((r) => !r.succeeded && r.failureReason).map((r) => r.failureReason),
-                    )].join('; ');
-                    message = `${message} — ${result.failed} failed: ${reasons}`;
-                    severity = 'warning';
-                }
-            } else {
-                await allocateJobs(destination.id, ids);
-                message = `${ids.length} ${pluralise(ids.length, 'job')} dispatched to ${destination.text}`;
-            }
-
-            showToast(message, severity);
-            closeBulkDispatch();
-            multiSelect.clear();
-            await queryClient.invalidateQueries({queryKey: queryKeys.jobs.all});
-            hookDataRef.current.refresh();
-        } catch (err) {
-            // Re-throw so the dialog surfaces the error inline.
-            const message = errorMessageOf(err, "Couldn't dispatch the jobs. Check your connection and try again.");
-            throw new Error(message, {cause: err});
-        }
-    }, [multiSelect, showToast, closeBulkDispatch, selectedLiveJobIds]);
-
-    // Bulk DFRNT Partner is disabled in the dialog (per-job rates required),
-    // so this should never fire — but the dialog still needs the prop.
-    const handleBulkSendToPartner = useCallback(async () => {
-        throw new Error("DFRNT Partner can't be used for bulk dispatch. Dispatch these jobs one at a time.");
-    }, []);
-
-    const handleJobDispatch = useCallback(async (
-        job: DispatchJob,
-        courierId: number,
-        courierName: string,
-    ) => {
-        try {
-            await allocateJobs(courierId, [job.id]);
-            showToast(`Dispatched to ${courierName}`, 'success');
-            // Refresh data — invalidate job detail so the detail panel updates too
-            await queryClient.invalidateQueries({queryKey: queryKeys.jobs.all});
-            hookDataRef.current.refresh();
-        } catch (err) {
-            showToast(errorMessageOf(err, "Couldn't dispatch the job. Check your connection and try again."), 'error');
-        }
-    }, [showToast]);
 
     // Rows exist but the tab hides them all: say so and offer the way out, rather than
     // the generic empty state, which reads as "there is no work".

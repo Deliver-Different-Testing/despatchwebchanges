@@ -6,12 +6,12 @@
  */
 
 import {apiClient} from './client';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 import {
-    CreatePriceBreakdownRequest,
-    DeletePriceBreakdownRequest,
-    PriceBreakdown,
-    SuggestedFuelCharge
+    type CreatePriceBreakdownRequest,
+    type DeletePriceBreakdownRequest,
+    type PriceBreakdown,
+    type SuggestedFuelCharge
 } from "../types/priceBreakdown";
 
 

@@ -1,6 +1,6 @@
 import {addTasks} from '../../../api/tasksApi';
 import {queryClient, queryKeys} from '../../../api';
-import {EventGroupViewModel} from '../../../types';
+import {type EventGroupViewModel} from '../../../types';
 
 /**
  * Persist the dialog's tasks and refresh every cached task list.

@@ -545,7 +545,6 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
      * equivalent menu uses (window globals preloaded by the nationwide route).
      */
     const fabAction = useCallback(async (actionId: NationwideJobActionId, job: DispatchJob) => {
-        const w = window as any;
         const refreshDetail = () => {
             void queryClient.invalidateQueries({queryKey: queryKeys.jobs.detail(job.id, 'standard')});
             void refreshJobDetails();

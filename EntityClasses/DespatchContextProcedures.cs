@@ -1009,7 +1009,7 @@ namespace DespatchWeb.EntityClasses
             return _;
         }
 
-        public virtual async Task<int> DD_stpJob_Rate_DescribedAsync(int? clientID, int? speedID, int? fromZipCode, string fromState, decimal? fromLat, decimal? fromLong, int? toZipCode, string toState, decimal? toLat, decimal? toLong, decimal? totalDistance, decimal? fromMiles, decimal? toMiles, decimal? totalWeight, int? quantity, decimal? cubic, int? totalPallets, int? extraStopOffs, DateTime? booked, int? vehicleSizeID, bool? dangerousGoods, decimal? dryIceWeight, int? pickupWaitTime, int? deliveryWaitTime, int? fromAgentId, int? fromAirportId, int? toAgentId, int? toAirportId, bool? isFromAddressAirport, bool? isToAddressAirport, int? dimensionsType, string cubicList, OutputParameter<string> description, OutputParameter<decimal?> rate, OutputParameter<int> returnValue = null, CancellationToken cancellationToken = default)
+        public virtual async Task<int> DD_stpJob_Rate_DescribedAsync(int? clientID, int? speedID, int? fromZipCode, string fromState, decimal? fromLat, decimal? fromLong, int? toZipCode, string toState, decimal? toLat, decimal? toLong, decimal? totalDistance, decimal? fromMiles, decimal? toMiles, decimal? totalWeight, int? quantity, decimal? cubic, int? totalPallets, int? extraStopOffs, DateTime? booked, int? vehicleSizeID, bool? dangerousGoods, decimal? dryIceWeight, int? pickupWaitTime, int? deliveryWaitTime, int? fromAgentId, int? fromAirportId, int? toAgentId, int? toAirportId, bool? isFromAddressAirport, bool? isToAddressAirport, int? dimensionsType, string cubicList, OutputParameter<string> description, OutputParameter<decimal?> rate, decimal? outsideDistanceIn = null, OutputParameter<decimal?> outsideDistance = null, OutputParameter<int> returnValue = null, CancellationToken cancellationToken = default)
         {
             var parameterDescription = new SqlParameter
             {
@@ -1027,6 +1027,15 @@ namespace DespatchWeb.EntityClasses
                 Direction = System.Data.ParameterDirection.InputOutput,
                 Value = rate?._value ?? Convert.DBNull,
                 SqlDbType = System.Data.SqlDbType.Money,
+            };
+            var parameterOutsideDistance = new SqlParameter
+            {
+                ParameterName = "OutsideDistance",
+                Direction = System.Data.ParameterDirection.InputOutput,
+                SqlDbType = System.Data.SqlDbType.Decimal,
+                Precision = 18,
+                Scale = 4,
+                Value = outsideDistanceIn ?? Convert.DBNull, //NULL in: the rating proc works the outside distance out
             };
             var parameterreturnValue = new SqlParameter
             {
@@ -1254,12 +1263,14 @@ namespace DespatchWeb.EntityClasses
                     Value = cubicList ?? Convert.DBNull,
                     SqlDbType = System.Data.SqlDbType.NVarChar,
                 },
+                parameterOutsideDistance,
                 parameterreturnValue,
             };
-            var _ = await _context.Database.ExecuteSqlRawAsync("EXEC @returnValue = [dbo].[DD_stpJob_Rate_Described] @ClientID = @ClientID, @SpeedID = @SpeedID, @FromZipCode = @FromZipCode, @FromState = @FromState, @FromLat = @FromLat, @FromLong = @FromLong, @ToZipCode = @ToZipCode, @ToState = @ToState, @ToLat = @ToLat, @ToLong = @ToLong, @TotalDistance = @TotalDistance, @FromMiles = @FromMiles, @ToMiles = @ToMiles, @TotalWeight = @TotalWeight, @Quantity = @Quantity, @Cubic = @Cubic, @TotalPallets = @TotalPallets, @ExtraStopOffs = @ExtraStopOffs, @Booked = @Booked, @VehicleSizeID = @VehicleSizeID, @DangerousGoods = @DangerousGoods, @DryIceWeight = @DryIceWeight, @PickupWaitTime = @PickupWaitTime, @DeliveryWaitTime = @DeliveryWaitTime, @FromAgentId = @FromAgentId, @FromAirportId = @FromAirportId, @ToAgentId = @ToAgentId, @ToAirportId = @ToAirportId, @IsFromAddressAirport = @IsFromAddressAirport, @IsToAddressAirport = @IsToAddressAirport, @Description = @Description OUTPUT, @Rate = @Rate OUTPUT, @DimensionsType = @DimensionsType, @CubicList = @CubicList", sqlParameters, cancellationToken);
+            var _ = await _context.Database.ExecuteSqlRawAsync("EXEC @returnValue = [dbo].[DD_stpJob_Rate_Described] @ClientID = @ClientID, @SpeedID = @SpeedID, @FromZipCode = @FromZipCode, @FromState = @FromState, @FromLat = @FromLat, @FromLong = @FromLong, @ToZipCode = @ToZipCode, @ToState = @ToState, @ToLat = @ToLat, @ToLong = @ToLong, @TotalDistance = @TotalDistance, @FromMiles = @FromMiles, @ToMiles = @ToMiles, @TotalWeight = @TotalWeight, @Quantity = @Quantity, @Cubic = @Cubic, @TotalPallets = @TotalPallets, @ExtraStopOffs = @ExtraStopOffs, @Booked = @Booked, @VehicleSizeID = @VehicleSizeID, @DangerousGoods = @DangerousGoods, @DryIceWeight = @DryIceWeight, @PickupWaitTime = @PickupWaitTime, @DeliveryWaitTime = @DeliveryWaitTime, @FromAgentId = @FromAgentId, @FromAirportId = @FromAirportId, @ToAgentId = @ToAgentId, @ToAirportId = @ToAirportId, @IsFromAddressAirport = @IsFromAddressAirport, @IsToAddressAirport = @IsToAddressAirport, @Description = @Description OUTPUT, @Rate = @Rate OUTPUT, @DimensionsType = @DimensionsType, @CubicList = @CubicList, @OutsideDistance = @OutsideDistance OUTPUT", sqlParameters, cancellationToken);
 
             description?.SetValue(parameterDescription.Value);
             rate?.SetValue(parameterRate.Value);
+            outsideDistance?.SetValue(parameterOutsideDistance.Value);
             returnValue?.SetValue(parameterreturnValue.Value);
 
             return _;

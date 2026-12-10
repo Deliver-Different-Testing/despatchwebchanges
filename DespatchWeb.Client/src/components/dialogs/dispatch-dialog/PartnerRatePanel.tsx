@@ -3,7 +3,7 @@ import {Alert, Badge, Box, Group, Loader, NumberInput, Paper, Text} from '@manti
 import {SegmentedToggle} from '../../common/segmented-toggle';
 import {sectionLabelProps, sectionPaperProps} from '../shared/mantine';
 import type {PartnerRateForJobResponse, PartnerRateQuote} from '../../../api/jobListApi';
-import {PartnerRatePanelProps} from "./PartnerRatePanelProps";
+import {type PartnerRatePanelProps} from "./PartnerRatePanelProps";
 
 export const PartnerRatePanel: React.FC<PartnerRatePanelProps> = ({
     partnerId,
@@ -44,14 +44,15 @@ export const PartnerRatePanel: React.FC<PartnerRatePanelProps> = ({
                 // Pre-fill with the rate IM will actually use — for Mode 2/3 the
                 // operator's typed value is ignored, so showing the substituted
                 // value upfront avoids surprise.
+                const firstQuote = result.liveQuotes[0];
                 if (result.source === 'rate_card' && result.rateCardRate != null) {
                     setManualRate(result.rateCardRate.toFixed(2));
-                } else if (result.source === 'live_quote' && result.liveQuotes.length > 0) {
-                    setManualRate(result.liveQuotes[0].totalCharge.toFixed(2));
+                } else if (result.source === 'live_quote' && firstQuote) {
+                    setManualRate(firstQuote.totalCharge.toFixed(2));
                 } else if (result.source === 'percentage' && result.derivedRate != null) {
                     setManualRate(result.derivedRate.toFixed(2));
-                } else if (result.source === 'cost_plus' && result.liveQuotes.length > 0) {
-                    setManualRate(result.liveQuotes[0].totalCharge.toFixed(2));
+                } else if (result.source === 'cost_plus' && firstQuote) {
+                    setManualRate(firstQuote.totalCharge.toFixed(2));
                 }
             })
             .catch(() => {
@@ -155,7 +156,8 @@ export const PartnerRatePanel: React.FC<PartnerRatePanelProps> = ({
                             value={String(selectedQuoteIndex)}
                             onChange={(value) => {
                                 const index = Number(value);
-                                handleQuoteSelect(index, rateResult.liveQuotes[index]);
+                                const quote = rateResult.liveQuotes[index];
+                                if (quote) handleQuoteSelect(index, quote);
                             }}
                             data={rateResult.liveQuotes.map((quote, index) => ({
                                 value: String(index),
@@ -193,12 +195,12 @@ export const PartnerRatePanel: React.FC<PartnerRatePanelProps> = ({
                     </Paper>
                 )}
 
-                {rateResult.source === 'cost_plus' && rateResult.liveQuotes.length > 0 && (
+                {rateResult.source === 'cost_plus' && rateResult.liveQuotes[0] && (
                     <Paper {...sectionPaperProps}>
                         <Group gap="sm" align="center" wrap="wrap">
                             <Badge size="sm" color="brand">Cost plus</Badge>
                             <Text size="sm">
-                                Partner quote: <strong>${rateResult.liveQuotes[0].totalCharge.toFixed(2)}</strong>
+                                Partner quote: <strong>${rateResult.liveQuotes[0]?.totalCharge.toFixed(2)}</strong>
                                 {rateResult.marginPercent != null && rateResult.derivedRevenue != null && (
                                     <> &middot; margin {rateResult.marginPercent}% &rarr; revenue <strong>${rateResult.derivedRevenue.toFixed(2)}</strong></>
                                 )}

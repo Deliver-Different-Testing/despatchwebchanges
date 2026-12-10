@@ -5,7 +5,7 @@
  */
 
 import {transformJobGroupDTO} from './dtoMappings';
-import {IJobDto, IJobGroupDto} from '../types/interfaces/job.interface';
+import {type IJobDto, type IJobGroupDto} from '../types/interfaces/job.interface';
 import {formatShortDateTime, formatShortDate, formatDateFromApi} from './dateUtils';
 
 /** Builds a minimal IJobDto with sensible defaults. Override as needed. */

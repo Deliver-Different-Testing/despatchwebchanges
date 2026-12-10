@@ -90,6 +90,7 @@ public class ArrivalWaitRerateServiceTests
     public async Task HandleArrivalEditAsync_UsTenant_PersistsMinutesButSkipsNzRerate()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
 
         await CreateService().HandleArrivalEditAsync(JobId, JobProperty.PickupArrivalTime,
             TestContext.Current.CancellationToken);

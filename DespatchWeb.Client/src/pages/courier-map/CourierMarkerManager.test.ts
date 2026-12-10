@@ -103,7 +103,7 @@ describe('CourierMarkerManager', () => {
         mockMarkerInstances.length = 0;
         mapElement = document.createElement('div');
         map = createMockMap();
-        manager = new CourierMarkerManager(map);
+        manager = new CourierMarkerManager(map as unknown as H.Map);
     });
 
     afterEach(() => manager.dispose());
@@ -192,7 +192,7 @@ describe('CourierMarkerManager', () => {
         });
 
         it('honours a theme-derived palette so the flags follow dark mode', () => {
-            const themed = new CourierMarkerManager(map, {
+            const themed = new CourierMarkerManager(map as unknown as H.Map, {
                 overdue: {bg: '#111111', border: '#222222', text: '#ffffff'},
                 active: {bg: '#333333', border: '#444444', text: '#ffffff'},
                 idle: {bg: '#555555', border: '#666666', text: '#ffffff'},
@@ -339,7 +339,7 @@ describe('CourierMarkerManager', () => {
     describe('marker tap', () => {
         it('invokes onMarkerTap with the tapped courier', () => {
             const onMarkerTap = vi.fn();
-            const tapManager = new CourierMarkerManager(map, MARKER_COLORS, undefined, onMarkerTap);
+            const tapManager = new CourierMarkerManager(map as unknown as H.Map, MARKER_COLORS, undefined, onMarkerTap);
             tapManager.updateMarkers([driver()]);
 
             const group = mockH.map.Group.mock.results.at(-1)!.value;

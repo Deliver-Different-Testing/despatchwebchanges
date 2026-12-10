@@ -98,7 +98,7 @@ const buildGhost = (card: HTMLElement) => {
     const height = Math.min(cardRect.height || Infinity, headerHeight + GHOST_BODY_HEIGHT);
 
     const ghost = document.createElement('div');
-    ghost.className = classes.ghost;
+    ghost.className = classes.ghost ?? '';
     ghost.setAttribute('data-box-drag-ghost', '');
     ghost.setAttribute('aria-hidden', 'true');
     // High contrast turns glass off app-wide (DfrntMantineProvider); the ghost lives outside React, so read its flag.
@@ -114,10 +114,10 @@ const buildGhost = (card: HTMLElement) => {
     }
 
     const body = document.createElement('div');
-    body.className = classes.ghostBody;
+    body.className = classes.ghostBody ?? '';
     ['82%', '58%', '70%'].forEach(barWidth => {
         const bar = document.createElement('div');
-        bar.className = classes.ghostBar;
+        bar.className = classes.ghostBar ?? '';
         bar.style.width = barWidth;
         body.appendChild(bar);
     });
@@ -177,7 +177,7 @@ export function startBoxPointerDrag(event: GrabEvent, source: BoxDragSource, onM
         window.removeEventListener('pointercancel', onCancel);
         window.removeEventListener('keydown', onKeyDown);
         if (frame) cancelAnimationFrame(frame);
-        document.body.classList.remove(classes.dragging);
+        if (classes.dragging) document.body.classList.remove(classes.dragging);
         markDrop(null);
     };
 
@@ -247,7 +247,7 @@ export function startBoxPointerDrag(event: GrabEvent, source: BoxDragSource, onM
         place();
         document.body.appendChild(ghost);
         card.setAttribute('data-dragging', '');
-        document.body.classList.add(classes.dragging);
+        if (classes.dragging) document.body.classList.add(classes.dragging);
         window.getSelection?.()?.removeAllRanges();
         if (reduced) place();
         else frame = requestAnimationFrame(tick);

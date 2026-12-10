@@ -26,9 +26,11 @@ const NAV_ITEM_DISPLAY: Record<string, (isUsCustomer: boolean) => NavDisplay> = 
  */
 export function useNavItems(isUsCustomer: boolean): {navItems: NavItem[]; settingsItem: NavItem} {
     const navItems = useMemo((): NavItem[] => {
-        const items: NavItem[] = navRoutes().map(route => {
-            const {label, icon, nzOnly} = NAV_ITEM_DISPLAY[route.navId!](isUsCustomer);
-            return {
+        const items: NavItem[] = navRoutes().flatMap(route => {
+            const display = NAV_ITEM_DISPLAY[route.navId!]?.(isUsCustomer);
+            if (!display) return [];
+            const {label, icon, nzOnly} = display;
+            return [{
                 id: route.navId!,
                 label,
                 icon,
@@ -38,7 +40,7 @@ export function useNavItems(isUsCustomer: boolean): {navItems: NavItem[]; settin
                 featureKey: route.featureKey,
                 section: route.section,
                 nzOnly,
-            };
+            }];
         });
 
         return items.filter(item => {

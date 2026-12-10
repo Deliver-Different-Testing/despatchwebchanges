@@ -5,9 +5,9 @@
  * This replaces the AngularJS $http service for React dialogs.
  */
 
-import axios, {AxiosError, AxiosInstance, AxiosRequestConfig} from 'axios';
-import {ApiError} from '../types';
-import {RequestOptions} from "./requestOptions";
+import axios, {AxiosError, type AxiosInstance, type AxiosRequestConfig} from 'axios';
+import {type ApiError} from '../types';
+import {type RequestOptions} from "./requestOptions";
 
 // Re-export for backward compatibility
 export type {ApiError};

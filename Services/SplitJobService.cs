@@ -34,6 +34,7 @@ public class SplitJobService(
     private static readonly string[] BranchCouriersFilterKey = [DespatchContext.BranchCouriersFilter];
 
     private const string ParentSystemName = "SplitParent";
+    private const decimal KilometresPerMile = 1.609344m;
     private const string ChildSystemName = "SplitChild";
     private const int HandOffLeaveType = 23;
     private const int PrivateResidenceDeliverTo = 1;
@@ -513,7 +514,7 @@ public class SplitJobService(
             return;
         }
 
-        var isUs = tenantInfoService.IsUsTenant();
+        var isUs = tenantInfoService.UsesUsRating(); // the rating engine (Excelerator for US and AU), not the country
         var succeeded = 0;
 
         foreach (var partId in partIds)
@@ -773,7 +774,8 @@ public class SplitJobService(
                 JobId = effectiveParentId,
                 ChargeName = SplitPricingAllocator.ManuallyRatedChargeName,
                 ChargeAmount = parentAmount,
-                CostAmount = parent.CourierPayment
+                CostAmount = parent.CourierPayment,
+                PricingBreakdownTypeId = PricingBreakdownTypes.Manual
             };
             context.PricingBreakdowns.Add(manualItem);
             await context.SaveChangesAsync(ct);
@@ -842,8 +844,11 @@ public class SplitJobService(
         foreach (var leg in legJobs)
         {
             var weight = legWeights.First(w => w.LetterSuffix == leg.Suffix);
+            // An Australian tenant is rated by the Excelerator engine in kilometres, and a leg with no route key reuses this stored distance as it is,
+            // so it is stored in kilometres. US stays in miles; NZ is unchanged (its legs keep the miles they were always given).
+            var legUnit = tenantInfoService.UsesUsRating() && !tenantInfoService.IsUsTenant() ? KilometresPerMile : 1m;
             var distance = basis == SplitPricingAllocator.AllocationBasis.RoadMiles && weight.Miles > 0m
-                ? weight.Miles
+                ? (legUnit == 1m ? weight.Miles : Math.Round(weight.Miles * legUnit, 2, MidpointRounding.AwayFromZero))
                 : (decimal?)null;
 
             await context.TucJobs
@@ -851,7 +856,8 @@ public class SplitJobService(
                 .ExecuteUpdateAsync(j => j
                     .SetProperty(x => x.RatedManually, false)
                     .SetProperty(x => x.TotalDistance, distance)
-                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null)
+                    .SetProperty(x => x.OutsidePerimeterDistance, (decimal?)null), ct);
         }
 
         Log.Information(
@@ -864,15 +870,15 @@ public class SplitJobService(
     private readonly record struct LegHeaderTotals(decimal Revenue, decimal Fuel, decimal? Cost);
 
     /// <summary>
-    /// Sums a leg's lines into the three header columns the leg carries. Fuel is recognised by
-    /// charge name, the same way the rest of the pricing code classifies lines.
+    /// Sums a leg's lines into the three header columns the leg carries. Fuel is a line whose type is a fuel
+    /// type, or (a line with no type yet) one recognised by charge name.
     /// </summary>
     private static LegHeaderTotals SummariseLegLines(
-        IReadOnlyList<(string ChargeName, decimal ChargeAmount, decimal? CostAmount)> legLines) =>
+        IReadOnlyList<(int? TypeId, string ChargeName, decimal ChargeAmount, decimal? CostAmount)> legLines) =>
         new(
             legLines.Sum(l => l.ChargeAmount),
             legLines
-                .Where(l => PriceLineClassifier.Classify(l.ChargeName) == PriceLineClassifier.Bucket.Fuel)
+                .Where(l => PriceLineClassifier.IsFuel(l.TypeId, l.ChargeName))
                 .Sum(l => l.ChargeAmount),
             legLines.Any(l => l.CostAmount.HasValue)
                 ? legLines.Sum(l => l.CostAmount ?? 0m)
@@ -891,7 +897,7 @@ public class SplitJobService(
         CancellationToken ct)
     {
         var totals = SummariseLegLines(
-            [.. rows.Select(r => (r.ChargeName ?? string.Empty, r.ChargeAmount, r.CostAmount))]);
+            [.. rows.Select(r => (r.PricingBreakdownTypeId, r.ChargeName ?? string.Empty, r.ChargeAmount, r.CostAmount))]);
 
         await context.TucJobs
             .Where(j => j.UcjbId == legJobId)
@@ -978,7 +984,7 @@ public class SplitJobService(
             return [.. legJobIds.Select(_ => 0m)];
         }
 
-        var isUs = tenantInfoService.IsUsTenant();
+        var isUs = tenantInfoService.UsesUsRating(); // the rating engine (Excelerator for US and AU), not the country
         var rates = new List<decimal>(legJobIds.Count);
 
         for (var i = 0; i < legJobIds.Count; i++)
@@ -1387,7 +1393,8 @@ public class SplitJobService(
                     .SetProperty(x => x.FuelSurchargeAmount, expected.Fuel)
                     .SetProperty(x => x.CourierPayment, expected.Cost)
                     .SetProperty(x => x.TotalDistance, expected.Distance)
-                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null)
+                    .SetProperty(x => x.OutsidePerimeterDistance, (decimal?)null), ct);
         }
         catch (Exception ex)
         {

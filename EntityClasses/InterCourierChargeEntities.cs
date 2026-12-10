@@ -1,7 +1,4 @@
 #nullable disable
-using System;
-using System.Collections.Generic;
-
 namespace DespatchWeb.EntityClasses;
 
 // Minimal mappings of the Accounts-owned courier adjustment tables. DespatchWeb only

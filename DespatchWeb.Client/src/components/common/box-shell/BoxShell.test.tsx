@@ -1,8 +1,8 @@
 import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {MantineTestProvider} from '../../../test/utils';
-import {BoxShell, BoxShellProps} from './BoxShell';
-import {ILayout} from '../../../types/interfaces/layout.interfaces';
+import {BoxShell, type BoxShellProps} from './BoxShell';
+import {type ILayout} from '../../../types/interfaces/layout.interfaces';
 
 vi.mock('../../../hooks/glassSupport', async () => ({
     ...(await vi.importActual<typeof import('../../../hooks/glassSupport')>('../../../hooks/glassSupport')),

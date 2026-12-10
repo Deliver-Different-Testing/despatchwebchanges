@@ -56,6 +56,7 @@ export const JobListColumnEditor: React.FC<JobListColumnEditorProps> = ({
         if (from === to || to < 0 || to >= editable.length) return;
         const next = [...editable];
         const [moved] = next.splice(from, 1);
+        if (!moved) return;
         next.splice(to, 0, moved);
         onOrderChange([
             ...columns.filter(col => col.locked).map(col => col.key),

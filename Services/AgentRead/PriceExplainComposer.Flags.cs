@@ -29,7 +29,7 @@ public static partial class PriceExplainComposer
 
         if (c.Gap is { } gap && Math.Abs(gap) > Tolerance && lines > 0)
         {
-            var hasFuelLine = c.Current.Any(l => l.ChargeName.Contains("fuel", StringComparison.OrdinalIgnoreCase));
+            var hasFuelLine = c.Current.Any(l => PriceLineClassifier.IsFuel(l.PricingBreakdownTypeId, l.ChargeName));
             if (!hasFuelLine && gap > 0)
             {
                 var ratio = 1 + gap / lines;

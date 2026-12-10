@@ -3,7 +3,6 @@ using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.Dto;
-using DespatchWeb.Models.RequestModels;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -148,11 +147,20 @@ public partial class JobRepository
             return;
         }
 
-        var (rate, description) = await CallRatingProcedureAsync(dto);
+        var (rate, description, outsideDistance) = await CallRatingProcedureAsync(dto);
 
         if (dto.MilesMeasured && !dto.IsPrebook)
         {
             await StoreMeasuredMilesAsync(dto);
+        }
+
+        // Perimeter surcharge: keep the figure the rate was priced on, so the next re-rate reuses it while the route is unchanged.
+        // Stored when the route was just measured (the old figure no longer applies) or when the job had none yet.
+        if (!dto.IsPrebook && outsideDistance.HasValue && (dto.MilesMeasured || dto.StoredOutsideDistance is null))
+        {
+            await Context.TucJobs
+                .Where(j => j.UcjbId == dto.JobId && (j.ParentId == null || j.ParentId == j.UcjbId))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.OutsidePerimeterDistance, outsideDistance));
         }
 
         if (dto.PreviousRate == rate)
@@ -199,6 +207,10 @@ public partial class JobRepository
         await SaveNoteAsync(dto.JobId, $"Repriced from {dto.PreviousRate} to {printableRate}", true,
             noteType: NoteType.PricingUpdate);
     }
+
+    /// <inheritdoc cref="IJobCommandRepository.ResolvePricingBreakdownTypeIdAsync" />
+    public Task<int?> ResolvePricingBreakdownTypeIdAsync(string chargeName, bool isAccessorial) =>
+        PricingBreakdownTypes.ResolveAsync(Context, chargeName, isAccessorial);
 
     /// <inheritdoc cref="IJobCommandRepository.SetJobRatedManuallyAsync" />
     public async Task SetJobRatedManuallyAsync(int jobId, bool isBooking, bool ratedManually)
@@ -275,7 +287,8 @@ public partial class JobRepository
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(j => j.TotalDistance, miles)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
-                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null)
+                        .SetProperty(j => j.OutsidePerimeterDistance, (decimal?)null));
             }
             else
             {
@@ -284,7 +297,8 @@ public partial class JobRepository
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
-                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null)
+                        .SetProperty(j => j.OutsidePerimeterDistance, (decimal?)null));
             }
 
             var oldValue = FormatMilesJourneyValue(current.TotalDistance, current.TotalDistanceIsManual);
@@ -337,7 +351,8 @@ public partial class JobRepository
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(j => j.TotalDistance, j => miles ?? j.TotalDistance)
                         .SetProperty(j => j.TotalDistanceIsManual, isManual)
-                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null));
+                        .SetProperty(j => j.TotalDistanceRouteKey, (string?)null)
+                        .SetProperty(j => j.OutsidePerimeterDistance, (decimal?)null));
                 fieldName = "StopMiles";
                 oldValue = FormatMilesJourneyValue(stop.TotalDistance, stop.TotalDistanceIsManual);
                 newValue = isManual ? FormatMilesJourneyValue(miles, true) : "Calculated";
@@ -531,7 +546,7 @@ public partial class JobRepository
     /// </summary>
     public async Task<decimal> GetJobRateUsAsync(RateJobUsDto dto)
     {
-        var (rate, description) = await CallRatingProcedureAsync(dto);
+        var (rate, description, _) = await CallRatingProcedureAsync(dto);
 
         Log.Information("Calculated price: {Rate}. Pricing breakdown: {DescriptionValue}",
             rate ?? 0,
@@ -543,8 +558,9 @@ public partial class JobRepository
     /// <summary>
     /// Calls the rating stored procedure with the given parameters and returns the rate and description.
     /// </summary>
-    private async Task<(decimal? rate, string description)> CallRatingProcedureAsync(RateJobUsDto dto)
+    private async Task<(decimal? rate, string description, decimal? outsideDistance)> CallRatingProcedureAsync(RateJobUsDto dto)
     {
+        var outsideDistance = new OutputParameter<decimal?>();
         var rate = new OutputParameter<decimal?>();
         var description = new OutputParameter<string>();
         var returnValue = new OutputParameter<int>();
@@ -599,9 +615,11 @@ public partial class JobRepository
             cubicList: cubicList,
             description: description,
             rate: rate,
+            outsideDistanceIn: dto.StoredOutsideDistance,
+            outsideDistance: outsideDistance,
             returnValue: returnValue
         );
 
-        return (rate.Value, description.Value);
+        return (rate.Value, description.Value, outsideDistance.Value);
     }
 }

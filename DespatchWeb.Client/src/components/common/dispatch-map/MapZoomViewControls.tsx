@@ -6,12 +6,13 @@
  * match the rest of the app instead of HERE Maps' native chrome.
  */
 
-import React, {useEffect, useImperativeHandle, useRef, useState} from 'react';
+import React, {useEffect, useEffectEvent, useImperativeHandle, useRef, useState} from 'react';
 import {ActionIcon, Divider, Menu, Paper, Tooltip} from '@mantine/core';
 import {Check, Layers, Minus, Monitor, Moon, Mountain, Plus, Satellite, Sun, TrafficCone} from 'lucide-react';
 import {IconMap} from '@tabler/icons-react';
 import {Icon} from '../icon/Icon';
 import {useMapTheme, type MapThemePreference} from '../../../hooks/useMapTheme';
+import {useSharedMapView} from '../../../hooks/useSharedMapView';
 import {useMapGlassClassName} from '../../../hooks/useMapGlassClassName';
 import {applyMapTheme} from '../here-map/hereMapUtils';
 
@@ -55,9 +56,9 @@ const RailButton = React.forwardRef<HTMLButtonElement, RailButtonProps>(function
 type ViewType = 'roadmap' | 'satellite' | 'terrain';
 
 interface MapZoomViewControlsProps {
-    map: any | null;
-    platform: any | null;
-    defaultLayers: any | null;
+    map: H.Map | null;
+    platform: H.service.Platform | null;
+    defaultLayers: H.service.DefaultLayers | null;
     showTraffic?: boolean;
     showViewPicker?: boolean;
     /** Show the map light/dark picker. Defaults to true. */
@@ -68,6 +69,11 @@ interface MapZoomViewControlsProps {
     defaultView?: ViewType;
     /** Whether the traffic layer should already be on at mount. Defaults to false (today's behaviour). */
     defaultTrafficEnabled?: boolean;
+    /**
+     * Follow and update the user's shared map view/traffic (the same on every map). A saved choice wins
+     * over `defaultView`/`defaultTrafficEnabled`. Defaults to true.
+     */
+    syncSharedView?: boolean;
 }
 
 /** Imperative controls for a parent that needs to drive this rail's state from outside — e.g. a
@@ -90,7 +96,7 @@ const THEME_OPTIONS: ReadonlyArray<{value: MapThemePreference; label: string; ic
 ];
 
 /** HERE ships a night roadmap (`basenight`) but no night satellite or terrain. */
-function getLayer(defaultLayers: any, view: ViewType, dark = false): any | null {
+function getLayer(defaultLayers: H.service.DefaultLayers | null, view: ViewType, dark = false): H.map.layer.Layer | null {
     if (!defaultLayers?.raster) return null;
     switch (view) {
         case 'roadmap':
@@ -103,8 +109,8 @@ function getLayer(defaultLayers: any, view: ViewType, dark = false): any | null 
 }
 
 /** Vector traffic overlay (flow + incident markers) from the HERE Traffic Vector Tile API. */
-function getTrafficLayer(defaultLayers: any, dark: boolean): any | null {
-    const traffic = defaultLayers?.vector?.traffic;
+function getTrafficLayer(defaultLayers: H.service.DefaultLayers | null, dark: boolean): H.map.layer.Layer | null {
+    const traffic = (defaultLayers?.vector as {traffic?: {map?: H.map.layer.Layer; litenight?: H.map.layer.Layer}} | undefined)?.traffic;
     return (dark ? traffic?.litenight : null) ?? traffic?.map ?? null;
 }
 
@@ -118,7 +124,9 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
         placement = 'right',
         defaultView = 'roadmap',
         defaultTrafficEnabled = false,
+        syncSharedView = true,
     }, ref) {
+    const shared = useSharedMapView();
     const {mode, preference: themePreference, setPreference: setThemePreference} = useMapTheme();
     const dark = mode === 'dark';
     const glassClassName = useMapGlassClassName();
@@ -129,7 +137,7 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
     const [activeView, setActiveView] = useState<ViewType>('roadmap');
     const [viewMenuOpened, setViewMenuOpened] = useState(false);
     const [trafficEnabled, setTrafficEnabled] = useState(false);
-    const trafficLayerRef = useRef<any>(null);
+    const trafficLayerRef = useRef<H.map.layer.Layer | null>(null);
 
     const handleZoomIn = () => {
         if (!map) return;
@@ -169,46 +177,61 @@ export const MapZoomViewControls = React.forwardRef<MapZoomViewControlsHandle, M
         setTrafficEnabled(enabled);
     };
 
-    const handleViewSelect = (view: ViewType) => applyView(view);
-    const handleToggleTraffic = () => applyTraffic(!trafficEnabled);
+    const handleViewSelect = (view: ViewType) => {
+        applyView(view);
+        if (syncSharedView) shared.setView(view);
+    };
+    const handleToggleTraffic = () => {
+        applyTraffic(!trafficEnabled);
+        if (syncSharedView) shared.setTraffic(!trafficEnabled);
+    };
 
     useImperativeHandle(ref, () => ({setView: applyView, setTrafficEnabled: applyTraffic}));
 
     // Tint the map's own surfaces (hover tooltips) to match.
     useEffect(() => {
-        applyMapTheme(map?.getElement?.(), mode);
+        applyMapTheme(map?.getElement?.() as HTMLElement | undefined, mode);
     }, [map, mode]);
 
     // Follow the map's colour mode on the roadmap view. Light on first mount is a
     // no-op; satellite/terrain have no night variant so they are left alone.
-    useEffect(() => {
+    const followModeOnRoadmap = useEffectEvent(() => {
         const changed = dark || wasDarkRef.current;
         wasDarkRef.current = dark;
         if (!map || !changed || activeView !== 'roadmap') return;
         const layer = getLayer(defaultLayers, 'roadmap', dark);
         if (layer && (dark ? layer !== defaultLayers?.raster?.normal?.base : true)) map.setBaseLayer(layer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to mode/map only
+    });
+    useEffect(() => {
+        followModeOnRoadmap();
     }, [map, dark]);
 
     // The traffic overlay has a night variant; swap it live while it is showing.
-    useEffect(() => {
+    const swapTrafficForMode = useEffectEvent(() => {
         if (!map || !trafficLayerRef.current) return;
         const layer = getTrafficLayer(defaultLayers, dark);
         if (!layer || layer === trafficLayerRef.current) return;
         map.removeLayer(trafficLayerRef.current);
         map.addLayer(layer);
         trafficLayerRef.current = layer;
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to mode only
+    });
+    useEffect(() => {
+        swapTrafficForMode();
     }, [dark]);
 
-    // Apply the initial view/traffic the parent asked for, once, when the map first mounts —
-    // e.g. a display-settings preset ("Live" = satellite + traffic) applied at page load.
-    useEffect(() => {
+    // Apply the view/traffic once the map exists: the user's shared choice when they have one (and
+    // again whenever another map changes it), otherwise what the parent asked for — e.g. a
+    // display-settings preset ("Live" = satellite + traffic) applied at page load.
+    const targetView = (syncSharedView ? shared.view : undefined) ?? defaultView;
+    const targetTraffic = (syncSharedView ? shared.traffic : undefined) ?? defaultTrafficEnabled;
+    const applyTarget = useEffectEvent(() => {
         if (!map) return;
-        applyView(defaultView);
-        applyTraffic(defaultTrafficEnabled);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once when the map becomes available
-    }, [map]);
+        applyView(targetView);
+        applyTraffic(targetTraffic);
+    });
+    useEffect(() => {
+        applyTarget();
+    }, [map, targetView, targetTraffic]);
 
     return (
         <Paper

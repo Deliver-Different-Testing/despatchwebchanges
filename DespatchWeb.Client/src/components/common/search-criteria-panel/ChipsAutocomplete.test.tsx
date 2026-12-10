@@ -4,9 +4,9 @@
 
 import React from 'react';
 import {screen, act, within} from '@testing-library/react';
-import {UserEvent} from '@testing-library/user-event';
-import {ChipsAutocomplete, ChipsAutocompleteProps} from './ChipsAutocomplete';
-import {ISuggestion} from '../../../types/interfaces/job.interface';
+import {type UserEvent} from '@testing-library/user-event';
+import {ChipsAutocomplete, type ChipsAutocompleteProps} from './ChipsAutocomplete';
+import {type ISuggestion} from '../../../types/interfaces/job.interface';
 import { renderWithMantine as renderWithTheme } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 

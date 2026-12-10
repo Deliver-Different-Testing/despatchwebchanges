@@ -13,7 +13,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 
-import { EditSavedFlightDialogProps, FlightOption, AirportOption } from './types';
+import { type EditSavedFlightDialogProps, type FlightOption, type AirportOption } from './types';
 import {nationwideApi} from '../../../api/nationwideApi';
 import type {FlightViewModel} from '../../../types/nationwideJobs';
 

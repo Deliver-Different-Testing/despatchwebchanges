@@ -6,7 +6,7 @@
  * Migrated from AngularJS tasks.service.ts.
  */
 
-import {TaskFiltersRequest, Task} from '../types';
+import {type TaskFiltersRequest, type Task} from '../types';
 import {getSession} from '../api/session';
 
 /**

@@ -33,6 +33,10 @@ public sealed class DispatchJobService(IJobCommandRepository jobRepository, ICou
         CancellationToken cancellationToken = default) =>
         jobRepository.ClaimJobForCourierAsync(jobId, courierId, staffId, cancellationToken);
 
+    public Task<CourierMoveOutcome> MoveJobToTodayForCourierAsync(int jobId, int courierId, int staffId,
+        CancellationToken cancellationToken = default) =>
+        jobRepository.MoveJobToTodayForCourierAsync(jobId, courierId, staffId, cancellationToken);
+
     /// <summary>
     /// Internal implementation that assigns courier to jobs, resets clear list order, and dispatches child jobs.
     /// </summary>

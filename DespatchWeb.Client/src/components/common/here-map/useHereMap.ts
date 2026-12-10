@@ -26,16 +26,16 @@ export function useHereMap({
                            }: UseHereMapOptions): UseHereMapReturn {
     // State
     const [mapInstance, setMapInstance] = useState<MapInstance | null>(null);
-    const [platform, setPlatform] = useState<any | null>(null);
+    const [platform, setPlatform] = useState<H.service.Platform | null>(null);
     const [isInitialized, setIsInitialized] = useState(false);
 
     // Refs for markers and routes (don't trigger re-renders)
-    const fromMarkerRef = useRef<any>(null);
-    const toMarkerRef = useRef<any>(null);
-    const courierMarkerRef = useRef<any>(null);
-    const extraMarkersRef = useRef<any[]>([]);
-    const routeLineRef = useRef<any>(null);
-    const extraRouteLinesRef = useRef<any[]>([]);
+    const fromMarkerRef = useRef<H.map.Marker | null>(null);
+    const toMarkerRef = useRef<H.map.Marker | null>(null);
+    const courierMarkerRef = useRef<H.map.Marker | null>(null);
+    const extraMarkersRef = useRef<H.map.Marker[]>([]);
+    const routeLineRef = useRef<H.map.Polyline | null>(null);
+    const extraRouteLinesRef = useRef<H.map.Polyline[]>([]);
 
     // Mirrors mapInstance state so the unmount-cleanup effect (which uses
     // `[]` deps to run exactly once) can see the current value rather than
@@ -240,6 +240,9 @@ export function useHereMap({
                 return;
             }
 
+            const map = mapInstance?.map;
+            if (!map) return;
+
             utils.centerMap(
                 thisJob.pickup.lat,
                 thisJob.pickup.lng,
@@ -248,7 +251,7 @@ export function useHereMap({
                 thisJob,
                 routeLineRef.current,
                 extraRouteLinesRef.current,
-                mapInstance?.map
+                map
             );
         },
         [getScopedJob, mapInstance]

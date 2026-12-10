@@ -7,13 +7,17 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "allowSyntheticDefaultImports": true,
-    "allowUmdGlobalAccess": true,
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "noEmit": true,
-    "types": ["vitest/globals", "node", "vite/client", "vite-plugin-pwa/react"]
+    "types": ["node","vite/client", "vite-plugin-pwa/react", "heremaps"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.spec.ts", "src/**/*.spec.tsx", "src/**/*.testHelpers.ts", "src/**/*.testHelpers.tsx", "src/**/testDialogRegistry.ts", "src/test"]
 }

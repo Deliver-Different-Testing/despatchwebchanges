@@ -10,7 +10,8 @@ import {renderWithMantine} from '../../../test/utils';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {TaskHistory} from './TaskHistory';
-import {DeliveryJourney, DensityMode, TaskHistoryProps} from './TaskHistory.interfaces';
+import {type DeliveryJourney, DensityMode, type TaskHistoryProps} from './TaskHistory.interfaces';
+import {inlineStyle} from '../../../test/utils/inlineStyle';
 
 // Mock the date utilities
 vi.mock('../../../utils/dateUtils', () => ({
@@ -171,8 +172,8 @@ describe('TaskHistory', () => {
             expect(buttons.length).toBeGreaterThan(0);
 
             // -- panel fill matches the surrounding box card, not the page body --
-            expect(screen.getByTestId('task-history-root'))
-                .toHaveStyle({backgroundColor: 'var(--dd-surface-container)'});
+            expect(inlineStyle(screen.getByTestId('task-history-root'), 'background-color'))
+                .toBe('var(--dd-surface-container)');
         });
 
         it('renders empty state when no events', async () => {
@@ -437,8 +438,8 @@ describe('TaskHistory', () => {
             const items = screen.getAllByRole('listitem');
             expect(items.map(item => item.getAttribute('data-event-tone')))
                 .toEqual(['secondary', 'info', 'info', 'success']);
-            expect(items[1]).toHaveStyle({'--tli-color': 'var(--mantine-color-reflex-filled)'});
-            expect(items[3]).toHaveStyle({'--tli-color': 'var(--mantine-color-green-filled)'});
+            expect(inlineStyle(items[1], '--tli-color')).toBe('var(--mantine-color-reflex-filled)');
+            expect(inlineStyle(items[3], '--tli-color')).toBe('var(--mantine-color-green-filled)');
             // data-active is what makes Mantine actually paint the bullet with --tli-color.
             expect(items.every(item => item.hasAttribute('data-active'))).toBe(true);
             // Glyphs must fall through to Mantine's white. Left to autoContrast they would be

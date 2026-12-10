@@ -6,7 +6,6 @@ using Anthropic.Models.Beta.Messages;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Models.AutoMate;
-using DespatchWeb.Models.Response;
 using DespatchWeb.Services;
 using DespatchWeb.Services.AutoMate;
 using DespatchWeb.Services.AutoMate.Tools;
@@ -383,7 +382,7 @@ public sealed class AutoMateChatServiceTests : IDisposable
         var body = Assert.Single(_handler.Bodies);
         var system = SystemText(body);
         var message = LastUserMessage(body);
-        Assert.DoesNotContain("<knowledge-base>", system);
+        Assert.DoesNotContain("The first article is complete", system);
         Assert.DoesNotContain("Step 1. Open Jobs", system);
         Assert.DoesNotContain(TopId.ToString(), system);
         Assert.Contains("knowledge-base-use", system);

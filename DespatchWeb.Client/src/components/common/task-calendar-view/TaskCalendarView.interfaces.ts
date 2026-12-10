@@ -5,7 +5,7 @@
  */
 
 import {Dayjs} from 'dayjs';
-import {Task} from '../task-item/TaskItem.interfaces';
+import {type Task} from '../task-item/TaskItem.interfaces';
 
 export type ViewMode = 'month' | 'week' | 'day';
 

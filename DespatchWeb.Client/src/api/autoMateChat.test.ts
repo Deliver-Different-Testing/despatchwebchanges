@@ -59,6 +59,15 @@ describe('streamChat', () => {
         });
     });
 
+    it('ignores data lines that parse as JSON but are not stream events', async () => {
+        fetchMock.mockResolvedValue(sseResponse([
+            'data: null\n\ndata: 42\n\ndata: {"foo":1}\n\ndata: {"type":"bogus"}\n\n',
+            'data: {"type":"text_delta","text":"ok"}\n\ndata: {"type":"done"}\n\n',
+        ]));
+
+        expect(await collect()).toEqual([{type: 'text_delta', text: 'ok'}, {type: 'done'}]);
+    });
+
     it('stops after an error event', async () => {
         fetchMock.mockResolvedValue(sseResponse([
             'data: {"type":"error","error":"boom"}\n\ndata: {"type":"text_delta","text":"x"}\n\n',

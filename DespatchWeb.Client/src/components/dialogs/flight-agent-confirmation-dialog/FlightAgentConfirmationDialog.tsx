@@ -27,13 +27,13 @@ import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 
 import {
-    AvailableTime,
-    CargoIndicator,
-    CargoStatus,
-    FlightAgentConfirmationDialogProps,
-    FlightAgentDialogResult,
-    FlightCargoProcessing,
-    FlightSegment,
+    type AvailableTime,
+    type CargoIndicator,
+    type CargoStatus,
+    type FlightAgentConfirmationDialogProps,
+    type FlightAgentDialogResult,
+    type FlightCargoProcessing,
+    type FlightSegment,
 } from './types';
 import {
     AgentEmailFields,
@@ -412,6 +412,7 @@ export const FlightAgentConfirmationDialog: React.FC<FlightAgentConfirmationDial
         const sortedSegments = [...flight.flightSegments].sort((a, b) => a.segmentOrder - b.segmentOrder);
         const firstFlight = sortedSegments[0];
         const lastFlight = sortedSegments[sortedSegments.length - 1];
+        if (!firstFlight || !lastFlight) return;
 
         setDepartureAirport(firstFlight.departureAirportFsCode);
         setArrivalAirport(lastFlight.arrivalAirportFsCode);

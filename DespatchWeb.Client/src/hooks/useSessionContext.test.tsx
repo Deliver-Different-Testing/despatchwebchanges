@@ -1,7 +1,7 @@
 import type {Mock} from 'vitest';
 import {renderHook, waitFor} from '@testing-library/react';
 import {apiClient} from '../api/client';
-import {clearSessionContext, getSession, SessionContextDto} from '../api/session';
+import {clearSessionContext, getSession, type SessionContextDto} from '../api/session';
 import {createQueryWrapper, createTestQueryClient} from '../test/utils';
 import {useSessionContext} from './useSessionContext';
 

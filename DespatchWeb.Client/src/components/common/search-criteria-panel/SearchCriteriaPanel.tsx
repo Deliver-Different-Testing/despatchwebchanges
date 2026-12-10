@@ -24,7 +24,7 @@ import {Dayjs} from 'dayjs';
 import {DateRangePicker} from '../date-range-picker/DateRangePicker';
 import {ChipsAutocomplete} from './ChipsAutocomplete';
 import {isAgentScopedSession} from '../../dialogs/dispatch-dialog/dispatchSession';
-import {ISuggestion} from '../../../types/interfaces/job.interface';
+import {type ISuggestion} from '../../../types/interfaces/job.interface';
 import type {DailyChargeReportOptions} from '../../../pages/job-search/lib/priceDetailExport';
 
 /**

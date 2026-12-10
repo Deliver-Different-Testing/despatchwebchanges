@@ -1,4 +1,4 @@
-import {NoteHistoryEntry} from "../../../types";
+import {type NoteHistoryEntry} from "../../../types";
 
 export interface NoteHistoryProps {
     history: NoteHistoryEntry[];

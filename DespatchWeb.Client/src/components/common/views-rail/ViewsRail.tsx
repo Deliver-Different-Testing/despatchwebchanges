@@ -17,7 +17,7 @@ import {Icon} from '../icon/Icon';
 import {ACTION_BUTTON_HEIGHT, ActionButton,} from '../action-button';
 import {HeaderActionIcon, PANEL_CONTROL_GLYPH_SIZE} from '../panel-controls';
 import classes from './ViewsRail.module.css';
-import {ViewsRailProps} from "./ViewsRailProps";
+import {type ViewsRailProps} from "./ViewsRailProps";
 
 // Matches the card's standard toolbar chrome (JobListToolbar) so the rail and
 // the category tabs below it read as one bar of controls — same 48px band, same

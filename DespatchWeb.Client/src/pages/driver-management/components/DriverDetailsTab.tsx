@@ -1,4 +1,4 @@
-import {Autocomplete, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text} from '@mantine/core';
+import {Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text} from '@mantine/core';
 import {Car, IdCard, Info, Landmark, Mail, Phone, Search, ShieldCheck, TriangleAlert, UserSearch} from 'lucide-react';
 import {Icon} from '../../../components/common/icon/Icon';
 import classes from './DriverDetailsTab.module.css';
@@ -7,6 +7,8 @@ import {PanelHeader} from '../../../components/common/panel-header';
 import {useDriverSearch, useCourierDetails} from '../../../hooks/useDriverManagementApi';
 import {NoData} from '../../../components/common/no-data/NoData';
 import dayjs from 'dayjs';
+import {SearchSelect} from '../../../components/common/search-select/SearchSelect';
+import type {FleetOption} from '../../../types';
 
 const formatDate = (dateStr?: string) => {
     if (!dateStr) return '\u2014';
@@ -37,17 +39,10 @@ const InfoCard = ({icon, title, children}: { icon: React.ReactNode; title: strin
 
 export const DriverDetailsTab: React.FC = () => {
     const [searchText, setSearchText] = useState('');
-    const [selectedDriverId, setSelectedDriverId] = useState<number>(0);
+    const [selectedDriver, setSelectedDriver] = useState<FleetOption | null>(null);
 
     const {data: searchResults = [], isLoading: isSearching, isError: isSearchError, refetch: refetchSearch} = useDriverSearch(searchText);
-    const {data: driver, isLoading: isLoadingDetails, isError: isDetailsError, refetch: refetchDetails} = useCourierDetails(selectedDriverId);
-    const hasSearched = searchText.length >= 2;
-
-    const handleDriverSelect = (value: string) => {
-        setSearchText(value);
-        const match = searchResults.find(option => option.text === value);
-        setSelectedDriverId(match?.id ?? 0);
-    };
+    const {data: driver, isLoading: isLoadingDetails, isError: isDetailsError, refetch: refetchDetails} = useCourierDetails(selectedDriver?.id ?? 0);
 
     return (
         <Stack gap={16}>
@@ -63,31 +58,22 @@ export const DriverDetailsTab: React.FC = () => {
                     }
                 />
                 <div style={{padding: 16}}>
-                    {/*
-                      * Mantine's Autocomplete carries a string, not an option object,
-                      * so the driver is resolved from the chosen label. Typing without
-                      * matching clears the selection, which keeps a half-typed name
-                      * from silently holding the previous driver's details on screen.
-                      */}
-                    <Autocomplete
-                        size="xs"
+                    <SearchSelect<FleetOption>
                         label="Select driver"
-                        maw={400}
-                        value={searchText}
-                        onChange={handleDriverSelect}
-                        data={Array.from(new Set(searchResults.map(option => option.text)))}
-                        rightSection={isSearching ? <Loader size={16} aria-label="Searching drivers"/> : undefined}
+                        value={selectedDriver}
+                        onChange={setSelectedDriver}
+                        options={searchResults}
+                        onSearchChange={setSearchText}
+                        loading={isSearching}
+                        getOptionKey={option => option.id}
+                        getOptionLabel={option => option.text}
+                        minSearchLength={2}
                     />
                     {isSearchError && (
                         <Group gap={8} mt={4}>
                             <Text fz="xs" c="red">Couldn&apos;t search drivers.</Text>
                             <Button size="compact-xs" variant="subtle" onClick={() => refetchSearch()}>Try again</Button>
                         </Group>
-                    )}
-                    {hasSearched && !isSearching && !isSearchError && searchResults.length === 0 && (
-                        <Text fz="xs" c="dimmed" mt={4}>
-                            No drivers match that search. Try fewer characters.
-                        </Text>
                     )}
                 </div>
             </Card>

@@ -54,6 +54,9 @@ public sealed record RateJobUsDto
     public bool CalculateDimsOncePerJob { get; init; }
     public decimal? PreviousRate { get; init; }
 
+    /// <summary>The job's stored outside-perimeter km/mi, reused while the route is unchanged. Null = the rating proc works it out.</summary>
+    public decimal? StoredOutsideDistance { get; init; }
+
     /// <summary>
     /// When set, bypasses the DoesAddressMatchAirportAsync DB query for the pickup address.
     /// </summary>

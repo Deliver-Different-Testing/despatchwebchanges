@@ -8,15 +8,15 @@
 import {apiClient} from './client';
 import type {RequestOptions} from './requestOptions';
 import {
-    ChatMessage,
-    ConversationKey,
-    MessageContactOption,
+    type ChatMessage,
+    type ConversationKey,
+    type MessageContactOption,
     OtherMessagePartyType,
-    QuickResponse,
-    RecentConversation,
-    SaveQuickResponseRequest,
-    SendMessageRequest,
-    SendMultipleMessageRequest,
+    type QuickResponse,
+    type RecentConversation,
+    type SaveQuickResponseRequest,
+    type SendMessageRequest,
+    type SendMultipleMessageRequest,
 } from '../components/dialogs/messaging-dialog/types';
 
 /**

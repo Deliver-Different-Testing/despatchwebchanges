@@ -7,11 +7,12 @@ import {
     LayoutsMenu,
     DateFilterMenu,
     ActionsMenu,
-    View,
-    Layout,
-    DateFilterData,
+    type View,
+    type Layout,
+    type LayoutsMenuProps,
+    type DateFilterData,
 } from '../app-toolbar/ToolbarActions';
-import {ToolbarActionsBar, ToolbarActionItem} from '../app-toolbar/ToolbarActionsBar';
+import {ToolbarActionsBar, type ToolbarActionItem} from '../app-toolbar/ToolbarActionsBar';
 import {MessageSquare, RefreshCw, Settings as SettingsGlyph} from 'lucide-react';
 import {Icon} from '../icon/Icon';
 import {PartnerApprovalsBadge} from '../../../pages/partner-approvals/PartnerApprovalsBadge';
@@ -39,18 +40,7 @@ export interface ToolbarActionsConfig {
         onClearAll: () => void;
     };
     // Layouts Menu
-    layouts?: {
-        items: Layout[];
-        currentLayoutName?: string;
-        onSaveLayout: () => void;
-        onLoadLayout: (index: number) => void;
-        onDeleteLayout: (index: number) => void;
-        onRenameLayout?: (index: number) => void;
-        onCustomizePanels?: () => void;
-        onResetLayout?: () => void;
-        columnEditMode?: boolean;
-        onToggleColumnEditMode?: () => void;
-    };
+    layouts?: Omit<LayoutsMenuProps, 'layouts'> & {items: Layout[]};
     // Date Filter - React component
     dateFilter?: {
         data: DateFilterData | null;

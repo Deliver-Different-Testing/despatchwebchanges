@@ -6,7 +6,7 @@
  * specific airports.
  */
 
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useEffectEvent, useMemo, useState} from 'react';
 import {
     ActionIcon,
     Alert,
@@ -187,14 +187,16 @@ export const RecoveryAgentManagementDialog: React.FC<RecoveryAgentManagementDial
         setJob(initialJob);
     }
 
-    useEffect(() => {
+    const loadAirportsOnOpen = useEffectEvent(() => {
         if (!open) return;
         onLoadAirports()
             .then(setAirportOptions)
             .catch((error) => {
                 console.error('Error loading airports:', error);
             });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only reload on open transition
+    });
+    useEffect(() => {
+        loadAirportsOnOpen();
     }, [open]);
 
     const selectedAirport = useMemo(
@@ -818,8 +820,8 @@ function AgentCard({
                     <Text fw={600} truncate>{title}</Text>
                     <Text size="sm" c="dimmed" mb={6}>{role}</Text>
                     <Group gap="md" c="dimmed">
-                        {metaItems.map((meta, index) => (
-                            <Group key={index} gap={4} wrap="nowrap">
+                        {metaItems.map((meta) => (
+                            <Group key={meta.text} gap={4} wrap="nowrap">
                                 <Box style={{display: 'flex'}}>{meta.icon}</Box>
                                 <Text size="xs">{meta.text}</Text>
                             </Group>

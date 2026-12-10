@@ -6,7 +6,7 @@
 
 import React from 'react';
 import {screen} from '@testing-library/react';
-import {DateRangeDialog, DateRangeDialogProps} from './DateRangeDialog';
+import {DateRangeDialog, type DateRangeDialogProps} from './DateRangeDialog';
 import { createProps, renderWithMantine } from '../../../test/utils';
 import { setupUser } from '../../../test/utils/setupUser';
 import dayjs from 'dayjs';

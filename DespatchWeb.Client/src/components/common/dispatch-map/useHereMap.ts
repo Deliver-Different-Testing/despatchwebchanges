@@ -12,19 +12,18 @@ import { DEFAULT_MAP_ZOOM } from './DispatchMap.types';
 import { getDefaultMapCenter } from '../here-map/HereMap.types';
 import { loadHereSdk } from '../../../utils/loadHereSdk';
 
-declare const H: any;
 
 interface UseHereMapOptions {
     center?: { lat: number; lng: number };
     zoom?: number;
-    onMapReady?: (map: any, platform: any, ui: any, defaultLayers: any) => void;
+    onMapReady?: (map: H.Map, platform: H.service.Platform, ui: H.ui.UI, defaultLayers: H.service.DefaultLayers) => void;
 }
 
 interface UseHereMapReturn {
     mapContainerRef: React.RefObject<HTMLDivElement | null>;
-    map: any | null;
-    platform: any | null;
-    ui: any | null;
+    map: H.Map | null;
+    platform: H.service.Platform | null;
+    ui: H.ui.UI | null;
     isLoading: boolean;
     isReady: boolean;
     error: Error | null;
@@ -36,9 +35,9 @@ export function useHereMap({
     onMapReady,
 }: UseHereMapOptions = {}): UseHereMapReturn {
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
-    const mapRef = useRef<any | null>(null);
-    const platformRef = useRef<any | null>(null);
-    const uiRef = useRef<any | null>(null);
+    const mapRef = useRef<H.Map | null>(null);
+    const platformRef = useRef<H.service.Platform | null>(null);
+    const uiRef = useRef<H.ui.UI | null>(null);
     const [isReady, setIsReady] = useState(false);
     const [error, setError] = useState<Error | null>(null);
 
@@ -47,6 +46,8 @@ export function useHereMap({
     onMapReadyRef.current = onMapReady;
     const centerRef = useRef(center);
     centerRef.current = center;
+    const zoomRef = useRef(zoom);
+    zoomRef.current = zoom;
 
     // Fetch API key
     const { data: apiKey, isLoading: isLoadingKey, isError: keyErrored, isSuccess: keySettled } = useQuery({
@@ -87,7 +88,7 @@ export function useHereMap({
                     mapContainerRef.current,
                     defaultLayers.raster.normal.base,
                     {
-                        zoom: zoom,
+                        zoom: zoomRef.current,
                         center: defaultCenter,
                         engineType: engineType,
                     }
@@ -127,7 +128,7 @@ export function useHereMap({
         return () => {
             isMounted = false;
         };
-    }, [apiKey]); // eslint-disable-line react-hooks/exhaustive-deps -- center/zoom have their own effects; onMapReady uses ref
+    }, [apiKey]);
 
     // Handle window resize
     useEffect(() => {

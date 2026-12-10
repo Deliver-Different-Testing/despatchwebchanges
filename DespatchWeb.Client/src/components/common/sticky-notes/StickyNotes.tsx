@@ -9,8 +9,8 @@ import {ActionIcon, Anchor, Box, Group, Loader, Menu, Paper, Progress, SimpleGri
 import {CircleAlert, FilePlus, Folder, ListFilter, Shapes, StickyNote, Trash2} from 'lucide-react';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {queryKeys} from '../../../api/queryClient';
-import {StickyNotesProps} from './StickyNotes.interfaces';
-import {JobNote, NoteType} from '../../../types';
+import {type StickyNotesProps} from './StickyNotes.interfaces';
+import {type JobNote, type NoteType} from '../../../types';
 import {notesApi} from '../../../api/notesApi';
 import {openNoteManagementDialog} from '../../dialogs/note-management-dialog/note-management-dialog-react.module';
 import {cardContainerProps} from '../job-details/JobDetails.styles';

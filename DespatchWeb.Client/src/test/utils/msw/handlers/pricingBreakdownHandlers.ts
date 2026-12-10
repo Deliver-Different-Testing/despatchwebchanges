@@ -6,7 +6,7 @@
 
 import { http, HttpResponse } from 'msw';
 import {csrfJsonPostHandler} from './csrfJsonPostHandler';
-import {PriceBreakdown} from "../../../../types/priceBreakdown";
+import {type PriceBreakdown} from "../../../../types/priceBreakdown";
 
 
 // Mock data

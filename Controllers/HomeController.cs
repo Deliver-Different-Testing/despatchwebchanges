@@ -1,7 +1,6 @@
 ﻿#nullable enable
 using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
-using DespatchWeb.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

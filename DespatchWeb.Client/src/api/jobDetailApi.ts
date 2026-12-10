@@ -19,7 +19,7 @@ import {formatDateForApi} from '../utils/dateUtils';
 import {assertValidS3Key, assertValidDownloadFileName} from '../utils/fileValidation';
 import type {Dayjs} from 'dayjs';
 import dayjs from 'dayjs';
-import {RequestOptions} from "./requestOptions";
+import {type RequestOptions} from "./requestOptions";
 
 // ── Job Detail Fetching ─────────────────────────────────────────────
 
