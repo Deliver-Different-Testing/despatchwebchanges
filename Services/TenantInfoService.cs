@@ -252,6 +252,36 @@ public sealed class TenantInfoService(
         return countryCode?.ToUpper().Equals(usa) ?? false;
     }
 
+    /// <inheritdoc />
+    public bool UsesUsRating()
+    {
+        if (IsUsTenant())
+        {
+            return true;
+        }
+
+        // Not a US tenant: it uses the Excelerator engine only when the tenant has the Urgent (NZ) engine switched off, as Australia does.
+        // One cheap read per tenant, cached; a failed read is not cached and counts as the Urgent engine, the behaviour before this existed.
+        var cacheKey = $"uses_us_rating_{GetCurrentTenantId()}";
+        if (cache.TryGetValue(cacheKey, out bool cached))
+        {
+            return cached;
+        }
+
+        try
+        {
+            var usesUrgent = Context.TblSettings.AsNoTracking().Select(s => (bool?)s.UsesUrgentRating).FirstOrDefault();
+            var result = usesUrgent == false;
+            cache.Set(cacheKey, result, TimeSpan.FromMinutes(30));
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not read tblSetting.UsesUrgentRating; the tenant is rated by the Urgent engine");
+            return false;
+        }
+    }
+
     /// <summary>
     /// Determines if the current tenant is an Australian tenant.
     /// </summary>

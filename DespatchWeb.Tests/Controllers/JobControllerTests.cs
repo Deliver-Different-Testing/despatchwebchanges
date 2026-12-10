@@ -4169,6 +4169,7 @@ public class JobControllerTests : IDisposable
         _jobQueryRepositoryMock.IsJobArchived(jobId)
             .Returns(false);
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(jobId)
             .Returns(new JobRatingDetailsDto { JobId = jobId });
         _rateJobServiceMock.GetJobRateUsAsync(Arg.Any<JobRatingDetailsDto>())
@@ -5257,6 +5258,7 @@ public class JobControllerTests : IDisposable
         var details = new JobRatingDetailsDto();
         _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(42).Returns(details);
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
         _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
             .Returns(new Dictionary<int, JobCurrentAmountInfo>
@@ -5277,6 +5279,7 @@ public class JobControllerTests : IDisposable
     public async Task SetManualMiles_NullMiles_ClearsTheManualMilesAndRerates()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         _jobQueryRepositoryMock.IsJobArchived(42).Returns(false);
         _jobQueryRepositoryMock.GetJobCurrentAmountsAsync(Arg.Any<IReadOnlyList<int>>())
             .Returns(new Dictionary<int, JobCurrentAmountInfo>());

@@ -41,6 +41,7 @@ public class RateJobServiceTests : IDisposable
 
         // Default: US tenant
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
 
         // Set required environment variable for HERE Maps API calls
         Environment.SetEnvironmentVariable("HereMapsAPIKey", "test-api-key");
@@ -311,6 +312,27 @@ public class RateJobServiceTests : IDisposable
     private static string CurrentRouteKey(JobRatingDetailsDto d) =>
         PricingMilesRouteKey.Compute(d.PickupLat, d.PickupLong, d.DeliveryLat, d.DeliveryLong);
 
+
+    [Fact]
+    public async Task RateJobUsAsync_AustralianTenant_MeasuresTheRouteInKilometres()
+    {
+        // 16,093 m is 10 miles but 16 km: the Excelerator engine takes kilometres for Australia, as the api quote does
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+
+        var (dto, _) = await RateWithStoredMilesAsync(CreateValidUsJobDetails());
+
+        Assert.Equal(16m, dto.TotalMiles);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_UsTenant_StillMeasuresTheRouteInMiles()
+    {
+        var (dto, _) = await RateWithStoredMilesAsync(CreateValidUsJobDetails());
+
+        Assert.Equal(10m, dto.TotalMiles);
+    }
+
     [Fact]
     public async Task RateJobUsAsync_StoredMilesWithMatchingRouteKey_UsesStoredMilesWithoutCallingHere()
     {
@@ -348,6 +370,28 @@ public class RateJobServiceTests : IDisposable
         Assert.Equal(1, hereCalls);
         Assert.Equal(10m, dto.TotalMiles);
         Assert.True(dto.MilesMeasured);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_StoredMilesWithMatchingRouteKey_ReusesTheStoredOutsidePerimeterDistance()
+    {
+        var details = CreateValidUsJobDetails();
+        details = details with { StoredTotalDistance = 92m, StoredTotalDistanceRouteKey = CurrentRouteKey(details), StoredOutsidePerimeterDistance = 124m };
+
+        var (dto, _) = await RateWithStoredMilesAsync(details);
+
+        Assert.Equal(124m, dto.StoredOutsideDistance);
+    }
+
+    [Fact]
+    public async Task RateJobUsAsync_PointMovedSinceStoredMiles_DropsTheStoredOutsidePerimeterDistance()
+    {
+        var details = CreateValidUsJobDetails();
+        details = details with { StoredTotalDistance = 92m, StoredTotalDistanceRouteKey = "stale-key", StoredOutsidePerimeterDistance = 124m };
+
+        var (dto, _) = await RateWithStoredMilesAsync(details);
+
+        Assert.Null(dto.StoredOutsideDistance);
     }
 
     [Fact]

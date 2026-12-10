@@ -472,6 +472,7 @@ public sealed class RateJobService(
                 StoredMiles = jobDetails.IsPrebook == true ? null : jobDetails.StoredTotalDistance,
                 StoredRouteKey = jobDetails.StoredTotalDistanceRouteKey,
                 StoredMilesAreManual = jobDetails.TotalDistanceIsManual,
+                StoredOutsideDistance = jobDetails.IsPrebook == true ? null : jobDetails.StoredOutsidePerimeterDistance,
                 CanStoreMiles = jobDetails.IsPrebook != true
             }
         );
@@ -495,6 +496,7 @@ public sealed class RateJobService(
             ToMiles = (decimal)distanceResult.ToMiles,
             MilesRouteKey = distanceResult.RouteKey,
             MilesMeasured = distanceResult.Measured,
+            StoredOutsideDistance = distanceResult.ReusableOutsideDistance,
             Weight = jobDetails.Weight.HasValue ? (int)jobDetails.Weight : 0,
             Booked = jobDetails.BookedDate,
             Size = jobDetails.SizeId!.Value,
@@ -526,7 +528,7 @@ public sealed class RateJobService(
     /// <returns>A result containing total miles, from/to miles, and airport information for flight jobs.</returns>
     private async Task<JobRateResult> CalculateJobRateUsAsync(JobRateRequest request)
     {
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating(); // picks the Excelerator speed groupings: US and AU
 
         // Use pre-computed flight speed flag when available (e.g. split job re-rating),
         // otherwise look up from DB
@@ -571,16 +573,19 @@ public sealed class RateJobService(
             result.ToAirport = closestToAirports[0];
 
             // Calculate road distances to/from airports in parallel
+            var metresPerUnit = RatingMetresPerUnit;
             var fromMilesTask = CalculateRoadDistance(
                 request.PickupLat,
                 request.PickupLong,
                 result.FromAirport.Latitude,
-                result.FromAirport.Longitude);
+                result.FromAirport.Longitude,
+                metresPerUnit);
             var toMilesTask = CalculateRoadDistance(
                 result.ToAirport.Latitude,
                 result.ToAirport.Longitude,
                 request.DeliveryLat,
-                request.DeliveryLong);
+                request.DeliveryLong,
+                metresPerUnit);
             await Task.WhenAll(fromMilesTask, toMilesTask);
 
             result.FromMiles = await fromMilesTask;
@@ -602,6 +607,7 @@ public sealed class RateJobService(
         if (canReuseStored)
         {
             result.TotalMiles = (double)request.StoredMiles!.Value;
+            result.ReusableOutsideDistance = request.StoredOutsideDistance; //same route, so the stored outside distance still holds
             if (storedKeyUnknown && !request.StoredMilesAreManual && request.CanStoreMiles)
             {
                 result.RouteKey = routeKey;
@@ -612,7 +618,7 @@ public sealed class RateJobService(
         }
 
         result.TotalMiles = await CalculateRoadDistance(
-            request.PickupLat, request.PickupLong, request.DeliveryLat, request.DeliveryLong);
+            request.PickupLat, request.PickupLong, request.DeliveryLat, request.DeliveryLong, RatingMetresPerUnit);
         if (request.CanStoreMiles && result.TotalMiles > 0)
         {
             result.RouteKey = routeKey;
@@ -653,7 +659,7 @@ public sealed class RateJobService(
     /// <param name="toLongitude">Destination longitude.</param>
     /// <returns>The road distance in miles, or 0 if coordinates are invalid.</returns>
     private async Task<double> CalculateRoadDistance(decimal? fromLatitude, decimal? fromLongitude, decimal? toLatitude,
-        decimal? toLongitude)
+        decimal? toLongitude, double metresPerUnit = MetresPerMile)
     {
         if (!AreValidCoordinates(fromLatitude, fromLongitude, toLatitude, toLongitude))
         {
@@ -664,7 +670,7 @@ public sealed class RateJobService(
         var toLatLng = $"{toLatitude},{toLongitude}";
 
         var routeResponse = await GetHereMapRoute(fromLatLng, toLatLng);
-        return CalculateMilesFromRoute(routeResponse);
+        return CalculateMilesFromRoute(routeResponse, metresPerUnit);
     }
 
     /// <summary>
@@ -725,7 +731,7 @@ public sealed class RateJobService(
     /// </summary>
     /// <param name="routeResponse">The HERE Maps route response.</param>
     /// <returns>The total distance in miles, rounded to the nearest whole number.</returns>
-    private static double CalculateMilesFromRoute(HereMapRouteResponseV8 routeResponse)
+    private static double CalculateMilesFromRoute(HereMapRouteResponseV8 routeResponse, double metresPerUnit = MetresPerMile)
     {
         if (routeResponse?.Routes == null || routeResponse.Routes.Count == 0)
         {
@@ -736,8 +742,16 @@ public sealed class RateJobService(
             .Where(s => s.Transport.Mode == "car")
             .Sum(s => s.Summary.Length);
 
-        return Math.Round(totalMeters / 1609.344, MidpointRounding.AwayFromZero);
+        return Math.Round(totalMeters / metresPerUnit, MidpointRounding.AwayFromZero);
     }
+
+    private const double MetresPerMile = 1609.344;
+
+    /// <summary>
+    /// The unit the rating procedures expect: miles for a US tenant, kilometres for everyone else the Excelerator engine rates (Australia).
+    /// The api's quote measures the same way (UsesMiles), so a re-rate lands on the quoted price.
+    /// </summary>
+    private double RatingMetresPerUnit => infoService.IsUsTenant() ? MetresPerMile : 1000.0;
 
     private static double RouteMiles(HereMapRouteResponseV8 routeResponse) =>
         routeResponse.Routes[0].Sections
@@ -927,7 +941,7 @@ public sealed class RateJobService(
     private async Task RecalculateJobRateInternalAsync(int jobId, bool isBooking)
     {
         var isArchived = !isBooking && await jobQueryRepository.IsJobArchived(jobId);
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating();
 
         await jobCommandRepository.SetJobRatedManuallyAsync(jobId, isBooking, false);
 

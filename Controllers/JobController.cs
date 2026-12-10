@@ -2915,7 +2915,7 @@ public class JobController(
 
         await jobCommandRepository.SetJobRatedManuallyAsync(jobId, isBooking, false);
 
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating();
 
         if (isUsCustomer)
         {
@@ -3255,7 +3255,7 @@ public class JobController(
             var miles = data.Miles.HasValue ? Math.Round(data.Miles.Value, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             await jobCommandRepository.SetManualMilesAsync(data.JobId, miles, data.Reason!.Trim());
 
-            if (infoService.IsUsTenant())
+            if (infoService.UsesUsRating())
             {
                 await rateJobService.RateJobUsAsync(await jobQueryRepository.GetJobDetailsForRatingAsync(data.JobId));
             }
@@ -3348,7 +3348,7 @@ public class JobController(
     {
         var isArchived = !isBooking && await jobQueryRepository.IsJobArchived(jobId);
 
-        var isUsCustomer = infoService.IsUsTenant();
+        var isUsCustomer = infoService.UsesUsRating();
 
         ApiRerate result;
         if (isUsCustomer)
