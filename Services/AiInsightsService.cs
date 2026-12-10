@@ -364,7 +364,7 @@ public sealed class AiInsightsService(
         try
         {
             ApiRerate rerate;
-            if (tenantInfo.IsUsTenant())
+            if (tenantInfo.UsesUsRating())
             {
                 var dto = await jobRepository.GetJobDetailsForRatingAsync(jobId);
                 rerate = await rateJobService.GetJobRateUsAsync(dto);

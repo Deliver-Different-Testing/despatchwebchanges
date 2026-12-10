@@ -357,6 +357,71 @@ public sealed class TenantInfoServiceTests: IAsyncDisposable
         Assert.Equal(0, result);
     }
 
+
+    // ── UsesUsRating: the Excelerator engine follows tblSetting.UsesUrgentRating, not the country (AU is rated like the US) ──
+
+    private async Task SeedUsesUrgentRatingAsync(bool usesUrgentRating)
+    {
+        await using var context = _db.CreateContext();
+        var setting = TestSettings.Minimal();
+        setting.UsesUrgentRating = usesUrgentRating;
+        context.TblSettings.Add(setting);
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public void UsesUsRating_ForAUsTenant_IsTrueWithoutReadingTheSetting()
+    {
+        SetupHttpContextWithClaims(("CountryCode", "US"));
+
+        Assert.True(CreateService().UsesUsRating());
+    }
+
+    [Fact]
+    public async Task UsesUsRating_ForAnAustralianTenantWithTheUrgentEngineOff_IsTrue()
+    {
+        await SeedUsesUrgentRatingAsync(false);
+        SetupHttpContextWithClaims(("CountryCode", "AU"), ("CurrentTenantID", "7"));
+
+        var service = CreateService();
+
+        Assert.True(service.UsesUsRating());
+        Assert.False(service.IsUsTenant()); // layout, dates and addresses still follow the country
+    }
+
+    [Fact]
+    public async Task UsesUsRating_ForANewZealandTenantWithTheUrgentEngineOn_IsFalse()
+    {
+        await SeedUsesUrgentRatingAsync(true);
+        SetupHttpContextWithClaims(("CountryCode", "NZ"), ("CurrentTenantID", "8"));
+
+        Assert.False(CreateService().UsesUsRating());
+    }
+
+    [Fact]
+    public void UsesUsRating_WithNoSettingsRow_IsFalse()
+    {
+        SetupHttpContextWithClaims(("CountryCode", "AU"), ("CurrentTenantID", "9"));
+
+        Assert.False(CreateService().UsesUsRating());
+    }
+
+    [Fact]
+    public async Task UsesUsRating_IsCachedPerTenant()
+    {
+        await SeedUsesUrgentRatingAsync(false);
+        SetupHttpContextWithClaims(("CountryCode", "AU"), ("CurrentTenantID", "10"));
+        Assert.True(CreateService().UsesUsRating());
+
+        // The row changes, but a second service for the same tenant still gets the cached answer
+        await using (var context = _db.CreateContext())
+        {
+            await context.TblSettings.ExecuteUpdateAsync(s => s.SetProperty(x => x.UsesUrgentRating, true));
+        }
+
+        Assert.True(CreateService().UsesUsRating());
+    }
+
     [Fact]
     public void IsUsTenant_WithUsCountryCode_ReturnsTrue()
     {

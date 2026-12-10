@@ -1093,6 +1093,7 @@ public class SplitJobServiceTests : IAsyncDisposable
     public async Task SplitJobAsync_Us_ReRatesChildrenOnTheTransactionConnection()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         SeedJob();
         var service = CreateService();
 
@@ -1691,6 +1692,7 @@ public class SplitJobServiceTests : IAsyncDisposable
     {
         // US tenants rate via the distance/stored-proc path, not the NZ DFRNT path.
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
         SeedMultiPartJob();
 
         var service = CreateService();

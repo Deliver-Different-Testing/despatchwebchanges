@@ -513,7 +513,7 @@ public class SplitJobService(
             return;
         }
 
-        var isUs = tenantInfoService.IsUsTenant();
+        var isUs = tenantInfoService.UsesUsRating(); // the rating engine (Excelerator for US and AU), not the country
         var succeeded = 0;
 
         foreach (var partId in partIds)
@@ -852,7 +852,8 @@ public class SplitJobService(
                 .ExecuteUpdateAsync(j => j
                     .SetProperty(x => x.RatedManually, false)
                     .SetProperty(x => x.TotalDistance, distance)
-                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null)
+                    .SetProperty(x => x.OutsidePerimeterDistance, (decimal?)null), ct);
         }
 
         Log.Information(
@@ -979,7 +980,7 @@ public class SplitJobService(
             return [.. legJobIds.Select(_ => 0m)];
         }
 
-        var isUs = tenantInfoService.IsUsTenant();
+        var isUs = tenantInfoService.UsesUsRating(); // the rating engine (Excelerator for US and AU), not the country
         var rates = new List<decimal>(legJobIds.Count);
 
         for (var i = 0; i < legJobIds.Count; i++)
@@ -1388,7 +1389,8 @@ public class SplitJobService(
                     .SetProperty(x => x.FuelSurchargeAmount, expected.Fuel)
                     .SetProperty(x => x.CourierPayment, expected.Cost)
                     .SetProperty(x => x.TotalDistance, expected.Distance)
-                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null), ct);
+                    .SetProperty(x => x.TotalDistanceRouteKey, (string?)null)
+                    .SetProperty(x => x.OutsidePerimeterDistance, (decimal?)null), ct);
         }
         catch (Exception ex)
         {

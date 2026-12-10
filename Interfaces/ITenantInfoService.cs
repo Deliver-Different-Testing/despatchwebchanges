@@ -23,6 +23,14 @@ public interface ITenantInfoService : IDisposable
     int GetContactId();
     bool IsUsTenant();
 
+    /// <summary>
+    /// True when the tenant is rated by the Excelerator (US) engine: a US tenant, or any tenant whose
+    /// <c>tblSetting.UsesUrgentRating</c> is off (Australia). Re-rating, split pricing and the speed
+    /// groupings follow this, not the country. Layout, dates and addresses still follow the country
+    /// (<see cref="IsUsTenant"/>, <see cref="IsAuTenant"/>): an AU address is laid out like a NZ one.
+    /// </summary>
+    bool UsesUsRating();
+
     /// <summary>The tenant country's culture, for money and dates shown to people. The container's own culture is invariant.</summary>
     CultureInfo GetCulture();
 
