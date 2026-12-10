@@ -227,7 +227,7 @@ public sealed class PartnerJobLinkService(
     {
         try
         {
-            if (tenantInfo.IsUsTenant())
+            if (tenantInfo.UsesUsRating()) // the rating engine (US and AU), not the country
             {
                 var details = await jobQueries.GetJobDetailsForRatingAsync(jobId);
                 if (!details.IsManuallyRated)

@@ -1527,7 +1527,7 @@ public class JobController(
 
             try
             {
-                var isUsTenant = infoService.IsUsTenant();
+                var isUsTenant = infoService.UsesUsRating(); // the rating engine (US and AU), not the country
                 if (isUsTenant)
                 {
                     var jobDetails = await jobQueryRepository.GetJobDetailsForRatingAsync(parentId.Value);
@@ -2106,7 +2106,7 @@ public class JobController(
                 return Ok();
             }
 
-            var isUsTenant = infoService.IsUsTenant();
+            var isUsTenant = infoService.UsesUsRating(); // the rating engine (US and AU), not the country
             if (isUsTenant)
             {
                 var jobDetails = await jobQueryRepository.GetJobBookingDetailsForRatingAsync(jobId);
