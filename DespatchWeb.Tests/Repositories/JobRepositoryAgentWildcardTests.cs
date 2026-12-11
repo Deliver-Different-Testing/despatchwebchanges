@@ -1,4 +1,5 @@
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
 using DespatchWeb.Repositories;
@@ -74,7 +75,7 @@ public class JobRepositoryAgentWildcardTests : IAsyncDisposable
         await Seed(Job(1, j =>
         {
             j.ProofOfDeliveryEmail = "who@example.test";
-            j.UcjbNotes = "left with neighbour";
+            j.TucNotes.Add(new TucNote { NoteTypeId = (int)NoteType.PickupNotes, NoteText = "left with neighbour" });
             j.UcjbToSpecial = "ring twice";
         }));
 
@@ -84,6 +85,22 @@ public class JobRepositoryAgentWildcardTests : IAsyncDisposable
         Assert.Equal(["JOB-001"], await Search("neighbour", JobWildcardColumns.Notes));
         Assert.Empty(await Search("ring twice", JobWildcardColumns.None));
         Assert.Equal(["JOB-001"], await Search("ring twice", JobWildcardColumns.Notes));
+    }
+
+    [Fact]
+    public async Task UcjbNotes_IsSearchedOnlyWhenTheJobHasNoPickupNoteRow()
+    {
+        await Seed(
+            Job(1, j => j.UcjbNotes = "legacy only"),
+            Job(2, j =>
+            {
+                j.UcjbNotes = "legacy shadowed";
+                j.TucNotes.Add(new TucNote { NoteTypeId = (int)NoteType.PickupNotes, NoteText = "booked note" });
+            }));
+
+        Assert.Equal(["JOB-001"], await Search("legacy only", JobWildcardColumns.Notes));
+        Assert.Empty(await Search("legacy shadowed", JobWildcardColumns.Notes));
+        Assert.Equal(["JOB-002"], await Search("booked note", JobWildcardColumns.Notes));
     }
 
     [Fact]

@@ -36,6 +36,8 @@ export interface DispatchConfirmation {
     /** Agent only, and only when the inbound-agent link will actually be emailed. */
     emailSubject?: string;
     emailNote?: string;
+    /** The dispatcher's edited body template, only when it differs from the tenant's. */
+    emailBody?: string;
     /** Agent only: send the alert again although this agent already has it for this job. */
     resend?: boolean;
     /** Agent only — cascade the assignment onto the job's stop jobs. */

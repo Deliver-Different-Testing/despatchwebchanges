@@ -603,7 +603,7 @@ public class SplitJobServiceTests : IAsyncDisposable
     [Fact]
     public async Task SplitJobAsync_IncludesParentNotesInChildNotes()
     {
-        SeedJob(configure: j => j.UcjbNotes = "Handle with care");
+        SeedJob(configure: j => j.TucNotes.Add(new TucNote { NoteTypeId = (int)NoteType.PickupNotes, NoteText = "Handle with care" }));
         var service = CreateService();
 
         var (pickupId, _) = await service.SplitJobAsync(100, "TestUser", CreateMeetingPointAddress(),

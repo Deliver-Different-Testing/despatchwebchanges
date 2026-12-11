@@ -305,7 +305,7 @@ public class NationwideJobRepository(
     }
 
     public async Task<AgentInboundEmailResult> AddAgentToJobAsync(int agentId, int jobId, bool includeStopJobs = false,
-        string emailSubject = null, string emailNote = null, bool resend = false)
+        string emailSubject = null, string emailNote = null, bool resend = false, string emailBody = null)
     {
         var job = await Context.TucJobs
             .AsTracking()
@@ -406,7 +406,7 @@ public class NationwideJobRepository(
             }
 
             // The check above has no lock; the send re-checks under one, so a double-click still sends once.
-            var status = await SendAgentRequestMessageAsync(agentId, jobId, emailSubject, emailNote, resend);
+            var status = await SendAgentRequestMessageAsync(agentId, jobId, emailSubject, emailNote, resend, emailBody);
             return preview with { Status = status };
         }
         catch (Exception ex)
@@ -579,11 +579,11 @@ public class NationwideJobRepository(
             .FirstOrDefaultAsync();
 
     public async Task<AgentAlertEmail> ComposeAgentAlertAsync(int agentId, int jobId, string emailSubject = null,
-        string emailNote = null)
+        string emailNote = null, string emailBody = null)
     {
         var alertType = await ResolveAgentAlertTypeAsync(jobId);
         var inboundUrl = await inboundAgentLinkService.BuildPreviewLinkAsync(jobId) ?? string.Empty;
-        return await ComposeAgentAlertAsync(agentId, jobId, alertType, inboundUrl, emailSubject, emailNote);
+        return await ComposeAgentAlertAsync(agentId, jobId, alertType, inboundUrl, emailSubject, emailNote, emailBody);
     }
 
     private async Task<AgentAlertType> ResolveAgentAlertTypeAsync(int jobId)
@@ -598,7 +598,7 @@ public class NationwideJobRepository(
     }
 
     private async Task<AgentAlertEmail> ComposeAgentAlertAsync(int agentId, int jobId, AgentAlertType alertType,
-        string inboundUrl, string emailSubject, string emailNote)
+        string inboundUrl, string emailSubject, string emailNote, string emailBody)
     {
         var setting = await Context.AgentAlertSettings.AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync();
         var tokens = await new AgentAlertTokenBuilder(Context, _infoService)
@@ -611,21 +611,23 @@ public class NationwideJobRepository(
             _ => (setting?.DeliverySubject, setting?.DeliveryBody),
         };
         var subject = FirstNonBlank(emailSubject, savedSubject) ?? AgentAlertDefaults.Subject(alertType);
-        var body = FirstNonBlank(savedBody) ?? AgentAlertDefaults.Body(alertType);
+        var savedOrDefaultBody = FirstNonBlank(savedBody) ?? AgentAlertDefaults.Body(alertType);
+        var body = FirstNonBlank(emailBody) ?? savedOrDefaultBody;
 
         return new AgentAlertEmail(
             alertType,
             AgentAlertRenderer.RenderSubject(subject, tokens),
             AgentAlertRenderer.RenderBody(body, tokens, emailNote),
             FirstNonBlank(setting?.ReplyToEmail, Environment.GetEnvironmentVariable("ReplyToEmailAddress"))
-            ?? "support@deliverdifferent.com");
+            ?? "support@deliverdifferent.com",
+            savedOrDefaultBody);
     }
 
     private static string FirstNonBlank(params string[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
     public async Task<AgentInboundEmailStatus> SendAgentRequestMessageAsync(int agentId, int jobId,
-        string emailSubject = null, string emailNote = null, bool resend = false)
+        string emailSubject = null, string emailNote = null, bool resend = false, string emailBody = null)
     {
         var agentEmail = await Context.TucAgents
             .Where(a => a.UcagId == agentId)
@@ -669,8 +671,8 @@ public class NationwideJobRepository(
             // Minted here so the token row commits with the message that carries its link, and the earlier links
             // for this job are revoked only when a new alert is actually going out.
             var link = await inboundAgentLinkService.MintJobLinkAsync(Context, jobId, agentId) ?? string.Empty;
-            var (_, subject, htmlBody, replyToAddress) =
-                await ComposeAgentAlertAsync(agentId, jobId, alertType, link, emailSubject, emailNote);
+            var (_, subject, htmlBody, replyToAddress, _) =
+                await ComposeAgentAlertAsync(agentId, jobId, alertType, link, emailSubject, emailNote, emailBody);
 
             var message = new TucManualMessage
             {
