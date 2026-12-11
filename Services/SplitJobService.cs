@@ -207,7 +207,12 @@ public class SplitJobService(
                 pickupJob.UcjbId = await createJobService.InsertJobRawAsync(context, pickupJob, ct);
                 deliveryJob.UcjbId = await createJobService.InsertJobRawAsync(context, deliveryJob, ct);
 
-                await CreateSplitJobNotesAsync(context, pickupJob.UcjbId, deliveryJob.UcjbId, job.UcjbNotes, ct);
+                var parentNotes = await context.TucNotes
+                    .Where(n => n.JobId == jobId && n.NoteTypeId == (int)NoteType.PickupNotes)
+                    .OrderBy(n => n.NoteId)
+                    .Select(n => n.NoteText)
+                    .FirstOrDefaultAsync(ct);
+                await CreateSplitJobNotesAsync(context, pickupJob.UcjbId, deliveryJob.UcjbId, parentNotes, ct);
 
                 await ConsolidateMarsInformationAsync(context, jobId, userName, ct);
 

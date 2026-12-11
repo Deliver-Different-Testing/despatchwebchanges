@@ -54,7 +54,7 @@ export function useDispatchActions({dispatchJob, isRecurringJob, jobRef, onChang
     //   - Non-recurring tucJob, type=Agent → assignAgentToJob (flight gate + email)
     //   - Non-recurring tucJob, type=NP → assignNpAgentToJob (stamps NpAgentId)
     const dispatchDialogConfirmCourier = useCallback(async (
-        {type, destination, emailSubject, emailNote, includeStopJobs, awb, resend}: DispatchConfirmation,
+        {type, destination, emailSubject, emailNote, emailBody, includeStopJobs, awb, resend}: DispatchConfirmation,
     ) => {
         const j = jobRef.current;
         if (!j) return;
@@ -67,7 +67,7 @@ export function useDispatchActions({dispatchJob, isRecurringJob, jobRef, onChang
             try {
                 const {message, severity} = await executeDispatchConfirmation(
                     {id: j.id, jobNo: j.jobNo, assignedCourierId: j.assignedCourier?.id},
-                    {type, destination, emailSubject, emailNote, includeStopJobs, awb, resend},
+                    {type, destination, emailSubject, emailNote, emailBody, includeStopJobs, awb, resend},
                 );
                 await refreshAndNotify();
                 setDispatchDialog((s) => ({...s, open: false}));

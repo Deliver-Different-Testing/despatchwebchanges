@@ -96,7 +96,7 @@ public sealed class JobChangeRequestService(
             };
         }
 
-        var currentValue = request.CurrentValue ?? SnapshotCurrentValue(field, job);
+        var currentValue = request.CurrentValue ?? SnapshotCurrentValue(field, job, await PickupNoteTextAsync(ctx, job.UcjbId, field, ct));
 
         var sourceUuid = Guid.NewGuid();
         var staffId = CurrentStaffIdOrNull();
@@ -530,7 +530,7 @@ public sealed class JobChangeRequestService(
                 UjcrRequestingPartyType = AgentOrigin,
                 UjcrApprovalPartyType = "OwnerTenant",
                 UjcrFieldName = fieldName,
-                UjcrCurrentValue = SnapshotCurrentValue(field, job),
+                UjcrCurrentValue = SnapshotCurrentValue(field, job, await PickupNoteTextAsync(ctx, job.UcjbId, field, ct)),
                 UjcrRequestedValue = change.RequestedValue,
                 UjcrReason = Truncate(reason, 1000),
                 UjcrStatus = JobChangeRequestStatus.Pending,
@@ -1287,9 +1287,10 @@ public sealed class JobChangeRequestService(
             return;
         }
 
-        var existing = await ctx.TucJobs
-            .Where(j => j.UcjbId == jobId)
-            .Select(j => j.UcjbNotes)
+        var existing = await ctx.TucNotes
+            .Where(n => n.JobId == jobId && n.NoteTypeId == (int)NoteType.PickupNotes)
+            .OrderBy(n => n.NoteId)
+            .Select(n => n.NoteText)
             .FirstOrDefaultAsync(ct);
 
         var entry = $"[{label}] {requestedValue}";
@@ -1395,12 +1396,21 @@ public sealed class JobChangeRequestService(
         _ => JobLifecycleStage.Allocated
     };
 
-    private static string? SnapshotCurrentValue(JobChangeField field, TucJob job) =>
+    private static Task<string?> PickupNoteTextAsync(DespatchContext ctx, int jobId, JobChangeField field, CancellationToken ct) =>
+        field == JobChangeField.Notes
+            ? ctx.TucNotes
+                .Where(n => n.JobId == jobId && n.NoteTypeId == (int)NoteType.PickupNotes)
+                .OrderBy(n => n.NoteId)
+                .Select(n => n.NoteText)
+                .FirstOrDefaultAsync(ct)
+            : Task.FromResult<string?>(null);
+
+    private static string? SnapshotCurrentValue(JobChangeField field, TucJob job, string? pickupNote) =>
         field switch
         {
             JobChangeField.Quantity => job.UcjbQty?.ToString(CultureInfo.InvariantCulture),
             JobChangeField.Speed => job.UcjbSpeed?.ToString(CultureInfo.InvariantCulture),
-            JobChangeField.Notes => job.UcjbNotes,
+            JobChangeField.Notes => pickupNote,
             JobChangeField.PartnerAgreedRate => job.PartnerAgreedRate?.ToString(CultureInfo.InvariantCulture),
 
             JobChangeField.ConNote => job.Connote,

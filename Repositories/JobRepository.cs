@@ -3760,7 +3760,7 @@ public partial class JobRepository(
                     ClientLegalName = cl != null ? cl.UcclLegalName : null,
                     Speed = jt != null ? jt.UcjtName : null,
                     AcceptedSpeed = ajt != null ? ajt.UcjtName : null,
-                    Notes = j.UcjbNotes,
+                    Notes = j.NoteArchives.Where(n => n.NoteTypeId == (int)NoteType.PickupNotes).OrderBy(n => n.NoteId).Select(n => n.NoteText).FirstOrDefault(),
                     Amount = j.UcjbAmount,
                     RefA = j.UcjbClientRefa,
                     RefB = j.UcjbClientRefb,

@@ -2,8 +2,9 @@
  * Agent alert pre-flight + preview (Mantine).
  *
  * Shown before assigning an agent: whether the agent alert will be emailed, and — when it will — the email exactly
- * as it will be sent (the tenant's template from Settings, every field filled for this job), an editable subject and
- * an "Add a note" box whose text goes above the message. The body itself is not editable here (Settings owns it).
+ * as it will be sent (the tenant's template from Settings, every field filled for this job), an editable subject,
+ * an editable message template and an "Add a note" box whose text goes above the message. Edits apply to this send
+ * only; Settings keeps the saved template.
  *
  * Shared by the flight-agent confirmation dialog and the universal dispatch dialog's Agent option. Render it keyed by
  * `${agentId}-${jobId}` so a change of agent/job remounts it.
@@ -24,6 +25,8 @@ export interface AgentEmailState {
     subject: string | undefined;
     /** The dispatcher's plain-text note for this send, shown above the message. */
     note: string;
+    /** The dispatcher's edited body template, only when they changed it; otherwise undefined. */
+    body?: string;
     /** The agent already has this alert for this job and the dispatcher chose to send it again. */
     resend: boolean;
 }
@@ -43,13 +46,15 @@ interface AgentEmailFieldsProps {
 
 export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobId, onChange}) => {
     const [subjectEdit, setSubjectEdit] = useState<string | null>(null);
+    const [bodyEdit, setBodyEdit] = useState<string | null>(null);
     const [note, setNote] = useState('');
     const [sendAgain, setSendAgain] = useState(false);
     const [previewNote] = useDebouncedValue(note.trim(), 400);
+    const [previewBody] = useDebouncedValue(bodyEdit ?? undefined, 400);
 
     const {data} = useQuery({
-        queryKey: ['agentInboundEmailPreview', agentId, jobId, previewNote],
-        queryFn: ({signal}) => getAgentInboundEmailPreview(agentId, jobId, previewNote || undefined, {signal}),
+        queryKey: ['agentInboundEmailPreview', agentId, jobId, previewNote, previewBody],
+        queryFn: ({signal}) => getAgentInboundEmailPreview(agentId, jobId, previewNote || undefined, {signal}, previewBody),
         enabled: agentId > 0 && jobId > 0,
         staleTime: 30_000,
         placeholderData: keepPreviousData,
@@ -62,10 +67,12 @@ export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobI
     // `??` not `||` — clearing the field must stay cleared rather than snap back to the tenant's subject.
     const subject = subjectEdit ?? data?.subject ?? '';
     const editedSubject = subjectEdit === null ? undefined : subjectEdit;
+    const body = bodyEdit ?? data?.template ?? '';
+    const editedBody = bodyEdit === null || bodyEdit.trim() === '' ? undefined : bodyEdit;
 
     useEffect(() => {
-        onChange({willEmail, subject: editedSubject, note, resend});
-    }, [onChange, willEmail, editedSubject, note, resend]);
+        onChange({willEmail, subject: editedSubject, note, body: editedBody, resend});
+    }, [onChange, willEmail, editedSubject, note, editedBody, resend]);
 
     if (!data) return null;
 
@@ -126,6 +133,16 @@ export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobI
                             label="Subject"
                             value={subject}
                             onChange={(e) => setSubjectEdit(e.currentTarget.value)}
+                        />
+                        <Textarea
+                            label="Message template"
+                            description="HTML with [Token] placeholders, filled in for this job. Applies to this send only."
+                            minRows={6}
+                            maxRows={16}
+                            autosize
+                            styles={{input: {fontFamily: 'monospace', fontSize: 12}}}
+                            value={body}
+                            onChange={(e) => setBodyEdit(e.currentTarget.value)}
                         />
                         <Textarea
                             label="Add a note"

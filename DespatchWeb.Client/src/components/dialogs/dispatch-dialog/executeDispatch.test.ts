@@ -84,13 +84,13 @@ describe('executeDispatchConfirmation', () => {
                 includeStopJobs: true,
             });
 
-            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, true, 'Subject', 'Body', false);
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, true, 'Subject', 'Body', false, undefined);
         });
 
         it('forwards Send again', async () => {
             await executeDispatchConfirmation(job, {type: 'Agent', destination: agent, emailSubject: 'S', emailNote: 'B', resend: true});
 
-            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, 'S', 'B', true);
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, 'S', 'B', true, undefined);
         });
 
         it('writes the AWB only after the assignment succeeds, and only when one was entered', async () => {
