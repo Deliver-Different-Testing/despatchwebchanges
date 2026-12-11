@@ -257,6 +257,7 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
                         ? {
                             emailSubject: agentEmail.subject,
                             emailNote: agentEmail.note,
+                            emailBody: agentEmail.body,
                             ...(agentEmail.resend ? {resend: true} : {}),
                         }
                         : {}),

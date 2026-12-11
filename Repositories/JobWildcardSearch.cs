@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace DespatchWeb.Repositories;
@@ -99,7 +100,8 @@ internal static partial class JobWildcardSearch
         // Matched one at a time rather than concatenated: the notes columns are nvarchar(4000)
         // each, and SQL Server types a concatenation of them as nvarchar(4000) too - anything
         // past the first long note would be silently truncated away before the LIKE ran.
-        || EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern)
+        || j.TucNotes.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes && EF.Functions.Like(n.NoteText ?? string.Empty, pattern))
+        || (!j.TucNotes.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes) && EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern))
         || EF.Functions.Like(j.ClientNotes ?? string.Empty, pattern)
         || EF.Functions.Like(j.InternalNotes ?? string.Empty, pattern)
         || EF.Functions.Like(j.ItemNotReadyNotificationNotes ?? string.Empty, pattern)
@@ -195,7 +197,8 @@ internal static partial class JobWildcardSearch
         // Matched one at a time rather than concatenated: the notes columns are nvarchar(4000)
         // each, and SQL Server types a concatenation of them as nvarchar(4000) too - anything
         // past the first long note would be silently truncated away before the LIKE ran.
-        || EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern)
+        || j.NoteArchives.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes && EF.Functions.Like(n.NoteText ?? string.Empty, pattern))
+        || (!j.NoteArchives.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes) && EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern))
         || EF.Functions.Like(j.ClientNotes ?? string.Empty, pattern)
         || EF.Functions.Like(j.InternalNotes ?? string.Empty, pattern)
         || EF.Functions.Like(j.ItemNotReadyNotificationNotes ?? string.Empty, pattern)

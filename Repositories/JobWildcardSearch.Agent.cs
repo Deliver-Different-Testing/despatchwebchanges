@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,7 +110,8 @@ internal static partial class JobWildcardSearch
 
         if (columns.HasFlag(JobWildcardColumns.Notes))
         {
-            parts.Add(j => EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern));
+            parts.Add(j => j.TucNotes.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes && EF.Functions.Like(n.NoteText ?? string.Empty, pattern)));
+            parts.Add(j => (!j.TucNotes.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes) && EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern)));
             parts.Add(j => EF.Functions.Like(j.ClientNotes ?? string.Empty, pattern));
             parts.Add(j => EF.Functions.Like(j.InternalNotes ?? string.Empty, pattern));
             parts.Add(j => EF.Functions.Like(j.ItemNotReadyNotificationNotes ?? string.Empty, pattern));
@@ -217,7 +219,8 @@ internal static partial class JobWildcardSearch
 
         if (columns.HasFlag(JobWildcardColumns.Notes))
         {
-            parts.Add(j => EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern));
+            parts.Add(j => j.NoteArchives.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes && EF.Functions.Like(n.NoteText ?? string.Empty, pattern)));
+            parts.Add(j => (!j.NoteArchives.Any(n => n.NoteTypeId == (int)NoteType.PickupNotes) && EF.Functions.Like(j.UcjbNotes ?? string.Empty, pattern)));
             parts.Add(j => EF.Functions.Like(j.ClientNotes ?? string.Empty, pattern));
             parts.Add(j => EF.Functions.Like(j.InternalNotes ?? string.Empty, pattern));
             parts.Add(j => EF.Functions.Like(j.ItemNotReadyNotificationNotes ?? string.Empty, pattern));

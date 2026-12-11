@@ -3,6 +3,7 @@ using System.Globalization;
 using DeliverDifferent.AgentAlerts.Rendering;
 using DespatchWeb.Constants;
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,6 +54,20 @@ public sealed class AgentAlertTokenBuilder(DespatchContext context, ITenantInfoS
         var last = linehaul.OrderByDescending(n => n.UcnwEta).ThenByDescending(n => n.UcnwLegNumber).FirstOrDefault();
         var flight = alertType == AgentAlertType.Delivery ? last : first;
 
+        // Booking notes live in tucNote by type; ucjbNotes also carries the rating proc's internal price breakdown.
+        var noteJobIds = new[] { leg.UcjbId, familyId };
+        var noteRows = await context.TucNotes.AsNoTracking()
+            .Where(n => n.JobId != null && noteJobIds.Contains(n.JobId.Value)
+                        && (n.NoteTypeId == (int)NoteType.PickupNotes || n.NoteTypeId == (int)NoteType.DeliveryNotes))
+            .OrderBy(n => n.NoteId)
+            .Select(n => new { n.NoteTypeId, n.NoteText })
+            .ToListAsync(ct);
+        string? NotesOf(params NoteType[] types) => Blank(string.Join(InstructionSeparator,
+            noteRows.Where(n => types.Contains((NoteType)n.NoteTypeId))
+                .Select(n => n.NoteText?.Trim()).Where(t => !string.IsNullOrEmpty(t)).Distinct()));
+        var pickupNotes = NotesOf(NoteType.PickupNotes);
+        var deliveryNotes = NotesOf(NoteType.DeliveryNotes);
+
         var culture = tenantInfo.GetCulture();
         var us = tenantInfo.IsUsTenant();
 
@@ -73,7 +88,12 @@ public sealed class AgentAlertTokenBuilder(DespatchContext context, ITenantInfoS
             ["Dimensions"] = Dimensions(items, us ? "in" : "cm", culture),
             ["ConNote"] = Blank(leg.Connote) ?? parent?.Connote,
             ["SpecialInstructions"] = string.Join(InstructionSeparator,
-                new[] { leg.UcjbNotes, leg.UcjbToSpecial }.Select(n => n?.Trim()).Where(n => !string.IsNullOrEmpty(n))),
+                (alertType switch
+                {
+                    AgentAlertType.Pickup => new[] { pickupNotes, leg.UcjbToSpecial },
+                    AgentAlertType.Delivery => new[] { deliveryNotes, leg.UcjbToSpecial },
+                    _ => new[] { pickupNotes, deliveryNotes, leg.UcjbToSpecial },
+                }).Select(n => n?.Trim()).Where(n => !string.IsNullOrEmpty(n))),
 
             ["PickupCompany"] = leg.PickupAddressLine1,
             ["PickupStreetNumber"] = leg.PickupAddressLine3,
@@ -83,7 +103,7 @@ public sealed class AgentAlertTokenBuilder(DespatchContext context, ITenantInfoS
             ["PickupZip"] = leg.PickupAddressLine7,
             ["PickupContactName"] = leg.PickupFromContact,
             ["PickupContactPhone"] = leg.PickupFromPhone,
-            ["PickupNotes"] = leg.UcjbNotes,
+            ["PickupNotes"] = pickupNotes,
 
             ["DeliveryCompany"] = leg.DeliveryAddressLine1,
             ["DeliveryStreetNumber"] = leg.DeliveryAddressLine3,
@@ -93,7 +113,7 @@ public sealed class AgentAlertTokenBuilder(DespatchContext context, ITenantInfoS
             ["DeliveryZip"] = leg.DeliveryAddressLine7,
             ["DeliveryContactName"] = leg.DeliverToContact,
             ["DeliveryContactPhone"] = leg.DeliverToPhone,
-            ["DeliveryNotes"] = leg.UcjbToSpecial,
+            ["DeliveryNotes"] = deliveryNotes ?? leg.UcjbToSpecial,
             ["DeliverByTime"] = tenantInfo.FormatDateForTenant(leg.DeliverByTime),
 
             ["Airline"] = flight?.UcnwAirlineName,

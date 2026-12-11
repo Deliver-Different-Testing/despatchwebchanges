@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Extensions;
 using DespatchWeb.Models;
 
@@ -68,7 +69,7 @@ public static partial class JobMappings
             Speed = j.UcjbSpeedNavigation != null ? j.UcjbSpeedNavigation.UcjtName : null,
             NotifiedSpeed = j.NotifiedJobType != null ? j.NotifiedJobType.UcjtName
                 : j.UcjbSpeedNavigation != null ? j.UcjbSpeedNavigation.UcjtName : null,
-            Notes = j.UcjbNotes
+            Notes = j.TucNotes.Where(n => n.NoteTypeId == (int)NoteType.PickupNotes).OrderBy(n => n.NoteId).Select(n => n.NoteText).FirstOrDefault()
         };
 
     /// <summary>
@@ -132,6 +133,6 @@ public static partial class JobMappings
             Speed = j.SpeedNavigation != null ? j.SpeedNavigation.UcjtName : null,
             NotifiedSpeed = j.NotifiedJobType != null ? j.NotifiedJobType.UcjtName
                 : j.SpeedNavigation != null ? j.SpeedNavigation.UcjtName : null,
-            Notes = j.UcjbNotes
+            Notes = j.NoteArchives.Where(n => n.NoteTypeId == (int)NoteType.PickupNotes).OrderBy(n => n.NoteId).Select(n => n.NoteText).FirstOrDefault()
         };
 }
