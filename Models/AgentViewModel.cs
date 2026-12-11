@@ -9,4 +9,5 @@ public class AgentViewModel
     public string AgentNotes { get; init; }
     public string AgentPhone { get; init; }
     public string AgentEmail { get; init; }
+    public AgentComplianceBadge Badge { get; init; }
 }

@@ -19,6 +19,22 @@
    "T4TemplatePath": null,
    "Tables": [
       {
+         "Name": "[dbo].[DocumentTypes]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[TenantSettings]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tucAgentDocument]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tucAgentRequirementConfirmation]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[AccessorialChargeGroupMembers]",
          "ObjectType": 0
       },

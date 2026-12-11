@@ -6,6 +6,7 @@ import {Icon} from '../icon/Icon';
 import {SortableTh} from '../data-table';
 
 import {NoData} from '../no-data/NoData';
+import {ComplianceBadge} from '../compliance-badge/ComplianceBadge';
 import {type FlightAgentDataTableProps} from './types';
 
 import {openAgentInfoDialog} from '../../dialogs/agent-info-dialog';
@@ -145,9 +146,12 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
                         {sortedAgents.map((agent) => (
                             <Table.Tr key={agent.agentId}>
                                 <Table.Td>
-                                    <Text fz={11} fw={500}>
-                                        {agent.agentName}
-                                    </Text>
+                                    <Stack gap={2} align="flex-start">
+                                        <Text fz={11} fw={500}>
+                                            {agent.agentName}
+                                        </Text>
+                                        {agent.badge && <ComplianceBadge badge={agent.badge}/>}
+                                    </Stack>
                                 </Table.Td>
                                 <Table.Td>
                                     <Text fz={11} fw={600}>

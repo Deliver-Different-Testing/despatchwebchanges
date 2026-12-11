@@ -44,7 +44,8 @@ public class InboundAgentLinkServiceTests : IAsyncDisposable
         new(_db.CreateFactoryMock(), _tenantInfo, _clock);
 
     private NationwideJobRepository Repository() => new(SqliteTestDatabase.CreateFactoryMock(_context), _tenantInfo,
-        _clock, Substitute.For<IClearListEnvelopeService>(), Service());
+        _clock, Substitute.For<IClearListEnvelopeService>(), Service(),
+        Substitute.For<IAgentComplianceBadgeService>());
 
     private static TblSetting Settings(string? inboundUrl)
     {

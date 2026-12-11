@@ -22,7 +22,8 @@ public class NationwideJobRepository(
     ITenantInfoService infoService,
     ITenantClock clock,
     IClearListEnvelopeService clearListEnvelopeService,
-    IInboundAgentLinkService inboundAgentLinkService)
+    IInboundAgentLinkService inboundAgentLinkService,
+    IAgentComplianceBadgeService agentComplianceBadgeService)
     : BaseJobRepository(contextFactory, infoService, clock, clearListEnvelopeService), INationwideJobRepository
 {
     private readonly ITenantClock _clock = clock;
@@ -297,7 +298,8 @@ public class NationwideJobRepository(
         Log.Information("Found {AgentCount} eligible agents for job {JobId}",
             agents?.Count ?? 0, jobId);
 
-        var results = await ProcessAgentsInParallelAsync(job, agents);
+        var badges = await GetAgentBadgesAsync(agents);
+        var results = await ProcessAgentsInParallelAsync(job, agents, badges);
         Log.Information("Processed {ResultCount} agents with rates for job {JobId}",
             results?.Count ?? 0, jobId);
 
@@ -1755,8 +1757,21 @@ public class NationwideJobRepository(
             })
             .ToListAsync();
 
+    private async Task<IReadOnlyDictionary<int, AgentComplianceBadge>> GetAgentBadgesAsync(IReadOnlyList<AgentDto> agents)
+    {
+        try
+        {
+            return await agentComplianceBadgeService.GetBadgesAsync([.. agents.Select(a => a.AgentId)]);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Agent compliance badges unavailable; showing the agent picker without them");
+            return new Dictionary<int, AgentComplianceBadge>();
+        }
+    }
+
     private async Task<IReadOnlyList<AgentViewModel>> ProcessAgentsInParallelAsync(NationwideJobDetail nationwideJob,
-        IReadOnlyList<AgentDto> agents)
+        IReadOnlyList<AgentDto> agents, IReadOnlyDictionary<int, AgentComplianceBadge> badges)
     {
         const int batchSize = 100;
         var agentResults = new ConcurrentBag<AgentViewModel>();
@@ -1777,7 +1792,8 @@ public class NationwideJobRepository(
                         AgentName = agent.AgentName,
                         AgentRanking = agent.AgentRanking,
                         AgentRate = agentRate ?? 0,
-                        AgentNotes = agent.AgentNotes
+                        AgentNotes = agent.AgentNotes,
+                        Badge = badges.GetValueOrDefault(agent.AgentId)
                     };
 
                     agentResults.Add(viewModel);

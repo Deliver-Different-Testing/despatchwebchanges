@@ -9,6 +9,7 @@ import type {
     FlightSegment as FlightSegmentModel,
     FlightViewModel,
 } from '../../../types/nationwideJobs';
+import type {AgentComplianceBadge} from '../../../types/agent';
 
 /** Times and zones the table formats once and hangs off the row. */
 interface FormattedFlightTimes {
@@ -33,6 +34,7 @@ export interface AgentOption {
     agentNotes: string;
     agentPhone?: string;
     agentEmail?: string;
+    badge?: AgentComplianceBadge | null;
 }
 
 export interface AirlineSuggestion {
