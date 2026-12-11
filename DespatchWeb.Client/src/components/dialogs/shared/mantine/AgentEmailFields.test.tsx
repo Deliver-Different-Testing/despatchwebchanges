@@ -51,7 +51,7 @@ describe('AgentEmailFields', () => {
         const frame = screen.getByTitle('Agent email preview');
         expect(frame).toHaveAttribute('srcdoc', HTML);
         expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
-        expect(mockPreview).toHaveBeenCalledWith(1, 100, undefined, expect.anything());
+        expect(mockPreview).toHaveBeenCalledWith(1, 100, undefined, expect.anything(), undefined);
     });
 
     it('leaves the subject to the server until the dispatcher edits it', async () => {
@@ -90,7 +90,7 @@ describe('AgentEmailFields', () => {
             expect(lastReport(onChange)).toEqual(expect.objectContaining({willEmail: true, note: 'Gate code 4411'})),
         );
         await waitFor(() =>
-            expect(mockPreview).toHaveBeenCalledWith(1, 100, 'Gate code 4411', expect.anything()),
+            expect(mockPreview).toHaveBeenCalledWith(1, 100, 'Gate code 4411', expect.anything(), undefined),
         );
     });
 

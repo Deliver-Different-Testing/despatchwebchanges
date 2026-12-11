@@ -1852,7 +1852,6 @@ public class JobChangeRequestServiceTests : IAsyncDisposable
             UcjbStatus = status,
             UcjbClientId = clientId,
             UcjbQty = initialQty,
-            UcjbNotes = initialNotes,
             PartnerJobGuid = unsetPartnerJobGuid ? null : Guid.NewGuid(),
             PartnerPairingId = partnerPairingId,
             PartnerAgreedRate = initialAgreedRate,
@@ -1861,6 +1860,11 @@ public class JobChangeRequestServiceTests : IAsyncDisposable
             DeliveryAddressLine1 = deliveryLine1,
             DeliveryAddressLine2 = deliveryLine2
         });
+        if (initialNotes is not null)
+        {
+            ctx.TucNotes.Add(new TucNote { JobId = 1, NoteTypeId = (int)NoteType.PickupNotes, NoteText = initialNotes });
+        }
+
         await ctx.SaveChangesAsync();
     }
 

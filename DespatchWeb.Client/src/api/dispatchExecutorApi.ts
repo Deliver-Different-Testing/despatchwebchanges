@@ -121,6 +121,8 @@ export interface AgentInboundEmailResult {
     subject?: string | null;
     /** The email HTML as it will be sent, note included (preview endpoint only). */
     html?: string | null;
+    /** The body template (tokens such as [JobNumber] unfilled) the email is rendered from, for editing. */
+    template?: string | null;
 }
 
 /**
@@ -137,10 +139,11 @@ export async function assignAgentToJob(
     emailSubject?: string,
     emailNote?: string,
     resend = false,
+    emailBody?: string,
 ): Promise<AgentInboundEmailResult> {
     return apiClient.post<AgentInboundEmailResult>(
         'nationwideJob/AssignAgentToJob',
-        {jobId, agentId, includeStopJobs, emailSubject, emailNote, resend},
+        {jobId, agentId, includeStopJobs, emailSubject, emailNote, resend, emailBody},
     );
 }
 
@@ -205,10 +208,11 @@ export async function getAgentInboundEmailPreview(
     jobId: number,
     note?: string,
     options?: RequestOptions,
+    body?: string,
 ): Promise<AgentInboundEmailResult> {
     return apiClient.get<AgentInboundEmailResult>(
         'nationwideJob/GetAgentInboundEmailPreview',
-        note ? {agentId, jobId, note} : {agentId, jobId},
+        {agentId, jobId, ...(note ? {note} : {}), ...(body ? {body} : {})},
         options,
     );
 }

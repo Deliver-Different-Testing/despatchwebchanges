@@ -1,4 +1,5 @@
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models.RequestModels;
 using DespatchWeb.Repositories;
@@ -105,7 +106,7 @@ public class JobRepositoryClientJobsReportTests : IAsyncDisposable
             UcjbLocked = 1,
             UcjbMonth = 3,
             UcjbYear = 2024,
-            UcjbNotes = "Fragile",
+            NoteArchives = { new TucNoteArchive { NoteTypeId = (int)NoteType.PickupNotes, NoteText = "Fragile" } },
             UcjbPodname = "John",
             RawBaseAmount = 20m,
             FuelSurchargeAmount = 2.5m

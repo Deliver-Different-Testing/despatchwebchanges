@@ -97,6 +97,7 @@ export interface FlightAgentDialogResult {
     packageDeliveryNotes?: string;
     emailSubject?: string;
     emailNote?: string;
+    emailBody?: string;
 }
 
 // Component props

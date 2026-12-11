@@ -2,6 +2,7 @@ using System.Globalization;
 using DeliverDifferent.AgentAlerts.Rendering;
 using DespatchWeb.Constants;
 using DespatchWeb.EntityClasses;
+using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Services;
 using NSubstitute;
@@ -76,8 +77,11 @@ public class AgentAlertTokenBuilderTests : IAsyncDisposable
             DeliveryAddressLine1 = "Forward Air BNA", DeliveryAddressLine3 = "1", DeliveryAddressLine4 = "Terminal Rd",
             DeliveryAddressLine5 = "Nashville", DeliveryAddressLine6 = "Tennessee", DeliveryAddressLine7 = "37217",
             DeliverToContact = "Dock", DeliverToPhone = "615-555-0199",
-            UcjbQty = 5, UcjbWeight = 410, UcjbNotes = "Dock 4, ask for Sam", UcjbToSpecial = "Liftgate"
+            UcjbQty = 5, UcjbWeight = 410, UcjbNotes = "Breakdown: Agent - 28.71 (1.00KMs), Flight - 131.49 Delivery Notes: Dock 4", UcjbToSpecial = "Liftgate"
         });
+        _context.TucNotes.AddRange(
+            new TucNote { NoteId = 1, NoteTypeId = (int)NoteType.PickupNotes, JobId = ParentId, NoteText = "Dock 4, ask for Sam" },
+            new TucNote { NoteId = 2, NoteTypeId = (int)NoteType.DeliveryNotes, JobId = ParentId, NoteText = "Liftgate at rear" });
         _context.TucJobItems.AddRange(
             new TucJobItem { JobId = LegId, ItemId = 1, Items = 3, Weight = 100, Length = 20, Height = 16, Depth = 12, Notes = "Medical supplies" },
             new TucJobItem { JobId = LegId, ItemId = 2, Items = 2, Weight = 110, Notes = "Medical supplies" },
@@ -140,7 +144,7 @@ public class AgentAlertTokenBuilderTests : IAsyncDisposable
         Assert.Equal("Dana Lee", t["PickupContactName"]);
         Assert.Equal("615-555-0110", t["PickupContactPhone"]);
         Assert.Equal("Dock 4, ask for Sam", t["PickupNotes"]);
-        Assert.Equal("Liftgate", t["DeliveryNotes"]);
+        Assert.Equal("Liftgate at rear", t["DeliveryNotes"]);
     }
 
     [Fact]
@@ -177,6 +181,7 @@ public class AgentAlertTokenBuilderTests : IAsyncDisposable
         Assert.Equal("Medical supplies, Pallet", t["Description"]);
         Assert.Equal("3 @ 20 x 16 x 12 in, 1 @ 40 x 40 x 40 in", t["Dimensions"]);
         Assert.Equal("Dock 4, ask for Sam · Liftgate", t["SpecialInstructions"]);
+        Assert.DoesNotContain("Breakdown", t["SpecialInstructions"]);
     }
 
     [Fact]

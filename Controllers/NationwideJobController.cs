@@ -508,7 +508,7 @@ public class NationwideJobController(
 
             var result = await repository.AddAgentToJobAsync(jobRequestModel.AgentId.Value,
                 jobRequestModel.JobId.Value, jobRequestModel.IncludeStopJobs ?? false,
-                jobRequestModel.EmailSubject, jobRequestModel.EmailNote, jobRequestModel.Resend);
+                jobRequestModel.EmailSubject, jobRequestModel.EmailNote, jobRequestModel.Resend, jobRequestModel.EmailBody);
 
             return Ok(new
             {
@@ -891,13 +891,13 @@ public class NationwideJobController(
         }
     }
 
-    public async Task<IActionResult> GetAgentInboundEmailPreview(int agentId, int jobId, string note = null)
+    public async Task<IActionResult> GetAgentInboundEmailPreview(int agentId, int jobId, string note = null, string body = null)
     {
         try
         {
             var preview = await repository.GetAgentInboundEmailPreviewAsync(agentId, jobId);
             var email = preview.Status is AgentInboundEmailStatus.Queued or AgentInboundEmailStatus.AlreadySent
-                ? await repository.ComposeAgentAlertAsync(agentId, jobId, emailNote: note)
+                ? await repository.ComposeAgentAlertAsync(agentId, jobId, emailNote: note, emailBody: body)
                 : null;
             return Json(new
             {
@@ -906,7 +906,8 @@ public class NationwideJobController(
                 willEmail = preview.WillEmail,
                 alertType = preview.AlertType?.ToString(),
                 subject = email?.Subject,
-                html = email?.HtmlBody
+                html = email?.HtmlBody,
+                template = email?.Template
             });
         }
         catch (Exception e)

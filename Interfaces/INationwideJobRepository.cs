@@ -23,7 +23,7 @@ public interface INationwideJobRepository
 
     /// <param name="resend">Send the agent alert even if this agent already has it for this job.</param>
     Task<AgentInboundEmailResult> AddAgentToJobAsync(int agentId, int jobId, bool includeStopJobs = false,
-        string? emailSubject = null, string? emailNote = null, bool resend = false);
+        string? emailSubject = null, string? emailNote = null, bool resend = false, string? emailBody = null);
 
     /// <summary>
     /// Hands <paramref name="jobId"/> to a network partner by stamping
@@ -51,10 +51,10 @@ public interface INationwideJobRepository
     /// <summary>
     /// The agent alert for this leg as it would be sent: the tenant's template for the leg's alert type (or the
     /// built-in default), every token filled, <paramref name="emailNote"/> shown above the message.
-    /// <paramref name="emailSubject"/> replaces the subject when not blank.
+    /// <paramref name="emailSubject"/> replaces the subject and <paramref name="emailBody"/> the body template when not blank.
     /// </summary>
     Task<AgentAlertEmail> ComposeAgentAlertAsync(int agentId, int jobId, string? emailSubject = null,
-        string? emailNote = null);
+        string? emailNote = null, string? emailBody = null);
 
     Task<IReadOnlyList<AirlineSuggestion>> GetActiveAirlineOptionsAsync();
     /// <summary>
@@ -62,7 +62,7 @@ public interface INationwideJobRepository
     /// nothing when this agent already has this alert for this job (<see cref="AgentInboundEmailStatus.AlreadySent"/>).
     /// </summary>
     Task<AgentInboundEmailStatus> SendAgentRequestMessageAsync(int agentId, int jobId, string? emailSubject = null,
-        string? emailNote = null, bool resend = false);
+        string? emailNote = null, bool resend = false, string? emailBody = null);
     Task<IReadOnlyList<AirportSuggestion>> GetNearbyAirportsAsync(int jobId, bool usePickup = true);
     Task RestoreNationwideJobAsync(int jobId);
     Task<IReadOnlyList<Suggestion>> GetAllAgentOptionsBySearchAsync(string searchTerm, bool? isNetworkPartner = null);

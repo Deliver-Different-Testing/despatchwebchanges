@@ -486,6 +486,7 @@ export const FlightAgentConfirmationDialog: React.FC<FlightAgentConfirmationDial
             packageDeliveryNotes: deliveryNotes || undefined,
             emailSubject: sendsAgentEmail ? agentEmail.subject : undefined,
             emailNote: sendsAgentEmail ? agentEmail.note : undefined,
+            emailBody: sendsAgentEmail ? agentEmail.body : undefined,
         };
         onConfirm(result);
     };
