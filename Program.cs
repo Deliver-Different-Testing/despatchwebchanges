@@ -150,6 +150,7 @@ builder.Services.AddStackExchangeRedisCache(redisCacheConfig =>
     redisCacheConfig.ConfigurationOptions = redisConfigurationOptions;
 });
 
+builder.Services.Configure<CspOptions>(builder.Configuration.GetSection(CspOptions.Section));
 builder.Services.AddAppAuthentication(domain, AuthServiceCollectionExtensions.AgentAccessOptionsFrom(builder.Configuration),
     VoiceAgentAssignOptions.Resolve());
 
@@ -198,6 +199,7 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 app.MapStaticAssets().AllowAnonymous();
+app.MapCspReportEndpoint();
 app.MapSpaFallback(distDir);
 
 if (string.IsNullOrEmpty(builder.Configuration["S3BucketMars"]))
