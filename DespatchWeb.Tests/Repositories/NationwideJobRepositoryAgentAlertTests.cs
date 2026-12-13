@@ -44,7 +44,7 @@ public class NationwideJobRepositoryAgentAlertTests : IAsyncDisposable
     }
 
     private NationwideJobRepository Repository() => new(_contextFactoryMock, _tenantInfo, new FakeTenantClock(TestDates.Now),
-        Substitute.For<IClearListEnvelopeService>(), _linkService);
+        Substitute.For<IClearListEnvelopeService>(), _linkService, Substitute.For<IAgentComplianceBadgeService>());
 
     private async Task SeedAsync(string jobNumber = "KT2103CRTDEL")
     {

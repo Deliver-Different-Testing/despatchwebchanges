@@ -636,6 +636,30 @@ describe('FlightAgentDataTable', () => {
                 expect(props.onSendQuoteRequest).toHaveBeenCalledWith(mockAgent);
             });
 
+            it('shows the compliance badge with its words and as-at date, and no badge when absent', () => {
+                const badged: AgentOption = {
+                    ...mockAgent,
+                    badge: {
+                        key: 'expired',
+                        label: 'TSA: expired',
+                        tone: 'red',
+                        detail: 'Source says "Active", as at 10 Dec 2026, expires 2026-12-01',
+                    },
+                };
+                renderWithTheme(
+                    <FlightAgentDataTable
+                        {...createMockProps({
+                            ...agentListProps,
+                            agentOptions: [badged, {...mockAgent, agentId: 2, agentName: 'Plain Agent'}],
+                        })}
+                    />
+                );
+
+                expect(screen.getByText('TSA: expired')).toBeInTheDocument();
+                expect(screen.getByText('as at 10 Dec 2026')).toBeInTheDocument();
+                expect(screen.getAllByText(/^TSA:/)).toHaveLength(1);
+            });
+
             it('opens agent info dialog when clicking info button', () => {
                 const mockOpen = openAgentInfoDialog as Mock;
                 mockOpen.mockClear();

@@ -356,7 +356,8 @@ public class NetworkPartnerWriteScopeTests : IAsyncDisposable
 
         await using var context = _db.CreateContextFor(NpScope());
         var repository = new NationwideJobRepository(SqliteTestDatabase.CreateFactoryMock(context), _infoService,
-            _clock, Substitute.For<IClearListEnvelopeService>(), Substitute.For<IInboundAgentLinkService>());
+            _clock, Substitute.For<IClearListEnvelopeService>(), Substitute.For<IInboundAgentLinkService>(),
+            Substitute.For<IAgentComplianceBadgeService>());
 
         await Assert.ThrowsAsync<JobNotFoundException>(() =>
             repository.UpdateRecoveryAgentAsync(new UpdateAgentRecoveryRequest

@@ -171,7 +171,15 @@ public partial class DespatchContext : DbContext
 
     public virtual DbSet<TimeZone> TimeZones { get; set; }
 
+    public virtual DbSet<DocumentType> DocumentTypes { get; set; }
+
+    public virtual DbSet<TenantSetting> TenantSettings { get; set; }
+
     public virtual DbSet<TucAgent> TucAgents { get; set; }
+
+    public virtual DbSet<TucAgentDocument> TucAgentDocuments { get; set; }
+
+    public virtual DbSet<TucAgentRequirementConfirmation> TucAgentRequirementConfirmations { get; set; }
 
     public virtual DbSet<TucAgentRanking> TucAgentRankings { get; set; }
 
@@ -4210,6 +4218,126 @@ public partial class DespatchContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50);
             entity.Property(e => e.WindowsTimeZoneId).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<DocumentType>(entity =>
+        {
+            entity.HasIndex(e => e.Category, "IX_DocumentTypes_Category");
+
+            entity.HasIndex(e => e.IsActive, "IX_DocumentTypes_IsActive");
+
+            entity.HasIndex(e => e.Purpose, "IX_DocumentTypes_Purpose");
+
+            entity.Property(e => e.AppliesTo)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Both");
+            entity.Property(e => e.Category)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasDefaultValue("Other");
+            entity.Property(e => e.ContentUrl).HasMaxLength(500);
+            entity.Property(e => e.CreatedDate).HasDefaultValueSql("(getutcdate())");
+            entity.Property(e => e.ExpiryUrgentDays).HasDefaultValue(7, "DF_DocumentTypes_ExpiryUrgentDays");
+            entity.Property(e => e.ExpiryWarningDays).HasDefaultValue(30);
+            entity.Property(e => e.Instructions).HasMaxLength(1000);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(200);
+            entity.Property(e => e.Purpose)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Compliance");
+            entity.Property(e => e.TemplateFileName).HasMaxLength(255);
+            entity.Property(e => e.TemplateMimeType).HasMaxLength(100);
+            entity.Property(e => e.TemplateS3key)
+                .HasMaxLength(500)
+                .HasColumnName("TemplateS3Key");
+        });
+
+        modelBuilder.Entity<TenantSetting>(entity =>
+        {
+            entity.HasKey(e => e.SettingKey).HasName("PK__TenantSe__01E719AC183EA611");
+
+            entity.Property(e => e.SettingKey).HasMaxLength(100);
+            entity.Property(e => e.SettingValue)
+                .IsRequired()
+                .HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<TucAgentDocument>(entity =>
+        {
+            entity.HasKey(e => e.UcadId);
+
+            entity.ToTable("tucAgentDocument");
+
+            entity.HasIndex(e => e.AgentId, "IX_tucAgentDocument_AgentId");
+
+            entity.HasIndex(e => e.DocumentTypeId, "IX_tucAgentDocument_DocumentTypeId");
+
+            entity.Property(e => e.AiModel).HasMaxLength(64);
+            entity.Property(e => e.AiRationale).HasMaxLength(2000);
+            entity.Property(e => e.AiSuggestedDecision).HasMaxLength(20);
+            entity.Property(e => e.AiSuggestedExpiry).HasColumnType("date");
+            entity.Property(e => e.ContentType)
+                .IsRequired()
+                .HasMaxLength(100);
+            entity.Property(e => e.CreatedDate).HasDefaultValueSql("(sysutcdatetime())", "DF_tucAgentDocument_CreatedDate");
+            entity.Property(e => e.ExpiryDate).HasColumnType("date");
+            entity.Property(e => e.FileName)
+                .IsRequired()
+                .HasMaxLength(255);
+            entity.Property(e => e.IsActive).HasDefaultValue(true, "DF_tucAgentDocument_IsActive");
+            entity.Property(e => e.RejectReason).HasMaxLength(500);
+            entity.Property(e => e.S3key)
+                .IsRequired()
+                .HasMaxLength(500)
+                .HasColumnName("S3Key");
+            entity.Property(e => e.UploadedBy)
+                .IsRequired()
+                .HasMaxLength(100);
+            entity.Property(e => e.UploadedDate).HasDefaultValueSql("(sysutcdatetime())", "DF_tucAgentDocument_UploadedDate");
+            entity.Property(e => e.VerifiedBy).HasMaxLength(100);
+            entity.Property(e => e.VerifyStatus)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Pending", "DF_tucAgentDocument_VerifyStatus");
+
+
+            entity.HasOne(d => d.DocumentType).WithMany(p => p.TucAgentDocuments)
+                .HasForeignKey(d => d.DocumentTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_tucAgentDocument_DocumentType");
+        });
+
+        modelBuilder.Entity<TucAgentRequirementConfirmation>(entity =>
+        {
+            entity.ToTable("tucAgentRequirementConfirmation");
+
+            entity.HasIndex(e => new { e.DocumentTypeId, e.AgentId }, "IX_tucAgentRequirementConfirmation_DocumentType");
+
+            entity.HasIndex(e => new { e.AgentId, e.DocumentTypeId }, "UX_tucAgentRequirementConfirmation_Active")
+                .IsUnique()
+                .HasFilter("([IsActive]=(1))");
+
+            entity.Property(e => e.AsAtUtc).HasPrecision(0);
+            entity.Property(e => e.CreatedUtc)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())", "DF_tucAgentRequirementConfirmation_CreatedUtc");
+            entity.Property(e => e.ExpiryDate).HasColumnType("date");
+            entity.Property(e => e.IsActive).HasDefaultValue(true, "DF_tucAgentRequirementConfirmation_IsActive");
+            entity.Property(e => e.Source)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.StatusText).HasMaxLength(200);
+
+
+            entity.HasOne(d => d.DocumentType).WithMany(p => p.TucAgentRequirementConfirmations)
+                .HasForeignKey(d => d.DocumentTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_tucAgentRequirementConfirmation_DocumentType");
         });
 
         modelBuilder.Entity<TucAgent>(entity =>
