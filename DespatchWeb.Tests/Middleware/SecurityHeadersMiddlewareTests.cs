@@ -154,4 +154,20 @@ public class SecurityHeadersMiddlewareTests
     [InlineData("[1,2]")]
     public void Summary_MalformedInput_YieldsNothing(string json) =>
         Assert.Empty(CspViolationSummary.Parse(json));
+
+    [Fact]
+    public void EnforceNonce_DefaultsOff()
+    {
+        Assert.False(new CspOptions().EnforceNonce);
+    }
+
+    [Fact]
+    public void ShippedAppSettings_DeclareEnforcementOff()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "appsettings.json"));
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+
+        var flag = doc.RootElement.GetProperty("Security").GetProperty("Csp").GetProperty("EnforceNonce");
+        Assert.Equal(System.Text.Json.JsonValueKind.False, flag.ValueKind);
+    }
 }
