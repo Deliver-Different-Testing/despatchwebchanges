@@ -1255,6 +1255,77 @@ public class CourierRepositoryTests : IAsyncDisposable
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
+    private async Task SeedClearListDebugCourierAsync()
+    {
+        await SetupBasicClearListData();
+        await using var context = CreateContext();
+
+        context.ZipPolygons.Add(new ZipPolygon { ZipPolygonId = 5, Zip = "2088", Wkt = "POINT (151.24 -33.83)" });
+        context.TblCourierGps.Add(new TblCourierGp
+        {
+            CourierGpsid = 1,
+            CourierId = 1,
+            PolygonId = null,
+            ZipPolygonId = 5,
+            Latitude = -33.80251846m,
+            Longitude = 151.25614339m,
+            Created = new DateTime(2024, 1, 15, 9, 58, 0),
+            RawData = "test"
+        });
+        context.TblClearListAreaPolygons.Add(new TblClearListAreaPolygon
+        {
+            ClearListAreaPolygonId = 1,
+            ClearListAreaId = 1,
+            ZipPolygonId = 5,
+            Created = TestDates.Now,
+            CreatedBy = "Test",
+            LastModified = TestDates.Now,
+            LastModifiedBy = "Test"
+        });
+        context.TucCouriers.Add(new TucCourier
+        {
+            UccrId = 1,
+            Code = "C001",
+            UccrName = "Driver1",
+            UccrSurname = "Test",
+            Active = true,
+            CourierGpsid = 1,
+            UccrChannelId = 1,
+            Created = TestDates.Now,
+            CreatedBy = "Test",
+            LastModified = TestDates.Now,
+            LastModifiedBy = "Test"
+        });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task GetClearListDebugAsync_AuTenant_ReportsTheGpsPostcodeAndItsAreas()
+    {
+        _tenantInfoServiceMock.IsAuTenant().Returns(true);
+        await SeedClearListDebugCourierAsync();
+
+        var result = await CreateRepository().GetClearListDebugAsync(1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, result.GpsPolygonId);
+        Assert.Equal("Postcode 2088", result.GpsPolygonName);
+        Assert.Equal(1, Assert.Single(result.PolygonAreaMappings).ClearListAreaId);
+        Assert.Contains("ZIP/postcode polygon 5", result.Explanation);
+        Assert.DoesNotContain("NO GPS", result.Explanation);
+    }
+
+    [Fact]
+    public async Task GetClearListDebugAsync_NzTenant_IgnoresTheZipPolygon()
+    {
+        await SeedClearListDebugCourierAsync();
+
+        var result = await CreateRepository().GetClearListDebugAsync(1, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.GpsPolygonId);
+        Assert.Empty(result.PolygonAreaMappings);
+        Assert.Contains("has NO GPS polygon", result.Explanation);
+    }
+
     [Fact]
     public async Task GetAvailableCouriersAsync_ReturnsDriversWhoseFleetIsHiddenFromClearlists()
     {

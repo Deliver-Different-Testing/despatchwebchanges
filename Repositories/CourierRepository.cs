@@ -1125,6 +1125,8 @@ public partial class CourierRepository(
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var tenantNow = clock.TenantNow;
+        // US and AU driver locations are ZipPolygon (ZIP/postcode) areas; tblCourierGPS.PolygonID is NULL there.
+        var usesZipAreas = infoService.IsUsTenant() || infoService.IsAuTenant();
 
         var courier = await context.TucCouriers
             .Where(c => c.UccrId == courierId)
@@ -1136,7 +1138,12 @@ public partial class CourierRepository(
                 c.UccrChannelId,
                 FleetName = c.CourierFleet != null ? c.CourierFleet.UccfName : null,
                 c.Active,
-                GpsPolygonId = c.CourierGps != null ? c.CourierGps.PolygonId : null,
+                GpsPolygonId = c.CourierGps != null
+                    ? (usesZipAreas ? c.CourierGps.ZipPolygonId : c.CourierGps.PolygonId)
+                    : null,
+                GpsZip = usesZipAreas && c.CourierGps != null && c.CourierGps.ZipPolygon != null
+                    ? c.CourierGps.ZipPolygon.Zip
+                    : null,
                 GpsLatitude = c.CourierGps != null ? c.CourierGps.Latitude : null,
                 GpsLongitude = c.CourierGps != null ? c.CourierGps.Longitude : null,
                 GpsCreated = c.CourierGps != null ? (DateTime?)c.CourierGps.Created : null,
@@ -1162,7 +1169,11 @@ public partial class CourierRepository(
         // Get polygon name and suburbs
         string polygonName = null;
         List<string> polygonSuburbs = [];
-        if (courier.GpsPolygonId.HasValue)
+        if (courier.GpsPolygonId.HasValue && usesZipAreas)
+        {
+            polygonName = courier.GpsZip != null ? $"Postcode {courier.GpsZip}" : null;
+        }
+        else if (courier.GpsPolygonId.HasValue)
         {
             polygonName = await context.TblPolygons
                 .Where(p => p.PolygonId == courier.GpsPolygonId.Value)
@@ -1178,7 +1189,9 @@ public partial class CourierRepository(
         // Find which clear list areas this polygon maps to
         var polygonAreaMappings = courier.GpsPolygonId.HasValue
             ? await context.TblClearListAreaPolygons
-                .Where(cap => cap.PolygonId == courier.GpsPolygonId.Value)
+                .Where(cap => usesZipAreas
+                    ? cap.ZipPolygonId == courier.GpsPolygonId.Value
+                    : cap.PolygonId == courier.GpsPolygonId.Value)
                 .Select(cap => new PolygonAreaMapping
                 {
                     ClearListAreaId = cap.ClearListAreaId,
@@ -1209,7 +1222,7 @@ public partial class CourierRepository(
         var matchingAreas = polygonAreaMappings.Where(m => m.ChannelMatches).ToList();
         var explanation = BuildDebugExplanation(courier.Code, courier.GpsPolygonId, polygonName,
             polygonSuburbs, polygonAreaMappings, matchingAreas, courier.UccrChannelId, gpsAge,
-            courier.AssignedAreaName);
+            courier.AssignedAreaName, usesZipAreas ? "ZIP/postcode polygon" : "polygon");
 
         return new ClearListDebugViewModel
         {
@@ -2128,18 +2141,18 @@ public partial class CourierRepository(
         string code, int? gpsPolygonId, string polygonName,
         List<string> suburbs, List<PolygonAreaMapping> allMappings,
         List<PolygonAreaMapping> matchingAreas, int? channelId,
-        double? gpsAge, string assignedAreaName)
+        double? gpsAge, string assignedAreaName, string polygonKind = "polygon")
     {
         var lines = new List<string>();
 
         if (gpsPolygonId == null)
         {
-            lines.Add($"Driver {code} has NO GPS polygon — they won't appear in any clear list area.");
+            lines.Add($"Driver {code} has NO GPS {polygonKind} — they won't appear in any clear list area.");
             return string.Join(" ", lines);
         }
 
         var suburbList = suburbs.Count > 0 ? string.Join(", ", suburbs) : polygonName ?? "unknown";
-        lines.Add($"Driver {code}'s GPS places them in polygon {gpsPolygonId} ({suburbList}).");
+        lines.Add($"Driver {code}'s GPS places them in {polygonKind} {gpsPolygonId} ({suburbList}).");
 
         if (gpsAge is > 3)
         {
