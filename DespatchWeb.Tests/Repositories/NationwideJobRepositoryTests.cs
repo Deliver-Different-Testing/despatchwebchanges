@@ -52,7 +52,8 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         _tenantInfoServiceMock,
         _clock,
         _clearListEnvelopeServiceMock,
-        _inboundAgentLinkServiceMock
+        _inboundAgentLinkServiceMock,
+        Substitute.For<IAgentComplianceBadgeService>()
     );
 
     [Fact]
