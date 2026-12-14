@@ -522,6 +522,12 @@ public partial class JobRepository
                 var newStatus = int.Parse(value);
                 job.UcjbStatus = newStatus;
 
+                // Status Void without the flag leaves the job invoiceable (invoice process keys on UcjbVoid).
+                if (newStatus == (int)JobStatus.Void)
+                {
+                    job.UcjbVoid = true;
+                }
+
                 if (newStatus == (int)JobStatus.PickedUp)
                 {
                     job.PickUpTime = _infoService.GetCurrentTimeFromTimeZone(job.PickupTimeZone);
@@ -857,6 +863,13 @@ public partial class JobRepository
                 }
 
                 archive.UcjbStatus = int.Parse(value);
+
+                // Status Void without the flag leaves the job invoiceable (invoice process keys on UcjbVoid).
+                if (archive.UcjbStatus == (int)JobStatus.Void)
+                {
+                    archive.UcjbVoid = true;
+                }
+
                 break;
             case JobProperty.RefA:
                 archive.UcjbClientRefa = value[..Math.Min(value.Length, 20)];

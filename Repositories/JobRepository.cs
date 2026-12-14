@@ -6377,6 +6377,13 @@ public partial class JobRepository(
             if (statusLookup.TryGetValue(d.StatusName, out var statusId))
             {
                 match.UcjbStatus = statusId;
+
+                // Status Void without the flag leaves the job invoiceable (invoice process keys on UcjbVoid).
+                if (statusId == (int)JobStatus.Void)
+                {
+                    match.UcjbVoid = true;
+                }
+
                 Log.Information("Job {DId} status updated to {StatusName} (ID: {StatusId})",
                     d.Id, d.StatusName, statusId);
             }
