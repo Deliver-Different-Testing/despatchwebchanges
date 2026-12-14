@@ -74,6 +74,24 @@ describe('CourierSearchField', () => {
         expect(getExactCourierByCodeMock).not.toHaveBeenCalled();
     });
 
+    it('searches for the code without a leading # and picks the exact code on Enter', async () => {
+        const user = setupUser();
+        useCourierSearchMock.mockImplementation((term: string) => ({
+            data: term === '3'
+                ? [{id: 7, text: '3 (Cara Lee)', code: '3'}, {id: 8, text: '30 (Dan Ho)', code: '30'}]
+                : [],
+            isFetching: false,
+        }));
+        const {onSelect} = renderField();
+
+        await user.type(screen.getByLabelText('Search courier'), '#3');
+        await waitFor(() => expect(useCourierSearchMock).toHaveBeenLastCalledWith('3', {minLength: 1}));
+        await screen.findByRole('option', {name: '3 (Cara Lee)'});
+        await user.keyboard('{Enter}');
+
+        expect(onSelect).toHaveBeenCalledWith({id: 7, text: '3 (Cara Lee)', code: '3'});
+    });
+
     it('falls back to an exact-code lookup when the search returns nothing', async () => {
         const user = setupUser();
         useCourierSearchMock.mockReturnValue({data: [], isFetching: false});

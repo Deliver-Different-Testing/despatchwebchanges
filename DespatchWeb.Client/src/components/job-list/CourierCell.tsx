@@ -12,6 +12,7 @@ import type {DispatchJob} from '../../types/dispatchJob';
 
 import type {CourierSuggestion} from '../../types/afterhours';
 import {searchActiveCouriersExtended} from '../../api/courierApi';
+import {normaliseCourierSearchTerm} from '../../pages/job-search/lib/searchCriteria';
 
 
 
@@ -75,11 +76,10 @@ export const CourierCell: React.FC<CourierCellProps> = React.memo(({
         });
 
         let filtered: CourierSuggestion[] = results;
-        if (/^\d+$/.test(term.trim())) {
-            filtered = results.filter((r) => {
-                const code = r.text.split(' - ')[0]?.trim();
-                return code?.startsWith(term.trim());
-            });
+        const typedCode = normaliseCourierSearchTerm(term);
+        if (/^\d+$/.test(typedCode)) {
+            const byCode = results.filter((r) => (r.code ?? r.text.split(/[\s(]/)[0] ?? '').startsWith(typedCode));
+            if (byCode.length > 0) filtered = byCode;
         }
         return filtered.map((r) => ({id: r.id, text: r.text}));
     }, [job.dgClass, loggedInCouriersOnly]);

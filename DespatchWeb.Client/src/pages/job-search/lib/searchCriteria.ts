@@ -15,19 +15,25 @@ export function toSelectedIds(items: ISuggestion[] | undefined): number[] | unde
     return ids.length > 0 ? ids : undefined;
 }
 
-/** Courier suggestions read "{Code} ({Name} {Surname})" — the code is the first token. */
-function hasCourierCode(suggestion: {text?: string}, code: string): boolean {
-    return !!suggestion.text && suggestion.text.split(/[\s(]/)[0] === code;
+/** A courier code is often typed as "#3"; the "#" is never part of the code. */
+export function normaliseCourierSearchTerm(searchText: string): string {
+    return searchText.replace(/^[#\s]+/, '').trim();
 }
 
-export function filterCouriersForNumericSearch<T extends {text?: string}>(
+/** Prefer the server-supplied code; older labels read "{Code} ({Name} {Surname})" with the code first. */
+function hasCourierCode(suggestion: {text?: string; code?: string}, code: string): boolean {
+    const actual = suggestion.code || suggestion.text?.split(/[\s(]/)[0];
+    return !!actual && actual.toLowerCase() === code.toLowerCase();
+}
+
+export function filterCouriersForNumericSearch<T extends {text?: string; code?: string}>(
     results: T[],
     searchText: string,
 ): T[] {
-    const trimmed = searchText.trim();
-    if (!/^\d+$/.test(trimmed)) return results;
+    const term = normaliseCourierSearchTerm(searchText);
+    if (!/^\d+$/.test(term)) return results;
 
-    const exactMatches = results.filter(r => hasCourierCode(r, trimmed));
+    const exactMatches = results.filter(r => hasCourierCode(r, term));
     return exactMatches.length > 0 ? exactMatches : results;
 }
 

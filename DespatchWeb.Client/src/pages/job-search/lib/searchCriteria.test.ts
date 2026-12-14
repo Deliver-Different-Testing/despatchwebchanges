@@ -5,6 +5,7 @@ import timezone from 'dayjs/plugin/timezone';
 import JobSearchDateRange from './jobSearchDateRange';
 import {
     filterCouriersForNumericSearch,
+    normaliseCourierSearchTerm,
     resolveDateRange,
     toSelectedIds,
 } from './searchCriteria';
@@ -58,6 +59,25 @@ describe('filterCouriersForNumericSearch', () => {
         expect(filterCouriersForNumericSearch(results, '999')).toEqual(results);
     });
 
+    it('ignores a leading # on the typed code', () => {
+        expect(filterCouriersForNumericSearch(results, '#100'))
+            .toEqual([{id: 1, text: '100 Mike Runner'}]);
+    });
+
+    it('matches on the server-supplied code when the label carries none (US tenants)', () => {
+        const usLabels = [
+            {id: 1, text: 'Mike Runner', code: '1000'},
+            {id: 2, text: 'Jane Walker', code: '100'},
+        ];
+        expect(filterCouriersForNumericSearch(usLabels, '100'))
+            .toEqual([{id: 2, text: 'Jane Walker', code: '100'}]);
+    });
+
+    it('matches codes case-insensitively', () => {
+        const lettered = [{id: 1, text: 'r12 (Ann Lee)', code: 'r12'}];
+        expect(filterCouriersForNumericSearch(lettered, '12')).toEqual(lettered);
+    });
+
     it('handles parenthesised courier-code suffix', () => {
         const withParen = [{id: 1, text: '100(active) Mike Runner'}];
         expect(filterCouriersForNumericSearch(withParen, '100')).toEqual(withParen);
@@ -102,5 +122,11 @@ describe('resolveDateRange', () => {
     it('accepts an already-IANA timezone string', () => {
         const result = resolveDateRange(JobSearchDateRange.Today, baseTz, fixedNow);
         expect(result).not.toBeNull();
+    });
+});
+
+describe('normaliseCourierSearchTerm', () => {
+    it.each([['3', '3'], ['#3', '3'], [' # 3 ', '3'], ['##3', '3'], ['# #3', '3'], ['#', ''], ['Mike', 'Mike']])('%j -> %j', (input, expected) => {
+        expect(normaliseCourierSearchTerm(input)).toBe(expected);
     });
 });

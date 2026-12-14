@@ -90,7 +90,7 @@ async function searchCouriers(
 ): Promise<ISuggestion[]> {
     return apiClient.get<ISuggestion[]>(
         '/courier/AllActiveSearch',
-        {search: searchText} as Record<string, unknown>,
+        {searchTerm: searchText},
         options,
     );
 }
