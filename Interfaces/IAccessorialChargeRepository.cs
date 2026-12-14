@@ -14,4 +14,10 @@ public interface IAccessorialChargeRepository
     Task<decimal> GetJobAmountAsync(int jobId);
     Task<IReadOnlyList<PortionJobInfoDto>> GetPortionJobsAsync(int parentJobId);
     Task<decimal> GetTotalAppliedChargesAsync(int jobId);
+
+    /// <summary>
+    /// What DD_stpJob_ApplyDistanceAccessorials would add (new rule charges) minus remove (rule charges that no longer qualify) if the job were saved now.
+    /// Used to preview a re-rate. Zero for a manually-rated or archived job, as the proc skips those.
+    /// </summary>
+    Task<decimal> GetDistanceRulePreviewAdjustmentAsync(int jobId);
 }
