@@ -126,6 +126,15 @@ extraVolumes:
             audience: dfrnt-hub-agent-access
             expirationSeconds: 600
             path: agent-access-token
+  # Hub tenant metadata lookup (time zone): the pod's own token instead of PartnerDirectoryApiKey. Hub derives the
+  # tenant from the pod namespace. Kubelet rotates it in place.
+  - name: hub-tenants-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: dfrnt-hub-tenants
+            expirationSeconds: 600
+            path: token
 extraVolumeMounts:
   - name: dfrnt-hub-token
     mountPath: /var/run/secrets/dfrnt-hub
@@ -135,4 +144,7 @@ extraVolumeMounts:
     readOnly: true
   - name: anthropic-token
     mountPath: /var/run/secrets/anthropic.com
+    readOnly: true
+  - name: hub-tenants-token
+    mountPath: /var/run/secrets/hub-tenants
     readOnly: true

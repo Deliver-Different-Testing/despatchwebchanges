@@ -12,6 +12,7 @@ using DespatchWeb.Helpers;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Middleware;
 using DespatchWeb.Models;
+using DespatchWeb.Tests.Infrastructure;
 using DespatchWeb.Tests.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -515,5 +516,131 @@ public class VoiceAgentAssignTests : IAsyncDisposable
             new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim("CurrentTenantID", "1"), new Claim("StaffID", "42"), new Claim("ClientTypeId", "4")], "Identity.Application")),
             "Identity.Application");
+    }
+}
+
+[Collection(SerilogGlobalLoggerCollection.Name)]
+public sealed class HubTenantTimeZoneSourceAuthTests : IDisposable
+{
+    private const string Hub = "https://hub.test.example";
+    private const string Token = "sa-token-value";
+    private readonly string _dir = Directory.CreateTempSubdirectory().FullName;
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private string TokenFile(string content)
+    {
+        var path = System.IO.Path.Combine(_dir, "token");
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    private static (HubTenantTimeZoneSource Source, RecordingHandler Handler) Build(string? apiKey, string tokenPath)
+    {
+        var handler = new RecordingHandler();
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(HubTenantTimeZoneSource.HttpClientName).Returns(_ => new HttpClient(handler, disposeHandler: false));
+        var options = new AgentAccessOptions { AppName = "DespatchWeb", HubAuthority = Hub, HubApiKey = apiKey ?? string.Empty };
+        return (new HubTenantTimeZoneSource(factory, options, null, tokenPath), handler);
+    }
+
+    [Fact]
+    public async Task WithAToken_OnlyTheBearerHeaderIsSent()
+    {
+        var (source, handler) = Build("key", TokenFile(Token + "\n"));
+
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(1, TestContext.Current.CancellationToken));
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+        Assert.Equal(Token, request.Headers.Authorization?.Parameter);
+        Assert.False(request.Headers.Contains("X-Api-Key"));
+    }
+
+    [Fact]
+    public async Task WithTokenAndNoApiKey_TheBearerHeaderIsStillSent()
+    {
+        var (source, handler) = Build(null, TokenFile(Token));
+
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(1, TestContext.Current.CancellationToken));
+        Assert.Equal(Token, Assert.Single(handler.Requests).Headers.Authorization?.Parameter);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithoutAUsableToken_TheApiKeyIsSent(bool emptyFile)
+    {
+        var path = emptyFile ? TokenFile("  \n") : System.IO.Path.Combine(_dir, "missing");
+        var (source, handler) = Build("key", path);
+
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(1, TestContext.Current.CancellationToken));
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Null(request.Headers.Authorization);
+        Assert.Equal("key", Assert.Single(request.Headers.GetValues("X-Api-Key")));
+    }
+
+    [Fact]
+    public async Task WithNeitherTokenNorApiKey_NoRequestIsMade()
+    {
+        var (source, handler) = Build(null, System.IO.Path.Combine(_dir, "missing"));
+
+        Assert.Null(await source.GetAsync(1, TestContext.Current.CancellationToken));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task TheTokenFileIsReadOnEveryRequest()
+    {
+        var path = TokenFile("first");
+        var (source, handler) = Build(null, path);
+        var ct = TestContext.Current.CancellationToken;
+
+        await source.GetAsync(1, ct);
+        File.WriteAllText(path, "second");
+        await source.GetAsync(2, ct);
+
+        Assert.Equal(["first", "second"], handler.Requests.Select(r => r.Headers.Authorization?.Parameter));
+    }
+
+    [Fact]
+    public async Task AnUnreadableTokenFile_FallsBackToTheApiKey_AndLogsOnlyThePath()
+    {
+        using var logs = new LogCapture();
+        var path = TokenFile(Token);
+        using var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        var (source, handler) = Build("key", path);
+
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(1, TestContext.Current.CancellationToken));
+
+        Assert.Equal("key", Assert.Single(Assert.Single(handler.Requests).Headers.GetValues("X-Api-Key")));
+        Assert.Contains(logs.Events, e => e.Level == Serilog.Events.LogEventLevel.Warning && e.RenderMessage().Contains(path) && !e.RenderMessage().Contains(Token));
+    }
+
+    [Fact]
+    public async Task TheTokenIsNeverLogged()
+    {
+        using var logs = new LogCapture();
+        var (source, handler) = Build("key", TokenFile(Token));
+        handler.Fail = true;
+
+        Assert.Null(await source.GetAsync(1, TestContext.Current.CancellationToken));
+
+        Assert.DoesNotContain(logs.Events, e => e.RenderMessage().Contains(Token) || (e.Exception?.ToString().Contains(Token) ?? false));
+    }
+
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        public bool Fail { get; set; }
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(Fail
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { timeZone = "Pacific/Auckland" }) });
+        }
     }
 }

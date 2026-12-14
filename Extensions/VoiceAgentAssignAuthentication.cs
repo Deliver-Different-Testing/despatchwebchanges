@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using DeliverDifferent.AgentAccess;
 using DespatchWeb.Enums;
@@ -20,6 +21,7 @@ public sealed class VoiceAgentAssignOptions
 {
     public const string Audience = "despatchweb";
     public const string DefaultServiceAccountTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+    public const string DefaultHubTenantsTokenPath = "/var/run/secrets/hub-tenants/token";
     public const string DefaultNamespacePath = "/var/run/secrets/kubernetes.io/serviceaccount/namespace";
     private const string SubjectPrefix = "system:serviceaccount:";
     private const string DeploymentNamespacePrefix = "despatchweb-594-";
@@ -140,7 +142,7 @@ public sealed class VoiceAgentAssignOptions
 /// The tenant's wall-clock zone from Hub, which a service-account call has no claim for. Dispatch times are written in
 /// it, so an unknown zone refuses the call instead of stamping UTC.
 /// </summary>
-public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null)
+public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null, string tenantsTokenPath = VoiceAgentAssignOptions.DefaultHubTenantsTokenPath)
 {
     public const string HttpClientName = "DespatchWeb.HubTimeZone";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(1);
@@ -170,12 +172,14 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
 
     private async Task<string?> FetchAsync(int tenantId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(options.HubApiKey)) return null;
+        var token = ReadServiceAccountToken();
+        if (token is null && string.IsNullOrWhiteSpace(options.HubApiKey)) return null;
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.HubAuthority.TrimEnd('/')}/api/tenants/{tenantId}/time-zone");
-            request.Headers.Add("X-Api-Key", options.HubApiKey);
+            if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            else request.Headers.Add("X-Api-Key", options.HubApiKey);
             using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
 
@@ -189,6 +193,24 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Log.Warning(ex, "VoiceAgentAssign: Hub could not give tenant {TenantId}'s time zone", tenantId);
+            return null;
+        }
+    }
+
+    private string? ReadServiceAccountToken()
+    {
+        if (string.IsNullOrWhiteSpace(tenantsTokenPath)) return null;
+
+        try
+        {
+            if (!File.Exists(tenantsTokenPath)) return null;
+
+            var token = File.ReadAllText(tenantsTokenPath).Trim();
+            return token.Length == 0 ? null : token;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning("VoiceAgentAssign: Hub tenants service-account token at {TokenPath} could not be read ({ErrorType})", tenantsTokenPath, ex.GetType().Name);
             return null;
         }
     }
