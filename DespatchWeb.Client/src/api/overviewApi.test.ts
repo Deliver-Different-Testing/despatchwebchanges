@@ -305,7 +305,7 @@ describe('overviewApi', () => {
 
             expect(mockApiClient.get).toHaveBeenCalledWith(
                 '/courier/AllActiveSearch',
-                {search: 'Courier'},
+                {searchTerm: 'Courier'},
                 undefined,
             );
             expect(result).toEqual(mockResults);
