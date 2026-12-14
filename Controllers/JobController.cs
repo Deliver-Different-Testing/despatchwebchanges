@@ -357,7 +357,7 @@ public class JobController(
                 request.ChargeId, request.IsArchived);
 
             if (!await jobCommandRepository.DeleteJobPriceBreakdownAsync(
-                    request.ChargeId, request.JobId, request.IsArchived, request.Reason))
+                    request.ChargeId, request.JobId, request.IsArchived, request.Reason, request.SuppressRuleCharge))
             {
                 return NotFound(PriceLineNotFound);
             }
@@ -3382,6 +3382,17 @@ public class JobController(
         if (accessorialTotal != 0)
         {
             result = result with { Rate = result.Rate + accessorialTotal };
+        }
+
+        // Distance-rule charges are added by DD_stpJob_ApplyDistanceAccessorials on save, so the preview adds (or removes)
+        // the same ones. Archived jobs are skipped: the proc only handles live jobs.
+        if (!isArchived)
+        {
+            var ruleAdjustment = await accessorialChargeRepository.GetDistanceRulePreviewAdjustmentAsync(jobId);
+            if (ruleAdjustment != 0)
+            {
+                result = result with { Rate = result.Rate + ruleAdjustment };
+            }
         }
 
         return result;

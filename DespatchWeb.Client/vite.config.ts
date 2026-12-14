@@ -76,6 +76,8 @@ export default defineConfig(({command}) => ({
             },
         }),
     ],
+    // Swapped for a per-request nonce by MapSpaFallback; the built index.html must never be cached or served statically.
+    html: {cspNonce: '__CSP_NONCE__'},
     build: {
         outDir: '../wwwroot/dist',
         emptyOutDir: true,

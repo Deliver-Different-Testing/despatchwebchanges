@@ -285,6 +285,38 @@ public class AccessorialChargeRepository(IDbContextFactory<DespatchContext> cont
         ];
     }
 
+    public async Task<decimal> GetDistanceRulePreviewAdjustmentAsync(int jobId)
+    {
+        // Mirrors DD_stpJob_ApplyDistanceAccessorials: same eligibility function, same skips (suppressed, manually rated,
+        // overridden rows), so the preview moves by exactly what a save would add or remove.
+        var adjustment = await Context.Database.SqlQuery<decimal>($"""
+            SELECT CAST(
+                ISNULL((SELECT SUM(f.Amount + f.FuelAmount)
+                        FROM dbo.DD_fncDistanceAccessorials(j.AccessorialChargeGroupId, j.TotalDistance, j.ucjbClientID, j.ucjbDate, j.ucjbSize) f
+                        WHERE NOT EXISTS (SELECT 1 FROM dbo.JobAccessorialCharges jac
+                                          WHERE jac.JobId = j.ucjbID AND jac.AccessorialChargeId = f.AccessorialChargeId)
+                          AND NOT EXISTS (SELECT 1 FROM dbo.JobAccessorialChargeSuppression s
+                                          WHERE s.JobId = j.ucjbID AND s.AccessorialChargeId = f.AccessorialChargeId)), 0)
+                - ISNULL((SELECT SUM(jac.CalculatedAmount)
+                          FROM dbo.JobAccessorialCharges jac
+                          WHERE jac.JobId = j.ucjbID
+                            AND jac.AppliedByRule = 1
+                            AND jac.OverrideAmount IS NULL
+                            AND jac.DriverOverrideAmount IS NULL
+                            AND NOT EXISTS (SELECT 1
+                                            FROM dbo.DD_fncDistanceAccessorials(j.AccessorialChargeGroupId, j.TotalDistance, j.ucjbClientID, j.ucjbDate, j.ucjbSize) f
+                                            WHERE f.AccessorialChargeId = jac.AccessorialChargeId)), 0)
+                AS decimal(18, 2)) AS [Value]
+            FROM dbo.tucJob j
+            WHERE j.ucjbID = {jobId}
+              AND j.AccessorialChargeGroupId IS NOT NULL
+              AND j.TotalDistance IS NOT NULL
+              AND j.RatedManually = 0
+              AND NOT EXISTS (SELECT 1 FROM dbo.tucJob p WHERE p.ParentId = j.ucjbID)
+            """).FirstOrDefaultAsync();
+        return adjustment;
+    }
+
     public async Task<decimal> GetTotalAppliedChargesAsync(int jobId)
     {
         var portions = await GetPortionJobsAsync(jobId);

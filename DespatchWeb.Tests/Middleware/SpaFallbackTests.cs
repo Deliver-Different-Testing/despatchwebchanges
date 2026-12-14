@@ -34,7 +34,7 @@ public class SpaFallbackTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private IHost CreateHost(string? distDir = null, bool immutableAssets = true) =>
+    private IHost CreateHost(string? distDir = null, bool immutableAssets = true, string? nonce = null) =>
         new HostBuilder()
             .ConfigureWebHost(webBuilder =>
             {
@@ -42,6 +42,15 @@ public class SpaFallbackTests : IDisposable
                 webBuilder.ConfigureServices(s => s.AddRouting());
                 webBuilder.Configure(app =>
                 {
+                    if (nonce is not null)
+                    {
+                        app.Use((ctx, next) =>
+                        {
+                            ctx.Items[DespatchWeb.Middleware.CspNonce.ItemKey] = nonce;
+                            return next();
+                        });
+                    }
+
                     app.UseSpaAssetHeaders(immutableAssets);
                     app.UseStaticFiles(new StaticFileOptions
                     {
@@ -69,6 +78,19 @@ public class SpaFallbackTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(IndexHtml, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task IndexHtml_NoncePlaceholderIsReplacedPerRequest_AndNeverCached()
+    {
+        File.WriteAllText(Path.Combine(_distDir, "index.html"),
+            "<script nonce=\"__CSP_NONCE__\"></script><style nonce=\"__CSP_NONCE__\"></style>");
+        using var host = CreateHost(nonce: "abc123");
+        var response = await host.GetTestClient().GetAsync("/dispatch", TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("<script nonce=\"abc123\"></script><style nonce=\"abc123\"></style>", body);
         Assert.True(response.Headers.CacheControl?.NoStore);
     }
 

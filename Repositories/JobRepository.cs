@@ -1501,15 +1501,16 @@ public partial class JobRepository(
     /// <param name="jobId">The job the caller was authorised for; the charge must belong to it.</param>
     /// <param name="isArchived">True if deleting from an archived job.</param>
     public async Task<bool> DeleteJobPriceBreakdownAsync(int chargeId, int jobId, bool isArchived = false,
-        string reason = null)
+        string reason = null, bool suppressRuleCharge = false)
     {
         var prebook = !isArchived && Context.CurrentBypassFilters && await Context.PricingBreakdowns.AnyAsync(p =>
             p.PricingBreakdownId == chargeId && p.PrebookJobId == jobId && p.JobId == null && p.ChildJobId == null);
         return await WithPricingReasonAsync(jobId, isArchived, reason,
-            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived), prebook);
+            () => DeleteJobPriceBreakdownCoreAsync(chargeId, jobId, isArchived, suppressRuleCharge, reason), prebook);
     }
 
-    private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived)
+    private async Task<bool> DeleteJobPriceBreakdownCoreAsync(int chargeId, int jobId, bool isArchived,
+        bool suppressRuleCharge = false, string reason = null)
     {
         if (isArchived)
         {
@@ -1582,9 +1583,40 @@ public partial class JobRepository(
         var deletedJobId = breakdown.JobId;
         var deletedPrebookId = breakdown.PrebookJobId;
         var deletedChildJobId = breakdown.ChildJobId;
+        // The charge row behind a distance-rule line, found before the delete removes it, so it can be kept off on re-rate.
+        var ruleChargeJobId = breakdown.ChildJobId ?? breakdown.JobId;
+        var ruleChargeId = suppressRuleCharge && !isPrebook && ruleChargeJobId != null
+            ? await Context.JobAccessorialCharges
+                .Where(j => j.JobId == ruleChargeJobId && j.AppliedByRule
+                            && Context.AccessorialCharges.Any(a => a.AccessorialChargeId == j.AccessorialChargeId
+                                                                   && a.Name == breakdown.ChargeName))
+                .Select(j => (int?)j.AccessorialChargeId)
+                .FirstOrDefaultAsync()
+            : null;
 
         Context.PricingBreakdowns.Remove(breakdown);
         await Context.SaveChangesAsync();
+
+        if (ruleChargeId != null)
+        {
+            if (!await Context.JobAccessorialChargeSuppressions.AnyAsync(s =>
+                    s.JobId == ruleChargeJobId && s.AccessorialChargeId == ruleChargeId))
+            {
+                Context.JobAccessorialChargeSuppressions.Add(new JobAccessorialChargeSuppression
+                {
+                    JobId = ruleChargeJobId!.Value,
+                    AccessorialChargeId = ruleChargeId.Value,
+                    SuppressedByUtc = DateTime.UtcNow,
+                    Reason = reason
+                });
+                await Context.SaveChangesAsync();
+            }
+
+            // The line is gone, so the charge row behind it goes too; left behind it would be added back into every preview.
+            await Context.JobAccessorialCharges
+                .Where(j => j.JobId == ruleChargeJobId && j.AccessorialChargeId == ruleChargeId && j.AppliedByRule)
+                .ExecuteDeleteAsync();
+        }
 
         if (await IsLiveSplitParentAsync(deletedJobId, isArchived: false))
         {
@@ -4147,7 +4179,9 @@ public partial class JobRepository(
                     JobId = p.JobId,
                     PrebookJobId = p.PrebookJobId,
                     CostAmount = p.CostAmount,
-                    ChildJobId = p.ChildJobId
+                    ChildJobId = p.ChildJobId,
+                    CanSuppressRule = Context.JobAccessorialCharges.Any(j => j.JobId == (p.ChildJobId ?? p.JobId) && j.AppliedByRule
+                        && Context.AccessorialCharges.Any(a => a.AccessorialChargeId == j.AccessorialChargeId && a.Name == p.ChargeName)),
                 })
                 .ToListAsync();
 
@@ -6343,6 +6377,13 @@ public partial class JobRepository(
             if (statusLookup.TryGetValue(d.StatusName, out var statusId))
             {
                 match.UcjbStatus = statusId;
+
+                // Status Void without the flag leaves the job invoiceable (invoice process keys on UcjbVoid).
+                if (statusId == (int)JobStatus.Void)
+                {
+                    match.UcjbVoid = true;
+                }
+
                 Log.Information("Job {DId} status updated to {StatusName} (ID: {StatusId})",
                     d.Id, d.StatusName, statusId);
             }

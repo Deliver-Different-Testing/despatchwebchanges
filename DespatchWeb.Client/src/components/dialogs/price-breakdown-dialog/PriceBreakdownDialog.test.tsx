@@ -325,6 +325,43 @@ describe('PriceBreakdownDialog', () => {
             });
         });
 
+        it('offers to keep a distance-rule charge off the job and sends the choice (ticked by default)', async () => {
+            const onDeleteItem = vi.fn().mockResolvedValue(undefined);
+            const priceBreakdowns = [{chargeId: 9, name: 'Maomao', amount: 20, jobId: 100, canSuppressRule: true}];
+            renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem, priceBreakdowns})} />);
+
+            fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            expect(screen.getByLabelText(/Don't add this charge back/)).toBeChecked();
+
+            typeReason();
+            fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
+
+            await waitFor(() => {
+                expect(onDeleteItem).toHaveBeenCalledWith(9, 100, false, 'Customer agreed', true);
+            });
+        });
+
+        it('sends false when the keep-off tickbox is unticked, and shows no tickbox for other lines', async () => {
+            const onDeleteItem = vi.fn().mockResolvedValue(undefined);
+            const priceBreakdowns = [{chargeId: 9, name: 'Maomao', amount: 20, jobId: 100, canSuppressRule: true}];
+            renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem, priceBreakdowns})} />);
+
+            fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            fireEvent.click(screen.getByLabelText(/Don't add this charge back/));
+            typeReason();
+            fireEvent.click(screen.getByRole('button', {name: /^delete$/i}));
+
+            await waitFor(() => {
+                expect(onDeleteItem).toHaveBeenCalledWith(9, 100, false, 'Customer agreed', false);
+            });
+        });
+
+        it('shows no keep-off tickbox for an ordinary line', () => {
+            renderWithMantine(<PriceBreakdownDialog {...createMockProps()} />);
+            fireEvent.click(screen.getAllByRole('button', {name: /^delete /i})[0]);
+            expect(screen.queryByLabelText(/Don't add this charge back/)).not.toBeInTheDocument();
+        });
+
         it('does not delete when Cancel is clicked on the confirmation', async () => {
             const onDeleteItem = vi.fn();
             renderWithMantine(<PriceBreakdownDialog {...createMockProps({onDeleteItem})} />);
