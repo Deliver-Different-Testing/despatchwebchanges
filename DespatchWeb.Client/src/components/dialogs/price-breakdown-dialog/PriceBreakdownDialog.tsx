@@ -65,6 +65,8 @@ export interface PriceBreakdown {
     childJobId?: number;
     isArchived?: boolean;
     reason?: string;
+    /** A distance-rule charge the user can choose to keep off the job when deleting its line. */
+    canSuppressRule?: boolean;
 }
 
 export interface SuggestedFuelCharge {
@@ -96,7 +98,7 @@ export interface PriceBreakdownDialogProps {
     onSave: (totalAmount: number) => void;
     onAddItem: (item: Omit<PriceBreakdown, 'chargeId'>) => Promise<number>;
     onUpdateItem: (item: PriceBreakdown) => Promise<void>;
-    onDeleteItem: (chargeId: number, jobId: number, isArchived: boolean, reason: string) => Promise<void>;
+    onDeleteItem: (chargeId: number, jobId: number, isArchived: boolean, reason: string, suppressRuleCharge?: boolean) => Promise<void>;
     onGetSuggestedFuelCharge?: (chargeAmount: number) => Promise<SuggestedFuelCharge>;
     onGetLinkedStops?: () => Promise<LinkedStop[]>;
     onEditStopMiles?: (stop: LinkedStop, target: StopMilesTarget) => Promise<boolean>;
@@ -162,6 +164,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
     const [formCostAmount, setFormCostAmount] = useState<number | ''>('');
     const [formReason, setFormReason] = useState('');
     const [deleteReason, setDeleteReason] = useState('');
+    const [suppressRule, setSuppressRule] = useState(true);
 
     // Apply Fuel — only offered when adding a new item (US/non-NZ tenants only). Auto-suggests
     // a companion "<Name> Fuel" line's revenue/cost via GetSuggestedFuelCharge; the existing
@@ -312,6 +315,7 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
 
     const handleDeleteRequest = (item: PriceBreakdown) => {
         setDeleteReason('');
+        setSuppressRule(true);
         setConfirmDelete(item);
     };
 
@@ -326,7 +330,8 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
 
         setIsDeleting(item.chargeId);
         try {
-            await onDeleteItem(item.chargeId, jobId, isArchived, deleteReason.trim());
+            const args = [item.chargeId, jobId, isArchived, deleteReason.trim()] as const;
+            await (item.canSuppressRule ? onDeleteItem(...args, suppressRule) : onDeleteItem(...args));
             setPriceBreakdowns(priceBreakdowns.filter(pb => pb.chargeId !== item.chargeId));
             showToast?.(`Deleted "${item.name}"`, 'success');
             setConfirmDelete(null);
@@ -735,6 +740,16 @@ export const PriceBreakdownDialog: React.FC<PriceBreakdownDialogProps> = ({
                             ? `"${confirmDelete.name}" will be removed from the breakdown and the job total will be recalculated.`
                             : ''}
                     </Text>
+                    {confirmDelete?.canSuppressRule && (
+                        <Checkbox
+                            mt="md"
+                            checked={suppressRule}
+                            onChange={(e) => setSuppressRule(e.currentTarget.checked)}
+                            disabled={isDeleting !== null}
+                            label="Don't add this charge back when the job is re-rated"
+                            description="It was added automatically for this job's distance. Untick to let re-rating add it again."
+                        />
+                    )}
                     <ReasonField mode={reasonMode} value={deleteReason} onChange={setDeleteReason} disabled={isDeleting !== null}/>
                 </Box>
                 <DialogFooter

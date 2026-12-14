@@ -8,6 +8,8 @@ export interface PriceBreakdown {
     childJobId?: number;
     isArchived?: boolean;
     reason?: string;
+    /** A distance-rule charge the user can choose to keep off the job when deleting its line. */
+    canSuppressRule?: boolean;
 }
 
 export interface CreatePriceBreakdownRequest {
@@ -26,6 +28,7 @@ export interface DeletePriceBreakdownRequest {
     jobId: number;
     isArchived?: boolean;
     reason?: string;
+    suppressRuleCharge?: boolean;
 }
 
 export interface SuggestedFuelCharge {
