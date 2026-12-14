@@ -163,6 +163,17 @@ public partial class JobRepository
                 .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.OutsidePerimeterDistance, outsideDistance));
         }
 
+        // No rate row came back for the job's service (e.g. Zone rates first now hides a mileage service on a zone trip).
+        // A re-rate must never clear or zero a price for that: keep the price and breakdown, and tell the dispatcher.
+        if (rate is null)
+        {
+            Log.Warning("Service {Speed} is no longer offered on this trip. Keeping the existing price for job {Job}", dto.Speed, dto.JobId);
+            await SaveNoteAsync(dto.JobId,
+                $"Re-rate skipped: this service is no longer offered on this trip, so the price ({dto.PreviousRate}) was kept. Change the service to re-price.",
+                true, noteType: NoteType.PricingUpdate);
+            return;
+        }
+
         if (dto.PreviousRate == rate)
         {
             Log.Information("Price is unchanged. Not updating job {Job}", dto.JobId);
