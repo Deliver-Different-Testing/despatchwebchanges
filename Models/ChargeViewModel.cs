@@ -16,4 +16,7 @@ public sealed class ChargeViewModel
     public int? ChildJobId { get; init; }
     public bool IsArchived { get; init; }
     public string Reason { get; init; }
+
+    /// <summary>True when this line is a distance-rule accessorial charge the user may choose to keep off the job.</summary>
+    public bool CanSuppressRule { get; init; }
 }
