@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using DespatchWeb.Middleware;
+using DespatchWeb.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -12,9 +13,10 @@ using Microsoft.Extensions.Options;
 
 namespace DespatchWeb.Tests.Middleware;
 
+[Collection(SerilogGlobalLoggerCollection.Name)]
 public class SecurityHeadersMiddlewareTests
 {
-    private static IHost CreateHost(bool enforceNonce = false, string environment = "Production") =>
+    private static IHost CreateHost(bool enforceNonce = false, string environment = "Production", int cspPermitsPerMinute = CspReportEndpoint.DefaultPermitsPerMinute) =>
         new HostBuilder()
             .UseEnvironment(environment)
             .ConfigureWebHost(web =>
@@ -33,7 +35,7 @@ public class SecurityHeadersMiddlewareTests
                     app.UseEndpoints(e =>
                     {
                         e.MapGet("/ok", (HttpContext c) => c.Items[CspNonce.ItemKey]?.ToString());
-                        e.MapCspReportEndpoint();
+                        e.MapCspReportEndpoint(cspPermitsPerMinute);
                     });
                 });
             })
@@ -131,6 +133,49 @@ public class SecurityHeadersMiddlewareTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CspReport_LogsAtMostFiveViolationsPerRequest()
+    {
+        using var logs = new LogCapture();
+        using var host = CreateHost();
+        var item = "{\"type\":\"csp-violation\",\"body\":{\"effectiveDirective\":\"script-src-elem\"}}";
+        var json = "[" + string.Join(",", Enumerable.Repeat(item, 12)) + "]";
+
+        var response = await host.GetTestClient().PostAsync("/api/csp-report",
+            new StringContent(json, Encoding.UTF8, "application/reports+json"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(5, logs.Events.Count(e => e.RenderMessage().Contains("CSP violation")));
+    }
+
+    [Fact]
+    public async Task CspReport_IsRateLimitedPerClient()
+    {
+        using var host = CreateHost(cspPermitsPerMinute: 2);
+        var client = host.GetTestClient();
+        var ct = TestContext.Current.CancellationToken;
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 3; i++)
+        {
+            var response = await client.PostAsync("/api/csp-report",
+                new StringContent("{}", Encoding.UTF8, "application/csp-report"), ct);
+            codes.Add(response.StatusCode);
+        }
+
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.TooManyRequests], codes);
+    }
+
+    [Fact]
+    public void Summary_ReplacesControlCharacters_InLoggedFields()
+    {
+        var summary = CspViolationSummary.Parse(
+            "{\"csp-report\":{\"violated-directive\":\"script-src\\r\\nINJECTED fake line\",\"disposition\":\"re\\tport\",\"document-uri\":\"https://a.example/p%0D%0Aq\"}}");
+
+        var all = string.Concat(summary[0].Directive, summary[0].Disposition, summary[0].DocumentPath, summary[0].BlockedOrigin, summary[0].SourceOrigin);
+        Assert.DoesNotContain(all, char.IsControl);
+        Assert.StartsWith("script-src", summary[0].Directive);
     }
 
     [Fact]

@@ -480,6 +480,44 @@ public class VoiceAgentAssignTests : IAsyncDisposable
         Assert.Equal(2, handler.Calls);
     }
 
+    [Fact]
+    public async Task WhenHubNeverAnswers_TheFailureIsCachedBriefly_AndRetriedAfterItLapses()
+    {
+        var handler = new CountingHandler { Fail = true };
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(HubTenantTimeZoneSource.HttpClientName).Returns(_ => new HttpClient(handler, disposeHandler: false));
+        var time = new ManualTimeProvider();
+        var source = new HubTenantTimeZoneSource(factory, new AgentAccessOptions { AppName = "DespatchWeb", HubAuthority = Hub, HubApiKey = "key" }, time);
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Null(await source.GetAsync(1, ct));
+        Assert.Null(await source.GetAsync(1, ct));
+        Assert.Equal(1, handler.Calls);
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        Assert.Null(await source.GetAsync(1, ct));
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task ConcurrentCallsForOneTenant_ShareASingleHubRequest()
+    {
+        var handler = new GatedHandler();
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(HubTenantTimeZoneSource.HttpClientName).Returns(_ => new HttpClient(handler, disposeHandler: false));
+        var source = new HubTenantTimeZoneSource(factory, new AgentAccessOptions { AppName = "DespatchWeb", HubAuthority = Hub, HubApiKey = "key" });
+        var ct = TestContext.Current.CancellationToken;
+
+        var calls = Enumerable.Range(0, 5).Select(_ => Task.Run(() => source.GetAsync(1, ct), ct)).ToArray();
+        await handler.FirstRequest.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        await Task.Delay(100, ct);
+        handler.Release.SetResult();
+        var results = await Task.WhenAll(calls);
+
+        Assert.Equal(1, handler.Calls);
+        Assert.All(results, r => Assert.Equal("Pacific/Auckland", r));
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_app is not null) await _app.DisposeAsync();
@@ -490,6 +528,22 @@ public class VoiceAgentAssignTests : IAsyncDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { timeZone }) });
+    }
+
+    internal sealed class GatedHandler : HttpMessageHandler
+    {
+        private int _calls;
+        public int Calls => _calls;
+        public TaskCompletionSource FirstRequest { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            FirstRequest.TrySetResult();
+            await Release.Task;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { timeZone = "Pacific/Auckland" }) };
+        }
     }
 
     internal sealed class CountingHandler : HttpMessageHandler
@@ -579,6 +633,22 @@ public sealed class HubTenantTimeZoneSourceAuthTests : IDisposable
         var request = Assert.Single(handler.Requests);
         Assert.Null(request.Headers.Authorization);
         Assert.Equal("key", Assert.Single(request.Headers.GetValues("X-Api-Key")));
+    }
+
+    [Fact]
+    public async Task FallingBackToTheApiKey_IsWarnedOncePerSource_WithoutTheKey()
+    {
+        using var logs = new LogCapture();
+        var path = System.IO.Path.Combine(_dir, "missing");
+        var (source, _) = Build("key", path);
+        var ct = TestContext.Current.CancellationToken;
+
+        await source.GetAsync(1, ct);
+        await source.GetAsync(2, ct);
+
+        var warning = Assert.Single(logs.Events, e => e.Level == Serilog.Events.LogEventLevel.Warning);
+        Assert.Contains(path, warning.RenderMessage());
+        Assert.DoesNotContain("key\"", warning.RenderMessage());
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Serilog;
 
 namespace DespatchWeb.Middleware;
@@ -63,25 +64,58 @@ public sealed record CspViolationSummary(
         }
 
         return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? uri.GetLeftPart(UriPartial.Authority)
+            ? Truncate(uri.GetLeftPart(UriPartial.Authority))
             : value is "inline" or "eval" or "data" or "blob" or "wasm-eval" or "trusted-types-policy" ? value : "other";
     }
 
     private static string Path(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) ? Truncate(uri.AbsolutePath) : string.Empty;
 
-    private static string Truncate(string? value) =>
-        value is null ? string.Empty : value.Length <= 80 ? value : value[..80];
+    private static string Truncate(string? value)
+    {
+        if (value is null)
+        {
+            return string.Empty;
+        }
+
+        var clipped = value.Length <= 80 ? value : value[..80];
+        return string.Create(clipped.Length, clipped, static (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                span[i] = char.IsControl(source[i]) ? ' ' : source[i];
+            }
+        });
+    }
 }
 
 public static class CspReportEndpoint
 {
     public const string Path = "/api/csp-report";
     private const int MaxBodyBytes = 8 * 1024;
+    private const int MaxLoggedPerRequest = 5;
+    public const int DefaultPermitsPerMinute = 30;
 
-    public static void MapCspReportEndpoint(this IEndpointRouteBuilder endpoints) =>
+    public static void MapCspReportEndpoint(this IEndpointRouteBuilder endpoints, int permitsPerMinute = DefaultPermitsPerMinute)
+    {
+        var limiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
+
         endpoints.MapPost(Path, async (HttpContext context) =>
         {
+            using var lease = limiter.AttemptAcquire(context);
+            if (!lease.IsAcquired)
+            {
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            }
+
             if (context.Request.ContentLength > MaxBodyBytes)
             {
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
@@ -95,7 +129,7 @@ public static class CspReportEndpoint
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
             }
 
-            foreach (var violation in CspViolationSummary.Parse(new string(buffer, 0, read)))
+            foreach (var violation in CspViolationSummary.Parse(new string(buffer, 0, read)).Take(MaxLoggedPerRequest))
             {
                 Log.Warning("CSP violation {Directive} blocked {BlockedOrigin} on {DocumentPath} from {SourceOrigin} ({Disposition})",
                     violation.Directive, violation.BlockedOrigin, violation.DocumentPath, violation.SourceOrigin,
@@ -104,4 +138,5 @@ public static class CspReportEndpoint
 
             return Results.NoContent();
         }).AllowAnonymous();
+    }
 }

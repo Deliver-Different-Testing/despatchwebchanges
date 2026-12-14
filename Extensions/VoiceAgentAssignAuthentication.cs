@@ -147,27 +147,60 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
     public const string HttpClientName = "DespatchWeb.HubTimeZone";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan NegativeLifetime = TimeSpan.FromSeconds(30);
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly ConcurrentDictionary<int, (string TimeZone, DateTimeOffset FetchedAt)> _cache = new();
+    private readonly ConcurrentDictionary<int, DateTimeOffset> _failedAt = new();
+    private readonly ConcurrentDictionary<int, SemaphoreSlim> _gates = new();
+    private int _apiKeyFallbackLogged;
 
     public async Task<string?> GetAsync(int tenantId, CancellationToken cancellationToken)
     {
-        var hasCached = _cache.TryGetValue(tenantId, out var cached);
-        if (hasCached && _time.GetUtcNow() - cached.FetchedAt < CacheLifetime)
-            return cached.TimeZone;
+        if (TryServeWithoutFetch(tenantId, out var served)) return served;
 
-        var fresh = await FetchAsync(tenantId, cancellationToken);
-        if (fresh is not null)
+        var gate = _gates.GetOrAdd(tenantId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
         {
-            _cache[tenantId] = (fresh, _time.GetUtcNow());
-            return fresh;
+            if (TryServeWithoutFetch(tenantId, out served)) return served;
+
+            var fresh = await FetchAsync(tenantId, cancellationToken);
+            if (fresh is not null)
+            {
+                _cache[tenantId] = (fresh, _time.GetUtcNow());
+                _failedAt.TryRemove(tenantId, out _);
+                return fresh;
+            }
+
+            _failedAt[tenantId] = _time.GetUtcNow();
+            return _cache.TryGetValue(tenantId, out var cached) ? cached.TimeZone : null;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private bool TryServeWithoutFetch(int tenantId, out string? timeZone)
+    {
+        var now = _time.GetUtcNow();
+        var recentlyFailed = _failedAt.TryGetValue(tenantId, out var failedAt);
+        if (_cache.TryGetValue(tenantId, out var cached))
+        {
+            if (now - cached.FetchedAt < CacheLifetime || (recentlyFailed && now - failedAt < RetryAfterFailure))
+            {
+                timeZone = cached.TimeZone;
+                return true;
+            }
+        }
+        else if (recentlyFailed && now - failedAt < NegativeLifetime)
+        {
+            timeZone = null;
+            return true;
         }
 
-        if (!hasCached) return null;
-
-        // Serve the last good zone and try Hub again in a minute, rather than waiting out its timeout on every call.
-        _cache[tenantId] = (cached.TimeZone, _time.GetUtcNow() - CacheLifetime + RetryAfterFailure);
-        return cached.TimeZone;
+        timeZone = null;
+        return false;
     }
 
     private async Task<string?> FetchAsync(int tenantId, CancellationToken cancellationToken)
@@ -179,7 +212,12 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.HubAuthority.TrimEnd('/')}/api/tenants/{tenantId}/time-zone");
             if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            else request.Headers.Add("X-Api-Key", options.HubApiKey);
+            else
+            {
+                if (Interlocked.Exchange(ref _apiKeyFallbackLogged, 1) == 0)
+                    Log.Warning("VoiceAgentAssign: Hub tenants service-account token at {TokenPath} is missing or empty; falling back to the shared X-Api-Key", tenantsTokenPath);
+                request.Headers.Add("X-Api-Key", options.HubApiKey);
+            }
             using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
 
