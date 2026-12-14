@@ -8,7 +8,7 @@
     <link id="favicon" rel="icon" type="image/svg+xml" href="/favicon.svg?v=20260619">
     <link rel="alternate icon" type="image/x-icon" href="/dispmain.ico?v=20260619">
 
-    <script>
+    <script nonce="__CSP_NONCE__">
         // Resolve the saved colour mode before first paint so a dark start doesn't flash
         // light. A separate attribute from Mantine's, kept in step by hooks/useColorMode.tsx
         // (same key, 'system' default).
@@ -20,7 +20,7 @@
             } catch (e) { /* storage or matchMedia unavailable — stay light */ }
         })();
     </script>
-    <style>
+    <style nonce="__CSP_NONCE__">
         html, body {
             background-color: #f4f2f1;
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
