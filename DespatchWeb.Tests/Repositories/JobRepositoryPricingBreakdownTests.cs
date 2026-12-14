@@ -344,6 +344,59 @@ public class JobRepositoryPricingBreakdownTests : IAsyncDisposable
         Assert.Empty(_context.JobDeliveryJourneys.Where(j => j.FieldName == "PricingChangeReason"));
     }
 
+    private void AddRuleCharge(int jobId, int chargeId, string name)
+    {
+        _context.AccessorialCharges.Add(new AccessorialCharge { AccessorialChargeId = chargeId, Name = name, ChargeType = "flat" });
+        _context.JobAccessorialCharges.Add(new JobAccessorialCharge
+        {
+            JobId = jobId, AccessorialChargeId = chargeId, AppliedByRule = true, CalculatedAmount = 20m, ItemCount = 1,
+            AddedAtStage = "system", CreatedBy = "System", LastModifiedBy = "System"
+        });
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_SuppressRuleCharge_RecordsSuppressionForTheRuleCharge()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Maomao", 20m));
+        AddRuleCharge(100, 7, "Maomao");
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(1, 100, isArchived: false, reason: "Not needed", suppressRuleCharge: true);
+
+        var suppression = Assert.Single(_context.JobAccessorialChargeSuppressions);
+        Assert.Equal((100, 7), (suppression.JobId, suppression.AccessorialChargeId));
+        Assert.Empty(_context.JobAccessorialCharges.Where(j => j.JobId == 100 && j.AccessorialChargeId == 7));
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_SuppressNotRequested_RecordsNoSuppression()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Maomao", 20m));
+        AddRuleCharge(100, 7, "Maomao");
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(1, 100, isArchived: false, reason: "Not needed");
+
+        Assert.Empty(_context.JobAccessorialChargeSuppressions);
+        Assert.Single(_context.JobAccessorialCharges.Where(j => j.AccessorialChargeId == 7));
+    }
+
+    [Fact]
+    public async Task DeleteJobPriceBreakdownAsync_SuppressOnALineThatIsNotARuleCharge_RecordsNoSuppression()
+    {
+        _context.TucJobs.Add(CreateJob(100, "JOB001"));
+        _context.PricingBreakdowns.Add(CreatePricingBreakdown(1, 100, null, "Base", 20m));
+        AddRuleCharge(100, 7, "Maomao");
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().DeleteJobPriceBreakdownAsync(1, 100, isArchived: false, reason: "Not needed", suppressRuleCharge: true);
+
+        Assert.Empty(_context.JobAccessorialChargeSuppressions);
+        Assert.Single(_context.JobAccessorialCharges.Where(j => j.AccessorialChargeId == 7));
+    }
+
     [Fact]
     public async Task DeleteJobPriceBreakdownAsync_WithReasonOnArchivedJob_RecordsArchiveReasonRow()
     {

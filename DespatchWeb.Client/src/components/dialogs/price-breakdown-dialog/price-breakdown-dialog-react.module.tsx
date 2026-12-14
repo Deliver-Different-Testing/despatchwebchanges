@@ -12,7 +12,7 @@ import {createDialogHost} from '../../../utils/reactDialogHost';
 interface ApiService {
     addPriceBreakdown: (breakdown: Omit<PriceBreakdown, 'chargeId'>) => Promise<number>;
     updatePriceBreakdown: (breakdown: PriceBreakdown) => Promise<void>;
-    deletePriceBreakdown: (chargeId: number, jobId: number, isArchived: boolean, reason: string) => Promise<void>;
+    deletePriceBreakdown: (chargeId: number, jobId: number, isArchived: boolean, reason: string, suppressRuleCharge?: boolean) => Promise<void>;
     getLinkedStops?: (jobId: number, isArchived: boolean) => Promise<LinkedStop[]>;
     getSuggestedFuelCharge: (jobId: number, chargeAmount: number, isPrebook: boolean, isArchived: boolean) => Promise<{ fuelChargeAmount: number; fuelCostAmount: number }>;
 }
@@ -46,8 +46,8 @@ const host = createDialogHost<PriceBreakdownPayload, number | null>({
             onSave={close}
             onAddItem={(item) => payload.apiService.addPriceBreakdown(item)}
             onUpdateItem={(item) => payload.apiService.updatePriceBreakdown(item)}
-            onDeleteItem={(chargeId, jobId, isArchived, reason) =>
-                payload.apiService.deletePriceBreakdown(chargeId, jobId, isArchived, reason)}
+            onDeleteItem={(chargeId, jobId, isArchived, reason, suppressRuleCharge) =>
+                payload.apiService.deletePriceBreakdown(chargeId, jobId, isArchived, reason, suppressRuleCharge)}
             onGetSuggestedFuelCharge={(chargeAmount) => payload.apiService.getSuggestedFuelCharge(
                 payload.jobId, chargeAmount, payload.isPrebook, payload.isArchived
             )}
@@ -83,8 +83,8 @@ function createDefaultApiService(): ApiService {
     return {
         addPriceBreakdown: (breakdown) => pricingBreakdownApi.addPriceBreakdown(breakdown),
         updatePriceBreakdown: (breakdown) => pricingBreakdownApi.updatePriceBreakdown(breakdown),
-        deletePriceBreakdown: (chargeId, jobId, isArchived, reason) =>
-            pricingBreakdownApi.deletePriceBreakdown({chargeId, jobId, isArchived, reason}),
+        deletePriceBreakdown: (chargeId, jobId, isArchived, reason, suppressRuleCharge) =>
+            pricingBreakdownApi.deletePriceBreakdown({chargeId, jobId, isArchived, reason, suppressRuleCharge}),
         getLinkedStops: (jobId, isArchived) => linkedStopsApi.getLinkedStops(jobId, isArchived),
         getSuggestedFuelCharge: (jobId, chargeAmount, isPrebook, isArchived) =>
             pricingBreakdownApi.getSuggestedFuelCharge(jobId, chargeAmount, isPrebook, isArchived),

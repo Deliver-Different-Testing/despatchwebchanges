@@ -4223,6 +4223,36 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task RecalculateJobRate_AddsDistanceRuleChargesASaveWouldAdd()
+    {
+        const int jobId = 1;
+        _jobQueryRepositoryMock.IsJobArchived(jobId).Returns(false);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(jobId).Returns(new JobRatingDetailsDto { JobId = jobId });
+        _rateJobServiceMock.GetJobRateUsAsync(Arg.Any<JobRatingDetailsDto>()).Returns(new ApiRerate { Rate = 138.25m });
+        _accessorialChargeRepositoryMock.GetDistanceRulePreviewAdjustmentAsync(jobId).Returns(25m);
+
+        var result = await CreateController().RecalculateJobRate(jobId);
+
+        var apiRerate = Assert.IsType<ApiRerate>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(163.25m, apiRerate.Rate);
+    }
+
+    [Fact]
+    public async Task RecalculateJobRate_ArchivedJob_SkipsDistanceRulePreview()
+    {
+        const int jobId = 1;
+        _jobQueryRepositoryMock.IsJobArchived(jobId).Returns(true);
+        _tenantInfoServiceMock.UsesUsRating().Returns(true);
+        _jobQueryRepositoryMock.GetJobDetailsForRatingAsync(jobId).Returns(new JobRatingDetailsDto { JobId = jobId });
+        _rateJobServiceMock.GetJobRateUsAsync(Arg.Any<JobRatingDetailsDto>()).Returns(new ApiRerate { Rate = 100m });
+
+        await CreateController().RecalculateJobRate(jobId);
+
+        await _accessorialChargeRepositoryMock.DidNotReceive().GetDistanceRulePreviewAdjustmentAsync(Arg.Any<int>());
+    }
+
+    [Fact]
     public async Task ApplyRecalculatedJobRate_ValidRequest_ReturnsOkWithRate()
     {
         // Arrange

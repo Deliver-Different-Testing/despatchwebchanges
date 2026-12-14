@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using DespatchWeb.Tests.Infrastructure;
 
 namespace DespatchWeb.Tests.Security;
@@ -186,7 +186,71 @@ public class AuthenticationExtensionsTests : IDisposable
             timeZone: "UTC");
 
         // Assert
-        var expectedExpiry = DateTime.UtcNow.AddDays(7);
+        AssertExpiresIn(token, TimeSpan.FromMinutes(15));
+    }
+
+    [Fact]
+    public void CreateApiToken_HonoursConfiguredLifetime()
+    {
+        Environment.SetEnvironmentVariable("JWTSecretKey", new string('x', 32));
+        Environment.SetEnvironmentVariable("ApiTokenLifetimeMinutes", "5");
+        try
+        {
+            var token = AuthenticationExtensions.CreateApiToken("TestUser", 1, "Conn", "UTC");
+            AssertExpiresIn(token, TimeSpan.FromMinutes(5));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ApiTokenLifetimeMinutes", null);
+        }
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("abc")]
+    [InlineData("100000")]
+    public void CreateApiToken_InvalidConfiguredLifetime_FallsBackToDefault(string configured)
+    {
+        Environment.SetEnvironmentVariable("JWTSecretKey", new string('x', 32));
+        Environment.SetEnvironmentVariable("ApiTokenLifetimeMinutes", configured);
+        try
+        {
+            var token = AuthenticationExtensions.CreateApiToken("TestUser", 1, "Conn", "UTC");
+            AssertExpiresIn(token, TimeSpan.FromMinutes(15));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ApiTokenLifetimeMinutes", null);
+        }
+    }
+
+    [Fact]
+    public void CreateApiToken_ExplicitLifetime_Wins()
+    {
+        Environment.SetEnvironmentVariable("JWTSecretKey", new string('x', 32));
+        var token = AuthenticationExtensions.CreateApiToken("TestUser", 1, "Conn", "UTC", lifetime: TimeSpan.FromDays(7));
+        AssertExpiresIn(token, TimeSpan.FromDays(7));
+    }
+
+    [Fact]
+    public void WebhookTokenLifetime_DefaultsToSevenDays_AndIsConfigurable()
+    {
+        Assert.Equal(TimeSpan.FromDays(7), AuthenticationExtensions.WebhookTokenLifetime());
+        Environment.SetEnvironmentVariable("WebhookTokenLifetimeDays", "2");
+        try
+        {
+            Assert.Equal(TimeSpan.FromDays(2), AuthenticationExtensions.WebhookTokenLifetime());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WebhookTokenLifetimeDays", null);
+        }
+    }
+
+    private static void AssertExpiresIn(JwtSecurityToken token, TimeSpan expected)
+    {
+        var expectedExpiry = DateTime.UtcNow.Add(expected);
         var tolerance = TimeSpan.FromMinutes(1);
         Assert.InRange(token.ValidTo, expectedExpiry - tolerance, expectedExpiry + tolerance);
     }

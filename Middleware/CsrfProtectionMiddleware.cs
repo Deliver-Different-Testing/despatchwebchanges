@@ -19,7 +19,8 @@ public class CsrfProtectionMiddleware(RequestDelegate next)
                                   context.Request.Path.StartsWithSegments(prefix.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
                               && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
 
-        if (isStateChangingRequest && !isImServiceCall && !context.Request.Path.StartsWithSegments("/healthz"))
+        if (isStateChangingRequest && !isImServiceCall && !context.Request.Path.StartsWithSegments("/healthz")
+            && !context.Request.Path.Equals(CspReportEndpoint.Path, StringComparison.OrdinalIgnoreCase))
         {
             var hasXhrHeader = context.Request.Headers.XRequestedWith == "XMLHttpRequest";
             if (!hasXhrHeader)

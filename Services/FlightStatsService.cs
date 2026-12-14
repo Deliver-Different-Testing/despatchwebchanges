@@ -90,7 +90,8 @@ public sealed class FlightStatsService(
         ArgumentException.ThrowIfNullOrEmpty(connectionString);
         ArgumentException.ThrowIfNullOrEmpty(tenantId);
 
-        var token = AuthenticationExtensions.CreateApiToken(userName, int.Parse(tenantId), connectionString, timeZone);
+        var token = AuthenticationExtensions.CreateApiToken(userName, int.Parse(tenantId), connectionString, timeZone,
+            lifetime: AuthenticationExtensions.WebhookTokenLifetime());
         var requestToken = new JwtSecurityTokenHandler().WriteToken(token);
         var events = await repository.GetWebhookEventsAsStringAsync();
 

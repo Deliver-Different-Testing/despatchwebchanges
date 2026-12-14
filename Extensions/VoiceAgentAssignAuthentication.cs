@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using DeliverDifferent.AgentAccess;
 using DespatchWeb.Enums;
@@ -20,6 +21,7 @@ public sealed class VoiceAgentAssignOptions
 {
     public const string Audience = "despatchweb";
     public const string DefaultServiceAccountTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+    public const string DefaultHubTenantsTokenPath = "/var/run/secrets/hub-tenants/token";
     public const string DefaultNamespacePath = "/var/run/secrets/kubernetes.io/serviceaccount/namespace";
     private const string SubjectPrefix = "system:serviceaccount:";
     private const string DeploymentNamespacePrefix = "despatchweb-594-";
@@ -140,42 +142,89 @@ public sealed class VoiceAgentAssignOptions
 /// The tenant's wall-clock zone from Hub, which a service-account call has no claim for. Dispatch times are written in
 /// it, so an unknown zone refuses the call instead of stamping UTC.
 /// </summary>
-public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null)
+public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null, string tenantsTokenPath = VoiceAgentAssignOptions.DefaultHubTenantsTokenPath, int maxTrackedTenants = HubTenantTimeZoneSource.DefaultMaxTrackedTenants)
 {
+    public const int DefaultMaxTrackedTenants = 2000;
     public const string HttpClientName = "DespatchWeb.HubTimeZone";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan NegativeLifetime = TimeSpan.FromSeconds(30);
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly ConcurrentDictionary<int, (string TimeZone, DateTimeOffset FetchedAt)> _cache = new();
+    private readonly ConcurrentDictionary<int, DateTimeOffset> _failedAt = new();
+    private readonly ConcurrentDictionary<int, SemaphoreSlim> _gates = new();
+    private int _apiKeyFallbackLogged;
 
     public async Task<string?> GetAsync(int tenantId, CancellationToken cancellationToken)
     {
-        var hasCached = _cache.TryGetValue(tenantId, out var cached);
-        if (hasCached && _time.GetUtcNow() - cached.FetchedAt < CacheLifetime)
-            return cached.TimeZone;
+        if (TryServeWithoutFetch(tenantId, out var served)) return served;
 
-        var fresh = await FetchAsync(tenantId, cancellationToken);
-        if (fresh is not null)
+        if (!_gates.TryGetValue(tenantId, out var gate))
         {
-            _cache[tenantId] = (fresh, _time.GetUtcNow());
-            return fresh;
+            // The tenant id is caller-supplied, so past the cap an unseen tenant is fetched uncached rather than growing the maps.
+            if (_gates.Count >= maxTrackedTenants) return await FetchAsync(tenantId, cancellationToken);
+            gate = _gates.GetOrAdd(tenantId, _ => new SemaphoreSlim(1, 1));
         }
 
-        if (!hasCached) return null;
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (TryServeWithoutFetch(tenantId, out served)) return served;
 
-        // Serve the last good zone and try Hub again in a minute, rather than waiting out its timeout on every call.
-        _cache[tenantId] = (cached.TimeZone, _time.GetUtcNow() - CacheLifetime + RetryAfterFailure);
-        return cached.TimeZone;
+            var fresh = await FetchAsync(tenantId, cancellationToken);
+            if (fresh is not null)
+            {
+                _cache[tenantId] = (fresh, _time.GetUtcNow());
+                _failedAt.TryRemove(tenantId, out _);
+                return fresh;
+            }
+
+            _failedAt[tenantId] = _time.GetUtcNow();
+            return _cache.TryGetValue(tenantId, out var cached) ? cached.TimeZone : null;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private bool TryServeWithoutFetch(int tenantId, out string? timeZone)
+    {
+        var now = _time.GetUtcNow();
+        var recentlyFailed = _failedAt.TryGetValue(tenantId, out var failedAt);
+        if (_cache.TryGetValue(tenantId, out var cached))
+        {
+            if (now - cached.FetchedAt < CacheLifetime || (recentlyFailed && now - failedAt < RetryAfterFailure))
+            {
+                timeZone = cached.TimeZone;
+                return true;
+            }
+        }
+        else if (recentlyFailed && now - failedAt < NegativeLifetime)
+        {
+            timeZone = null;
+            return true;
+        }
+
+        timeZone = null;
+        return false;
     }
 
     private async Task<string?> FetchAsync(int tenantId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(options.HubApiKey)) return null;
+        var token = ReadServiceAccountToken();
+        if (token is null && string.IsNullOrWhiteSpace(options.HubApiKey)) return null;
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.HubAuthority.TrimEnd('/')}/api/tenants/{tenantId}/time-zone");
-            request.Headers.Add("X-Api-Key", options.HubApiKey);
+            if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            else
+            {
+                if (Interlocked.Exchange(ref _apiKeyFallbackLogged, 1) == 0)
+                    Log.Warning("VoiceAgentAssign: Hub tenants service-account token at {TokenPath} is missing or empty; falling back to the shared X-Api-Key", tenantsTokenPath);
+                request.Headers.Add("X-Api-Key", options.HubApiKey);
+            }
             using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
 
@@ -189,6 +238,24 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Log.Warning(ex, "VoiceAgentAssign: Hub could not give tenant {TenantId}'s time zone", tenantId);
+            return null;
+        }
+    }
+
+    private string? ReadServiceAccountToken()
+    {
+        if (string.IsNullOrWhiteSpace(tenantsTokenPath)) return null;
+
+        try
+        {
+            if (!File.Exists(tenantsTokenPath)) return null;
+
+            var token = File.ReadAllText(tenantsTokenPath).Trim();
+            return token.Length == 0 ? null : token;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning("VoiceAgentAssign: Hub tenants service-account token at {TokenPath} could not be read ({ErrorType})", tenantsTokenPath, ex.GetType().Name);
             return null;
         }
     }

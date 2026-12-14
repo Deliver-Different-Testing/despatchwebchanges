@@ -1,4 +1,5 @@
-using Microsoft.Extensions.FileProviders;
+using System.Text;
+using DespatchWeb.Middleware;
 
 namespace DespatchWeb.Extensions;
 
@@ -8,32 +9,35 @@ public static class SpaExtensions
 
     /// <summary>
     /// Serves the Vite SPA's index.html for extensionless GET paths no endpoint claimed, so
-    /// client-side routes survive a reload. Never cached: it names the hashed bundles to load.
+    /// client-side routes survive a reload. Never cached: it names the hashed bundles to load and
+    /// carries this request's CSP nonce in place of the build-time placeholder.
     /// </summary>
     public static void MapSpaFallback(this IEndpointRouteBuilder endpoints, string distPath)
     {
-        var pipeline = endpoints.CreateApplicationBuilder();
-        pipeline.Use(next => context =>
+        var indexPath = Path.Combine(Path.GetFullPath(distPath), "index.html");
+        endpoints.MapFallback("{*path:nonfile}", async context =>
         {
             if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)
-                || IsReserved(context.Request.Path))
+                || IsReserved(context.Request.Path) || !File.Exists(indexPath))
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
-                return Task.CompletedTask;
+                return;
             }
 
-            // StaticFileMiddleware stands down while an endpoint is selected.
-            context.SetEndpoint(null);
-            context.Request.Path = "/index.html";
-            return next(context);
-        });
-        pipeline.UseStaticFiles(new StaticFileOptions
-        {
-            FileProvider = new PhysicalFileProvider(Path.GetFullPath(distPath)),
-            OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-store"
-        });
+            var nonce = context.Items[CspNonce.ItemKey] as string ?? string.Empty;
+            var html = (await File.ReadAllTextAsync(indexPath, context.RequestAborted))
+                .Replace(CspNonce.Placeholder, nonce, StringComparison.Ordinal);
+            var bytes = Encoding.UTF8.GetBytes(html);
 
-        endpoints.MapFallback("{*path:nonfile}", pipeline.Build());
+            context.Response.ContentType = "text/html; charset=utf-8";
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers.Pragma = "no-cache";
+            context.Response.ContentLength = bytes.Length;
+            if (HttpMethods.IsGet(context.Request.Method))
+            {
+                await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+            }
+        });
     }
 
     /// <summary>

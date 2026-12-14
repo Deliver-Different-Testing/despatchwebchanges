@@ -12,8 +12,24 @@ namespace DespatchWeb;
 public static class AuthenticationExtensions
 {
     private const int MinimumKeyLengthBytes = 32; // 256 bits minimum for HMAC-SHA256
+    private const int DefaultApiTokenMinutes = 15;
+    private const int MaxApiTokenMinutes = 24 * 60;
+    private const int DefaultWebhookTokenDays = 7;
+    private const int MaxWebhookTokenDays = 30;
 
-    public static JwtSecurityToken CreateApiToken(string name, int tenantId, string connection, string timeZone, int? clientId = null, int? contactId = null, bool trustedDistance = false)
+    public static TimeSpan ApiTokenLifetime() =>
+        TimeSpan.FromMinutes(ReadBounded("ApiTokenLifetimeMinutes", DefaultApiTokenMinutes, MaxApiTokenMinutes));
+
+    // Third parties call back with this token long after it is minted, so it outlives the per-call API token.
+    public static TimeSpan WebhookTokenLifetime() =>
+        TimeSpan.FromDays(ReadBounded("WebhookTokenLifetimeDays", DefaultWebhookTokenDays, MaxWebhookTokenDays));
+
+    private static int ReadBounded(string name, int fallback, int max) =>
+        int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value > 0 && value <= max
+            ? value
+            : fallback;
+
+    public static JwtSecurityToken CreateApiToken(string name, int tenantId, string connection, string timeZone, int? clientId = null, int? contactId = null, bool trustedDistance = false, TimeSpan? lifetime = null)
     {
         try
         {
@@ -69,7 +85,7 @@ public static class AuthenticationExtensions
                 issuer: Environment.GetEnvironmentVariable("Issuer"),
                 audience: Environment.GetEnvironmentVariable("Audience"),
                 claims: claims,
-                expires: DateTime.UtcNow.AddDays(7), // Token expires in 7 days - expiry is validated by JWT middleware
+                expires: DateTime.UtcNow.Add(lifetime ?? ApiTokenLifetime()),
                 signingCredentials: new SigningCredentials(symmetricSecurityKey, SecurityAlgorithms.HmacSha256)
             );
         }
