@@ -64,9 +64,16 @@ public sealed record CspViolationSummary(
         }
 
         return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? Truncate(uri.GetLeftPart(UriPartial.Authority))
+            ? Truncate(HostOrigin(uri))
             : value is "inline" or "eval" or "data" or "blob" or "wasm-eval" or "trusted-types-policy" ? value : "other";
     }
+
+    private static string HostOrigin(Uri uri) =>
+        uri.IsDefaultPort ? $"{uri.Scheme}://{uri.Host}" : $"{uri.Scheme}://{uri.Host}:{uri.Port}";
+
+    private static bool IsLineBreaking(char c) =>
+        char.IsControl(c)
+        || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator;
 
     private static string Path(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) ? Truncate(uri.AbsolutePath) : string.Empty;
@@ -83,7 +90,7 @@ public sealed record CspViolationSummary(
         {
             for (var i = 0; i < source.Length; i++)
             {
-                span[i] = char.IsControl(source[i]) ? ' ' : source[i];
+                span[i] = IsLineBreaking(source[i]) ?' ' : source[i];
             }
         });
     }

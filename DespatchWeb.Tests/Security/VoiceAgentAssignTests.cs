@@ -481,6 +481,29 @@ public class VoiceAgentAssignTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task BeyondTheTenantCap_NewTenantsAreFetchedUncached_AndTrackedTenantsStayCached()
+    {
+        var handler = new CountingHandler();
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(HubTenantTimeZoneSource.HttpClientName).Returns(_ => new HttpClient(handler, disposeHandler: false));
+        var source = new HubTenantTimeZoneSource(factory, new AgentAccessOptions { AppName = "DespatchWeb", HubAuthority = Hub, HubApiKey = "key" },
+            maxTrackedTenants: 2);
+        var ct = TestContext.Current.CancellationToken;
+
+        await source.GetAsync(1, ct);
+        await source.GetAsync(2, ct);
+        Assert.Equal(2, handler.Calls);
+
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(3, ct));
+        Assert.Equal("Pacific/Auckland", await source.GetAsync(3, ct));
+        Assert.Equal(4, handler.Calls);
+
+        await source.GetAsync(1, ct);
+        await source.GetAsync(2, ct);
+        Assert.Equal(4, handler.Calls);
+    }
+
+    [Fact]
     public async Task WhenHubNeverAnswers_TheFailureIsCachedBriefly_AndRetriedAfterItLapses()
     {
         var handler = new CountingHandler { Fail = true };

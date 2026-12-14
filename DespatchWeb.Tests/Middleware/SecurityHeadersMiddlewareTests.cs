@@ -179,6 +179,27 @@ public class SecurityHeadersMiddlewareTests
     }
 
     [Fact]
+    public void Summary_ReplacesUnicodeLineAndParagraphSeparators()
+    {
+        var summary = CspViolationSummary.Parse(
+            "{\"csp-report\":{\"violated-directive\":\"script-src\\u2028INJECTED\\u2029fake\\u0085x\"}}");
+
+        Assert.Equal("script-src INJECTED fake x", summary[0].Directive);
+    }
+
+    [Fact]
+    public void Summary_OriginOmitsUserInfo_AndKeepsNonDefaultPort()
+    {
+        var summary = CspViolationSummary.Parse(
+            "{\"csp-report\":{\"violated-directive\":\"img-src\",\"blocked-uri\":\"https://user:pass@evil.example:8443/x.png\",\"source-file\":\"https://tok@cdn.example/a.js\"}}");
+
+        Assert.Equal("https://evil.example:8443", summary[0].BlockedOrigin);
+        Assert.Equal("https://cdn.example", summary[0].SourceOrigin);
+        Assert.DoesNotContain("pass", summary[0].ToString());
+        Assert.DoesNotContain("tok@", summary[0].ToString());
+    }
+
+    [Fact]
     public void Summary_StripsQueryAndPath_FromUrls()
     {
         var summary = CspViolationSummary.Parse(

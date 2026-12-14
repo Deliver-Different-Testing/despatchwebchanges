@@ -142,8 +142,9 @@ public sealed class VoiceAgentAssignOptions
 /// The tenant's wall-clock zone from Hub, which a service-account call has no claim for. Dispatch times are written in
 /// it, so an unknown zone refuses the call instead of stamping UTC.
 /// </summary>
-public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null, string tenantsTokenPath = VoiceAgentAssignOptions.DefaultHubTenantsTokenPath)
+public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory, AgentAccessOptions options, TimeProvider? timeProvider = null, string tenantsTokenPath = VoiceAgentAssignOptions.DefaultHubTenantsTokenPath, int maxTrackedTenants = HubTenantTimeZoneSource.DefaultMaxTrackedTenants)
 {
+    public const int DefaultMaxTrackedTenants = 2000;
     public const string HttpClientName = "DespatchWeb.HubTimeZone";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(1);
@@ -158,7 +159,13 @@ public sealed class HubTenantTimeZoneSource(IHttpClientFactory httpClientFactory
     {
         if (TryServeWithoutFetch(tenantId, out var served)) return served;
 
-        var gate = _gates.GetOrAdd(tenantId, _ => new SemaphoreSlim(1, 1));
+        if (!_gates.TryGetValue(tenantId, out var gate))
+        {
+            // The tenant id is caller-supplied, so past the cap an unseen tenant is fetched uncached rather than growing the maps.
+            if (_gates.Count >= maxTrackedTenants) return await FetchAsync(tenantId, cancellationToken);
+            gate = _gates.GetOrAdd(tenantId, _ => new SemaphoreSlim(1, 1));
+        }
+
         await gate.WaitAsync(cancellationToken);
         try
         {
