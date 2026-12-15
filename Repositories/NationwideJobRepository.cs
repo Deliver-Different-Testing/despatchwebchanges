@@ -104,7 +104,7 @@ public class NationwideJobRepository(
                 var airports = await GetAirportAddressInfosAsync(
                     [departureAirportId.Value, arrivalAirportId.Value]);
 
-                Log.Debug(
+        Log.Debug(
                     "Processing airports for PrimaryFlight: {PrimaryFlightNumber}, DepartureAirportId: {DepartureAirportId}, ArrivalAirportId: {ArrivalAirportId}",
                     primaryFlightNumber, departureAirportId, arrivalAirportId);
 
@@ -621,7 +621,13 @@ public class NationwideJobRepository(
     }
 
     private static string PreserveTypedLineBreaks(string html) =>
-        System.Text.RegularExpressions.Regex.Replace(html, @"(?<!>)[ \t]*\r?\n", "<br>");
+        System.Text.RegularExpressions.Regex.Replace(
+            html,
+            @"<style\b[\s\S]*?</style>|<pre\b[\s\S]*?</pre>|<[^>]*>|[ \t]*\r?\n",
+            m => m.Value.Contains('\n') && !m.Value.StartsWith('<') && !(m.Index > 0 && html[m.Index - 1] == '>')
+                ? "<br>"
+                : m.Value,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static string FirstNonBlank(params string[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
@@ -1373,7 +1379,7 @@ public class NationwideJobRepository(
             return null;
         }
 
-                Log.Debug(
+        Log.Debug(
             "FindRelatedAgentJobAsync: Searching for job with ParentId={ParentId}, Suffix='{Suffix}', TargetGroupings={Groupings}",
             parentJobId, jobSuffix, AgentGroupingNames);
 

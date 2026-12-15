@@ -279,6 +279,18 @@ public class NationwideJobRepositoryAgentAlertTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Compose_EditedBody_LeavesNewlinesInsideTagsAlone()
+    {
+        await SeedAsync();
+
+        var email = await Repository().ComposeAgentAlertAsync(AgentId, JobId,
+            emailBody: "<p>Gate\ncode</p><p\nstyle=\"color:red\">wrapped</p>");
+        Assert.DoesNotMatch(@"<p<br>|<p[^>]*<br>[^>]*>", email.HtmlBody);
+        Assert.Contains("wrapped", email.HtmlBody);
+        Assert.Contains("Gate<br>code", email.HtmlBody);
+    }
+
+    [Fact]
     public async Task Compose_MatchesWhatIsSent()
     {
         await SeedAsync();

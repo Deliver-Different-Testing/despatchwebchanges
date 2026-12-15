@@ -209,10 +209,12 @@ public static partial class JobMappings
                               || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
 
         // Agent job indicator - check for both US (3) and NZ (6) agent grouping IDs
-        IsAgentJob = j.SpeedNavigation != null
-                     && j.SpeedNavigation.Grouping != null
-                     && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
-                         || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
+        IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.SpeedNavigation != null
+                            && j.SpeedNavigation.Grouping != null
+                            && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
         // References and amounts
         RefA = j.UcjbClientRefa,
@@ -391,10 +393,12 @@ public static partial class JobMappings
                               && j.SpeedNavigation.Grouping != null
                               && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
                                   || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
-            IsAgentJob = j.SpeedNavigation != null
-                         && j.SpeedNavigation.Grouping != null
-                         && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
-                             || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
+            IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.SpeedNavigation != null
+                            && j.SpeedNavigation.Grouping != null
+                            && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
             Vehicle = j.UcjbSizeNavigation != null
                 ? new Suggestion
