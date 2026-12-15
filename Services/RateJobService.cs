@@ -561,16 +561,13 @@ public sealed class RateJobService(
         }
         else
         {
-            // Get the closest airports in parallel — these are independent stored procedure calls
-            var fromAirportsTask = jobQueryRepository.GetClosestAirportsAsync(
+            // One after the other: both calls go through the same scoped DbContext, which allows one operation at a time
+            var closestFromAirports = await jobQueryRepository.GetClosestAirportsAsync(
                 request.PickupLat ?? 0,
                 request.PickupLong ?? 0);
-            var toAirportsTask = jobQueryRepository.GetClosestAirportsAsync(
+            var closestToAirports = await jobQueryRepository.GetClosestAirportsAsync(
                 request.DeliveryLat ?? 0,
                 request.DeliveryLong ?? 0);
-            await Task.WhenAll(fromAirportsTask, toAirportsTask);
-            var closestFromAirports = await fromAirportsTask;
-            var closestToAirports = await toAirportsTask;
 
             result.FromAirport = closestFromAirports[0];
             result.ToAirport = closestToAirports[0];
