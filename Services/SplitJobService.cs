@@ -137,6 +137,7 @@ public class SplitJobService(
                 pickupJob.DeliverToLeaveId = HandOffLeaveType;
                 pickupJob.FromAirportId = job.FromAirportId;
                 pickupJob.ToAirportId = null;
+                pickupJob.NationwideLegRole = job.NationwideLegRole is null ? null : (byte)NationwideLegRole.Pickup;
                 pickupJob.UcjbAttention = job.UcjbAttention;
                 pickupJob.PickupFromContact = job.PickupFromContact;
                 pickupJob.PickupFromPhone = job.PickupFromPhone;
@@ -179,6 +180,7 @@ public class SplitJobService(
                 deliveryJob.DeliverToLeaveId = job.DeliverToLeaveId;
                 deliveryJob.FromAirportId = null;
                 deliveryJob.ToAirportId = job.ToAirportId;
+                deliveryJob.NationwideLegRole = job.NationwideLegRole is null ? null : (byte)NationwideLegRole.Delivery;
                 deliveryJob.DeliverToContact = job.DeliverToContact;
                 deliveryJob.DeliverToPhone = job.DeliverToPhone;
                 deliveryJob.PickupAddressLine1 = meetingPointAddress.AddressLine1;

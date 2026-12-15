@@ -4456,10 +4456,12 @@ public partial class JobRepository(
                               && speed.Grouping != null
                               && (speed.Grouping.GroupingName == SpeedGroupingNames.Flight
                                   || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
-                IsAgentJob = speed != null
-                             && speed.Grouping != null
-                             && (speed.Grouping.GroupingName == SpeedGroupingNames.Agent
-                                 || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
+                IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (speed != null
+                            && speed.Grouping != null
+                            && (speed.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
                 Vehicle = vehicleSize != null
                     ? new Suggestion

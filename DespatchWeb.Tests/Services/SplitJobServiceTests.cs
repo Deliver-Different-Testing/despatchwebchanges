@@ -96,6 +96,37 @@ public class SplitJobServiceTests : IAsyncDisposable
         Assert.Equivalent(Expected, jobNumbers);
     }
 
+    [Fact]
+    public async Task SplitJobAsync_OnNationwideLeg_GivesChildrenPickupAndDeliveryRoles()
+    {
+        SeedJob(100, "JOB-500", j => j.NationwideLegRole = (byte)NationwideLegRole.Flight);
+        var service = CreateService();
+
+        var (pickupId, deliveryId) = await service.SplitJobAsync(100, "TestUser", CreateMeetingPointAddress(),
+            ct: TestContext.Current.CancellationToken);
+
+        await using var verifyCtx = new DespatchContext(_db.Options);
+        var pickup = await verifyCtx.TucJobs.FirstAsync(j => j.UcjbId == pickupId, TestContext.Current.CancellationToken);
+        var delivery = await verifyCtx.TucJobs.FirstAsync(j => j.UcjbId == deliveryId, TestContext.Current.CancellationToken);
+        Assert.Equal((byte)NationwideLegRole.Pickup, pickup.NationwideLegRole);
+        Assert.Equal((byte)NationwideLegRole.Delivery, delivery.NationwideLegRole);
+    }
+
+    [Fact]
+    public async Task SplitJobAsync_OnPlainJob_LeavesChildrenWithoutARole()
+    {
+        SeedJob(100, "JOB-500");
+        var service = CreateService();
+
+        var (pickupId, deliveryId) = await service.SplitJobAsync(100, "TestUser", CreateMeetingPointAddress(),
+            ct: TestContext.Current.CancellationToken);
+
+        await using var verifyCtx = new DespatchContext(_db.Options);
+        var children = await verifyCtx.TucJobs.Where(j => j.UcjbId == pickupId || j.UcjbId == deliveryId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.All(children, c => Assert.Null(c.NationwideLegRole));
+    }
+
     private void SeedLookupData()
     {
         // Relationship types required by the combined lookups query
