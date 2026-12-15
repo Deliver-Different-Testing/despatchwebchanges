@@ -96,7 +96,6 @@ export interface FlightAgentDialogResult {
     packageDeliverByTime?: Dayjs;
     packageDeliveryNotes?: string;
     emailSubject?: string;
-    emailNote?: string;
     emailBody?: string;
 }
 
