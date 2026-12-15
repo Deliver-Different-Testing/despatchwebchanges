@@ -202,6 +202,35 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     [Fact]
+    public async Task The_controller_refuses_customers_branch_limited_staff_and_a_missing_scope()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+
+        foreach (var scope in new ScopeContext?[]
+                 {
+                     new(ClientTypeId: 2, ClientId: 7, NpAgentId: null),
+                     new(ClientTypeId: null, ClientId: null, NpAgentId: null),
+                     new(ClientTypeId: 4, ClientId: null, NpAgentId: null, BranchIds: [1]),
+                     null
+                 })
+        {
+            var provider = Substitute.For<IScopeProvider>();
+            provider.Scope.Returns(scope);
+            var controller = new AgentQuoteRequestsController(configurator, provider)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("UserID", "9")], "test")) }
+                }
+            };
+
+            Assert.IsType<ForbidResult>(await controller.Choose(1, TestContext.Current.CancellationToken));
+        }
+
+        await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
+    }
+
+    [Fact]
     public async Task The_controller_hides_the_detail_when_the_configurator_is_unavailable()
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();

@@ -38,8 +38,13 @@ public class AgentQuoteRequestsController(
 
     private async Task<IActionResult> Forward(HttpMethod method, string path, string? json, CancellationToken ct)
     {
-        // Agent-scoped callers (network partner, client driver) must not request quotes or choose an agent.
-        if (scopeProvider.Scope?.IsAgentScoped ?? false)
+        // Deny by default: only unrestricted tenant staff. Customers, network partners and client drivers have no
+        // business choosing an agent, and a branch-limited user could name a job outside their branches, which the
+        // configurator (it only sees the job id) cannot check.
+        if (scopeProvider.Scope is not { } scope
+            || !(scope.IsInternal || scope.IsTenant || scope.IsDfAdmin)
+            || scope.IsAgentScoped
+            || scope.IsBranchScoped)
         {
             return Forbid();
         }
