@@ -4450,9 +4450,12 @@ public partial class JobRepository(
                 IsParentOrSingle = !j.ParentId.HasValue || j.ParentId == j.JobId,
                 ParentId = j.ParentId,
 
-                IsFlightJob = speed != null
+                IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                              && speed != null
                               && speed.Grouping != null
-                              && (speed.Grouping.GroupingName == SpeedGroupingNames.Flight || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
+                              && (speed.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
                 IsAgentJob = speed != null
                              && speed.Grouping != null
                              && (speed.Grouping.GroupingName == SpeedGroupingNames.Agent

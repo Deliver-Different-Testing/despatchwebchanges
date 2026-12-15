@@ -1241,9 +1241,12 @@ public class NationwideJobRepository(
             .SelectMany(j => j.Parent.InverseParent)
             .Select(siblingJob => new
             {
-                HasFlightSpeedGrouping = siblingJob.UcjbSpeedNavigation != null
-                                         && siblingJob.UcjbSpeedNavigation.Grouping != null
-                                         && (siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
+                HasFlightSpeedGrouping = siblingJob.NationwideLegRole == (byte)NationwideLegRole.Flight
+                                         || ((siblingJob.NationwideLegRole == null || siblingJob.NationwideLegRole < 1 || siblingJob.NationwideLegRole > 3)
+                                             && siblingJob.UcjbSpeedNavigation != null
+                                             && siblingJob.UcjbSpeedNavigation.Grouping != null
+                                             && (siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                                 || siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
                 HasTucJobNationwides = siblingJob.TucJobNationwides.Any()
             })
             .ToListAsync();

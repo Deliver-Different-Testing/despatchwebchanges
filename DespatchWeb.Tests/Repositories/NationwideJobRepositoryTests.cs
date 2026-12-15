@@ -3351,6 +3351,21 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         Assert.True(await repository.CanAssignAgentToJobAsync(101));
     }
 
+    [Fact]
+    public async Task CanAssignAgentToJobAsync_FlightSiblingIdentifiedByLegRole_BlocksUntilFlightBooked()
+    {
+        // The flight leg's speed grouping is named "Agent"; only its leg role says it is the flight.
+        var parentJob = CreateJobWithParent(1, "JOB001");
+        var flightJob = CreateAgentJob(100, "JOB001-F", parentJob, 99);
+        flightJob.NationwideLegRole = (byte)NationwideLegRole.Flight;
+        var pickupJob = CreateAgentJob(101, "JOB001-P", parentJob, 98);
+        pickupJob.NationwideLegRole = (byte)NationwideLegRole.Pickup;
+        _context.TucJobs.AddRange(parentJob, flightJob, pickupJob);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(await CreateRepository().CanAssignAgentToJobAsync(101));
+    }
+
     private static (DateTimeOffset Departure, DateTimeOffset Arrival, TucJob Parent, TucJob Flight)
         CreateFlightScenario()
     {

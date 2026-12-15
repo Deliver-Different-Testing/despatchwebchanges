@@ -201,9 +201,12 @@ public static partial class JobMappings
         NotifiedJobTypeId = j.NotifiedJobTypeId,
         AcceptedJobTypeId = j.AcceptedJobTypeId,
 
-        IsFlightJob = j.SpeedNavigation != null
-                      && j.SpeedNavigation.Grouping != null
-                      && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
+        IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                      || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                          && j.SpeedNavigation != null
+                          && j.SpeedNavigation.Grouping != null
+                          && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                              || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
 
         // Agent job indicator - check for both US (3) and NZ (6) agent grouping IDs
         IsAgentJob = j.SpeedNavigation != null
@@ -382,9 +385,12 @@ public static partial class JobMappings
             IsParentOrSingle = !j.ParentId.HasValue || j.ParentId == j.UcjbId,
             ParentId = j.ParentId,
 
-            IsFlightJob = j.SpeedNavigation != null
-                          && j.SpeedNavigation.Grouping != null
-                          && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
+            IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                              && j.SpeedNavigation != null
+                              && j.SpeedNavigation.Grouping != null
+                              && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
             IsAgentJob = j.SpeedNavigation != null
                          && j.SpeedNavigation.Grouping != null
                          && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
