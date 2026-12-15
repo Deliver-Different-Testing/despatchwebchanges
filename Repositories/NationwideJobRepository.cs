@@ -614,7 +614,7 @@ public class NationwideJobRepository(
         };
         var subject = FirstNonBlank(emailSubject, savedSubject) ?? AgentAlertDefaults.Subject(alertType);
         var savedOrDefaultBody = FirstNonBlank(savedBody) ?? AgentAlertDefaults.Body(alertType);
-        var body = FirstNonBlank(emailBody) ?? savedOrDefaultBody;
+        var body = FirstNonBlank(emailBody) is { } edited ? PreserveTypedLineBreaks(edited) : savedOrDefaultBody;
 
         return new AgentAlertEmail(
             alertType,
@@ -624,6 +624,9 @@ public class NationwideJobRepository(
             ?? "support@deliverdifferent.com",
             savedOrDefaultBody);
     }
+
+    private static string PreserveTypedLineBreaks(string html) =>
+        System.Text.RegularExpressions.Regex.Replace(html, @"(?<!>)[ \t]*\r?\n", "<br>");
 
     private static string FirstNonBlank(params string[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
