@@ -8,7 +8,7 @@ namespace DespatchWeb.Helpers;
 
 public static partial class JobMappings
 {
-    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -26,11 +26,11 @@ public static partial class JobMappings
             Time = j.UcjbTime,
             Booked = j.UcjbDate.CombineWithTime(j.UcjbTime),
             IsFlightJob = j.UcjbSpeedNavigation != null
-                          && j.UcjbSpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                          && j.UcjbSpeedNavigation.Grouping != null
+                          && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = j.UcjbSpeedNavigation != null
-                         && j.UcjbSpeedNavigation.GroupingId !=
-                         (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                         && !(j.UcjbSpeedNavigation.Grouping != null
+                             && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
 
             Courier = j.UcjbCourier != null ? j.UcjbCourier.Code : null,
             CourierData =
@@ -183,7 +183,7 @@ public static partial class JobMappings
             Quantity = j.UcjbQty
         };
 
-    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -193,11 +193,12 @@ public static partial class JobMappings
             ParentId = j.ParentId,
 
             IsFlightJob = j.UcjbSpeedNavigation != null
-                          && j.UcjbSpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                          && j.UcjbSpeedNavigation.Grouping != null
+                          && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = j.UcjbSpeedNavigation != null
-                         && j.UcjbSpeedNavigation.GroupingId ==
-                         (isUsCustomer ? (int)SpeedGrouping.Agent : (int)UrgentSpeedGrouping.NationwideAgent),
+                         && j.UcjbSpeedNavigation.Grouping != null
+                         && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                             || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
 
             Vehicle = j.UcjbSizeNavigation != null
                 ? new Suggestion

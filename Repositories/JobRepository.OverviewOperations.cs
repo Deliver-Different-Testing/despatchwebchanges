@@ -220,9 +220,8 @@ public partial class JobRepository
                                 Lng = c.DeliveryLongitude ?? 0
                             },
                             Flight =
-                                j.UcjbSpeedNavigation.GroupingId == (isUsCustomer
-                                    ? (int)SpeedGrouping.Flight
-                                    : (int)UrgentSpeedGrouping.Flight)
+                                j.UcjbSpeedNavigation.Grouping != null
+                                && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)
                         })
                         .ToList()
                 }
