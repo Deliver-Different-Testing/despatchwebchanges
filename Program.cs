@@ -129,6 +129,7 @@ builder.Services
     .AddAiServices();
 
 builder.Services.AddAutoMateChat();
+builder.Services.AddConfiguratorApi();
 
 builder.Services.AddTenantBranding(opts =>
 {
