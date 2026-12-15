@@ -3453,9 +3453,8 @@ public partial class JobRepository(
             ParentId = r.Job.ParentId,
 
             IsFlightJob = r.Speed != null
-                          && r.Speed.GroupingId == (isUsCustomer
-                              ? (int)SpeedGrouping.Flight
-                              : (int)UrgentSpeedGrouping.Flight),
+                          && r.Speed.Grouping != null
+                          && (r.Speed.Grouping.GroupingName == SpeedGroupingNames.Flight || r.Speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = r.Speed != null
                          && r.Speed.GroupingId == (isUsCustomer
                              ? (int)SpeedGrouping.Agent
@@ -4456,9 +4455,8 @@ public partial class JobRepository(
                 ParentId = j.ParentId,
 
                 IsFlightJob = speed != null
-                              && speed.GroupingId == (isUsCustomer
-                                  ? (int)SpeedGrouping.Flight
-                                  : (int)UrgentSpeedGrouping.Flight),
+                              && speed.Grouping != null
+                              && (speed.Grouping.GroupingName == SpeedGroupingNames.Flight || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
                 IsAgentJob = speed != null
                              && speed.GroupingId == (isUsCustomer
                                  ? (int)SpeedGrouping.Agent

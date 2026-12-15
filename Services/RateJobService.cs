@@ -528,7 +528,6 @@ public sealed class RateJobService(
     /// <returns>A result containing total miles, from/to miles, and airport information for flight jobs.</returns>
     private async Task<JobRateResult> CalculateJobRateUsAsync(JobRateRequest request)
     {
-        var isUsCustomer = infoService.UsesUsRating(); // picks the Excelerator speed groupings: US and AU
 
         // Use pre-computed flight speed flag when available (e.g. split job re-rating),
         // otherwise look up from DB
@@ -540,8 +539,7 @@ public sealed class RateJobService(
         else
         {
             var speed = await jobQueryRepository.GetJobTypeByIdAsync(request.SpeedId);
-            isFlight = speed.Grouping.GroupingId ==
-                       (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight);
+            isFlight = speed.Grouping?.GroupingName is SpeedGroupingNames.Flight or SpeedGroupingNames.NationwideFlight;
         }
 
         var result = new JobRateResult

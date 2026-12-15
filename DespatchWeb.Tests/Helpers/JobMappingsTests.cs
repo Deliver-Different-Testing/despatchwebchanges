@@ -3065,7 +3065,16 @@ public class JobMappingsTests
         var booking = new TucJobBooking
         {
             UcbkId = 1,
-            UcbkSpeedNavigation = new TucJobType { GroupingId = groupingId, UcjtName = "Speed" }
+            UcbkSpeedNavigation = new TucJobType
+            {
+                GroupingId = groupingId,
+                UcjtName = "Speed",
+                Grouping = new TucJobTypeGrouping
+                {
+                    GroupingId = groupingId,
+                    GroupingName = expectedFlight ? "Flight" : "Agent"
+                }
+            }
         };
 
         var result = JobMappings.JobRecurringMapping(isUsCustomer).Compile()(booking);

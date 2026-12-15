@@ -3142,6 +3142,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         flightSibling.ParentId = 8310;
         flightSibling.UcjbSpeed = 1;
         _context.TucJobs.Add(flightSibling);
+        _context.TucJobTypeGroupings.Add(new TucJobTypeGrouping
+        {
+            GroupingId = (int)SpeedGrouping.Flight,
+            GroupingName = "Flight"
+        });
         _context.TucJobTypes.Add(new TucJobType
         {
             UcjtId = 1,
@@ -3386,7 +3391,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
             UcjtId = id,
             UcjtName = "Agent Pickup",
             GroupingId = groupingId,
-            Grouping = new TucJobTypeGrouping { GroupingId = groupingId, GroupingName = "Agent" },
+            Grouping = new TucJobTypeGrouping
+            {
+                GroupingId = groupingId,
+                GroupingName = groupingId == (int)SpeedGrouping.Flight ? "Flight" : "Agent"
+            },
             CreatedBy = "Test",
             LastModifiedBy = "Test"
         };

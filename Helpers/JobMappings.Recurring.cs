@@ -122,11 +122,11 @@ public static partial class JobMappings
 
             // Flight card — same speed-grouping rule live jobs use (JobMappings.Core.cs).
             IsFlightJob = j.UcbkSpeedNavigation != null
-                          && j.UcbkSpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                          && j.UcbkSpeedNavigation.Grouping != null
+                          && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = j.UcbkSpeedNavigation != null
-                         && j.UcbkSpeedNavigation.GroupingId !=
-                         (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                         && !(j.UcbkSpeedNavigation.Grouping != null
+                             && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
             CalculateDimsOncePerJob = j.DimensionsType == 2,
             FromAddress = j.UcbkFromAddr,
             ToAddress = j.UcbkToAddr,

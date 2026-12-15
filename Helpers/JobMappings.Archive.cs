@@ -201,10 +201,9 @@ public static partial class JobMappings
         NotifiedJobTypeId = j.NotifiedJobTypeId,
         AcceptedJobTypeId = j.AcceptedJobTypeId,
 
-        // Flight job indicator - check for both US (2) and NZ (5) flight grouping IDs
         IsFlightJob = j.SpeedNavigation != null
-                      && (j.SpeedNavigation.GroupingId == (int)SpeedGrouping.Flight
-                          || j.SpeedNavigation.GroupingId == (int)UrgentSpeedGrouping.Flight),
+                      && j.SpeedNavigation.Grouping != null
+                      && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
 
         // Agent job indicator - check for both US (3) and NZ (6) agent grouping IDs
         IsAgentJob = j.SpeedNavigation != null
@@ -383,8 +382,8 @@ public static partial class JobMappings
             ParentId = j.ParentId,
 
             IsFlightJob = j.SpeedNavigation != null
-                          && j.SpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                          && j.SpeedNavigation.Grouping != null
+                          && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = j.SpeedNavigation != null
                          && j.SpeedNavigation.GroupingId ==
                          (isUsCustomer ? (int)SpeedGrouping.Agent : (int)UrgentSpeedGrouping.NationwideAgent),

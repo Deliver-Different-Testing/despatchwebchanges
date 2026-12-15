@@ -58,11 +58,11 @@ public static partial class JobMappings
 
         // Flight card
         IsFlightJob = j.UcjbSpeedNavigation != null
-                      && j.UcjbSpeedNavigation.GroupingId ==
-                      (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                      && j.UcjbSpeedNavigation.Grouping != null
+                      && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
         IsAgentJob = j.UcjbSpeedNavigation != null
-                     && j.UcjbSpeedNavigation.GroupingId !=
-                     (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+                     && !(j.UcjbSpeedNavigation.Grouping != null
+                         && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
 
         // Simple navigation properties
         LoggedInContactName = j.LoggedInContact != null

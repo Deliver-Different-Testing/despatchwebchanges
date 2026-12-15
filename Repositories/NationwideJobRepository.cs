@@ -1247,9 +1247,8 @@ public class NationwideJobRepository(
             .Select(siblingJob => new
             {
                 HasFlightSpeedGrouping = siblingJob.UcjbSpeedNavigation != null
-                                         && (siblingJob.UcjbSpeedNavigation.GroupingId == (int)SpeedGrouping.Flight
-                                             || siblingJob.UcjbSpeedNavigation.GroupingId ==
-                                             (int)UrgentSpeedGrouping.Flight),
+                                         && siblingJob.UcjbSpeedNavigation.Grouping != null
+                                         && (siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
                 HasTucJobNationwides = siblingJob.TucJobNationwides.Any()
             })
             .ToListAsync();
