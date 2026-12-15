@@ -301,12 +301,14 @@ public partial class CourierRepository(
     {
         var isUsTenant = infoService.IsUsTenant();
         var now = clock.TenantNow;
+        var term = CourierSearchTerm.Normalise(searchTerm);
+        var likeTerm = CourierSearchTerm.EscapeForLike(term);
 
         try
         {
             Log.Information(
                 "Starting AllActiveCouriersAsync search with term: {SearchTerm}, DG Only: {DgOnly}, Logged In Only: {LoggedInOnly}",
-                searchTerm,
+                term,
                 dgOnly,
                 loggedInOnly
             );
@@ -316,9 +318,10 @@ public partial class CourierRepository(
                     c.Active == true
                     && (EF.Functions.Like(
                             c.Code + " " + c.UccrName + " " + c.UccrSurname,
-                            $"%{searchTerm}%"
+                            $"%{likeTerm}%",
+                            CourierSearchTerm.LikeEscape.ToString()
                         )
-                        || EF.Functions.Like(c.UccrReg, $"%{searchTerm}%"))
+                        || EF.Functions.Like(c.UccrReg, $"%{likeTerm}%", CourierSearchTerm.LikeEscape.ToString()))
                 );
 
             // Filter for DG-certified couriers if dgOnly is true
@@ -342,12 +345,16 @@ public partial class CourierRepository(
                 );
             }
 
+            // Rank the typed code ahead of loose substring hits before the cap, or a short code like "3"
+            // sorts (as text) behind 50 "1xxx" couriers and never reaches the picker.
             var results = await query
-                .OrderBy(c => c.Code)
+                .OrderBy(c => c.Code == term ? 0 : EF.Functions.Like(c.Code, $"{likeTerm}%", CourierSearchTerm.LikeEscape.ToString()) ? 1 : 2)
+                .ThenBy(c => c.Code)
                 .Take(50)
-                .Select(c => new Suggestion
+                .Select(c => new CourierSuggestion
                 {
                     Id = c.UccrId,
+                    Code = c.Code,
                     Text = (isUsTenant
                         ? c.UccrName + " " + c.UccrSurname
                         : c.Code + " (" + c.UccrName + " " + c.UccrSurname + ")")
@@ -984,9 +991,10 @@ public partial class CourierRepository(
         try
         {
             ArgumentNullException.ThrowIfNull(courierCode);
+            var code = CourierSearchTerm.Normalise(courierCode);
 
             return await Context.TucCouriers
-                .Where(c => c.Code == courierCode && c.Active)
+                .Where(c => c.Code == code && c.Active)
                 .Select(c => new Suggestion
                 {
                     Id = c.UccrId,

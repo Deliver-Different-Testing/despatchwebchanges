@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {SearchSelect} from '../../../components/common/search-select/SearchSelect';
 import {useCourierSearch} from '../../../hooks/useCourierApi';
 import {getExactCourierByCode} from '../../../api/courierApi';
-import {filterCouriersForNumericSearch} from '../../job-search/lib/searchCriteria';
+import {filterCouriersForNumericSearch, normaliseCourierSearchTerm} from '../../job-search/lib/searchCriteria';
 import type {ShowToastFn} from '../../../services/toastTypes';
 import type {CourierSuggestion} from '../../../types';
 
@@ -41,7 +41,7 @@ export const CourierSearchField: React.FC<CourierSearchFieldProps> = ({
     // gets reset without inventing a "clear" prop on the shared component.
     const [resetKey, setResetKey] = useState(0);
 
-    const {data: results = [], isFetching} = useCourierSearch(term, {minLength: 1});
+    const {data: results = [], isFetching} = useCourierSearch(normaliseCourierSearchTerm(term), {minLength: 1});
     const options = filterCouriersForNumericSearch(results, term);
 
     const select = (courier: CourierSuggestion) => {
@@ -58,7 +58,7 @@ export const CourierSearchField: React.FC<CourierSearchFieldProps> = ({
         // Read the live input rather than `term`: `term` is the debounced search
         // term, and Enter routinely beats the debounce — which is exactly the case
         // this fallback exists for.
-        const code = (event.target as HTMLInputElement).value?.trim() ?? '';
+        const code = normaliseCourierSearchTerm((event.target as HTMLInputElement).value ?? '');
         if (!code) return;
         event.preventDefault();
 

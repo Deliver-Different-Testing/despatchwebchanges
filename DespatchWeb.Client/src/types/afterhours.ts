@@ -23,6 +23,7 @@ export interface TimeZoneOption {
 export interface CourierSuggestion {
     id: number;
     text: string;
+    code?: string;
 }
 
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
