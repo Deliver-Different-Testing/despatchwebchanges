@@ -8,7 +8,7 @@ namespace DespatchWeb.Helpers;
 
 public static partial class JobMappings
 {
-    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -26,12 +26,12 @@ public static partial class JobMappings
             Time = j.UcjbTime,
             Booked = j.UcjbDate.CombineWithTime(j.UcjbTime),
             IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
-                          || (j.NationwideLegRole == null
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
                               && j.UcjbSpeedNavigation != null
                               && j.UcjbSpeedNavigation.Grouping != null
                               && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
                                   || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
-            IsAgentJob = j.NationwideLegRole != null
+            IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
                          ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup
                             || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
                          : (j.UcjbSpeedNavigation != null
@@ -190,7 +190,7 @@ public static partial class JobMappings
             Quantity = j.UcjbQty
         };
 
-    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -200,14 +200,15 @@ public static partial class JobMappings
             ParentId = j.ParentId,
 
             IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
-                          || (j.NationwideLegRole == null
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
                               && j.UcjbSpeedNavigation != null
                               && j.UcjbSpeedNavigation.Grouping != null
                               && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
                                   || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
             IsAgentJob = j.UcjbSpeedNavigation != null
-                         && j.UcjbSpeedNavigation.GroupingId ==
-                         (isUsCustomer ? (int)SpeedGrouping.Agent : (int)UrgentSpeedGrouping.NationwideAgent),
+                         && j.UcjbSpeedNavigation.Grouping != null
+                         && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                             || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
 
             Vehicle = j.UcjbSizeNavigation != null
                 ? new Suggestion

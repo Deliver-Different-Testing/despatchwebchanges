@@ -41,7 +41,7 @@ public class JobMappingsFlightGroupingTests
     [MemberData(nameof(FlightCases))]
     public void JobMappingCore_DecidesFlightByGroupingName_NotId(int groupingId, string name, bool expectedFlight)
     {
-        var result = JobMappings.JobMappingCore(isUsCustomer: false).Compile()(LiveJob(Speed(groupingId, name)));
+        var result = JobMappings.JobMappingCore().Compile()(LiveJob(Speed(groupingId, name)));
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
         Assert.Equal(!expectedFlight, result.IsAgentJob);
@@ -53,7 +53,7 @@ public class JobMappingsFlightGroupingTests
     {
         var booking = new TucJobBooking { UcbkId = 1, UcbkSpeedNavigation = Speed(groupingId, name) };
 
-        var result = JobMappings.JobRecurringMapping(isUsCustomer: false).Compile()(booking);
+        var result = JobMappings.JobRecurringMapping().Compile()(booking);
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
         Assert.Equal(!expectedFlight, result.IsAgentJob);
@@ -63,7 +63,7 @@ public class JobMappingsFlightGroupingTests
     [MemberData(nameof(FlightCases))]
     public void JobDispatchMapping_DecidesFlightByGroupingName_NotId(int groupingId, string name, bool expectedFlight)
     {
-        var result = JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(LiveJob(Speed(groupingId, name)));
+        var result = JobMappings.JobDispatchMapping().Compile()(LiveJob(Speed(groupingId, name)));
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
     }
@@ -72,7 +72,7 @@ public class JobMappingsFlightGroupingTests
     [MemberData(nameof(FlightCases))]
     public void PodSearchMapping_DecidesFlightByGroupingName_NotId(int groupingId, string name, bool expectedFlight)
     {
-        var result = JobMappings.PodSearchMapping(isUsCustomer: false).Compile()(LiveJob(Speed(groupingId, name)));
+        var result = JobMappings.PodSearchMapping().Compile()(LiveJob(Speed(groupingId, name)));
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
     }
@@ -90,7 +90,7 @@ public class JobMappingsFlightGroupingTests
             SpeedNavigation = Speed(groupingId, name)
         };
 
-        var result = JobMappings.PodSearchArchivedMapping(isUsCustomer: false).Compile()(archived);
+        var result = JobMappings.PodSearchArchivedMapping().Compile()(archived);
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
     }
@@ -121,7 +121,9 @@ public class JobMappingsFlightGroupingTests
         { (byte)NationwideLegRole.Pickup, "Flight", false, true },    // role wins over a flight-named speed
         { (byte)NationwideLegRole.Delivery, "Flight", false, true },
         { null, "Flight", true, false },                              // no role: name fallback
-        { null, "Agent", false, true }
+        { null, "Agent", false, true },
+        { (byte)9, "Flight", true, false },                           // unknown role value: name fallback
+        { (byte)9, "Agent", false, true }
     };
 
     [Theory]
@@ -132,7 +134,7 @@ public class JobMappingsFlightGroupingTests
         var job = LiveJob(Speed(2, groupingName));
         job.NationwideLegRole = role;
 
-        var result = JobMappings.JobMappingCore(isUsCustomer: false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
         Assert.Equal(expectedAgent, result.IsAgentJob);
@@ -145,7 +147,7 @@ public class JobMappingsFlightGroupingTests
     {
         var booking = new TucJobBooking { UcbkId = 1, UcbkSpeedNavigation = Speed(2, groupingName), NationwideLegRole = role };
 
-        var result = JobMappings.JobRecurringMapping(isUsCustomer: false).Compile()(booking);
+        var result = JobMappings.JobRecurringMapping().Compile()(booking);
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
         Assert.Equal(expectedAgent, result.IsAgentJob);
@@ -159,8 +161,8 @@ public class JobMappingsFlightGroupingTests
         var job = LiveJob(Speed(2, groupingName));
         job.NationwideLegRole = role;
 
-        Assert.Equal(expectedFlight, JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(job).IsFlightJob);
-        Assert.Equal(expectedFlight, JobMappings.PodSearchMapping(isUsCustomer: false).Compile()(job).IsFlightJob);
+        Assert.Equal(expectedFlight, JobMappings.JobDispatchMapping().Compile()(job).IsFlightJob);
+        Assert.Equal(expectedFlight, JobMappings.PodSearchMapping().Compile()(job).IsFlightJob);
     }
 
     [Theory]
@@ -181,6 +183,35 @@ public class JobMappingsFlightGroupingTests
         };
 
         Assert.Equal(expectedFlight, JobMappings.JobArchiveMapping.Compile()(archived).IsFlightJob);
-        Assert.Equal(expectedFlight, JobMappings.PodSearchArchivedMapping(isUsCustomer: false).Compile()(archived).IsFlightJob);
+        Assert.Equal(expectedFlight, JobMappings.PodSearchArchivedMapping().Compile()(archived).IsFlightJob);
+    }
+
+    public static TheoryData<int, string, bool> AgentCases => new()
+    {
+        { 3, "Agent", true },                    // Crisis (US numbering)
+        { 6, "Nationwide Agent", true },         // Urgent NZ
+        { 3, "P2P Regional", false },            // Urgent NZ id 3 is not an agent grouping
+        { 2, "Flight", false }
+    };
+
+    [Theory]
+    [MemberData(nameof(AgentCases))]
+    public void AgentMappings_DecideAgentByGroupingName_NotId(int groupingId, string name, bool expectedAgent)
+    {
+        var job = LiveJob(Speed(groupingId, name));
+        var archived = new TucJobArchive
+        {
+            UcjbId = 1,
+            UcjbNumber = "ARCH-1",
+            UcjbDate = new DateTime(2024, 1, 15),
+            UcjbTime = new DateTime(2024, 1, 15, 10, 0, 0),
+            SpeedNavigation = Speed(groupingId, name),
+            PricingBreakdowns = new List<PricingBreakdownArchive>(),
+            TucJobItemsArchives = new List<TucJobItemsArchive>()
+        };
+
+        Assert.Equal(expectedAgent, JobMappings.PodSearchMapping().Compile()(job).IsAgentJob);
+        Assert.Equal(expectedAgent, JobMappings.PodSearchArchivedMapping().Compile()(archived).IsAgentJob);
+        Assert.Equal(expectedAgent, JobMappings.JobArchiveMapping.Compile()(archived).IsAgentJob);
     }
 }
