@@ -121,12 +121,19 @@ public static partial class JobMappings
             SpeedName = j.UcbkSpeedNavigation != null ? j.UcbkSpeedNavigation.UcjtName : null,
 
             // Flight card — same speed-grouping rule live jobs use (JobMappings.Core.cs).
-            IsFlightJob = j.UcbkSpeedNavigation != null
-                          && j.UcbkSpeedNavigation.Grouping != null
-                          && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
-            IsAgentJob = j.UcbkSpeedNavigation != null
-                         && !(j.UcbkSpeedNavigation.Grouping != null
-                             && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+            IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || (j.NationwideLegRole == null
+                              && j.UcbkSpeedNavigation != null
+                              && j.UcbkSpeedNavigation.Grouping != null
+                              && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+            IsAgentJob = j.NationwideLegRole != null
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup
+                            || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.UcbkSpeedNavigation != null
+                            && !(j.UcbkSpeedNavigation.Grouping != null
+                                && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                    || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight))),
             CalculateDimsOncePerJob = j.DimensionsType == 2,
             FromAddress = j.UcbkFromAddr,
             ToAddress = j.UcbkToAddr,

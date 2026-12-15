@@ -340,6 +340,8 @@ public partial class TucJobBooking
 
     public int? ToAirportId { get; set; }
 
+    public byte? NationwideLegRole { get; set; }
+
     public DateTime? DeliverByTime { get; set; }
 
     public decimal? CourierPayment { get; set; }
