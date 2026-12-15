@@ -631,9 +631,8 @@ describe('FlightAgentDataTable', () => {
                 fireEvent.click(screen.getAllByRole('button', {name: 'Assign job'})[0]);
                 expect(props.onAddAgentToJob).toHaveBeenCalledWith(mockAgent);
 
-                // Quote request
-                fireEvent.click(screen.getAllByRole('button', {name: 'Send quote request'})[0]);
-                expect(props.onSendQuoteRequest).toHaveBeenCalledWith(mockAgent);
+                // Hidden until Request quotes ships: it used to send the full agent alert with a dead link.
+                expect(screen.queryByRole('button', {name: 'Send quote request'})).not.toBeInTheDocument();
             });
 
             it('shows the compliance badge with its words and as-at date, and no badge when absent', () => {
