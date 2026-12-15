@@ -40,6 +40,7 @@ public sealed class ConfiguratorQuoteRequestClient(
     {
         if (!IsConfigured)
         {
+            Log.Warning("Agent quote requests are not configured: set ConfiguratorApi:BaseUrl and mount the configurator service-account token");
             return ConfiguratorResult.Unavailable;
         }
 
@@ -73,7 +74,10 @@ public sealed class ConfiguratorQuoteRequestClient(
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 Log.Warning("Configurator request {Method} {Path} failed ({Type})", method, relativePath, ex.GetType().Name);
-                return ConfiguratorResult.Unavailable;
+                // A write that timed out may still have gone through, so it must not read as a plain failure.
+                return method != HttpMethod.Get && ex is TaskCanceledException
+                    ? new ConfiguratorResult((int)HttpStatusCode.GatewayTimeout, null)
+                    : ConfiguratorResult.Unavailable;
             }
         }
 

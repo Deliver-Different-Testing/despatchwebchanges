@@ -26,7 +26,7 @@ public class AgentQuoteRequestsController(
 
     [HttpGet]
     public Task<IActionResult> GetForJob([FromQuery] int jobId, CancellationToken ct) =>
-        Forward(HttpMethod.Get, $"?jobId={jobId}", null, ct);
+        jobId > 0 ? Forward(HttpMethod.Get, $"?jobId={jobId}", null, ct) : Task.FromResult<IActionResult>(BadRequest(new { error = "jobId is required" }));
 
     [HttpPost("{quoteId:int}/choose")]
     public Task<IActionResult> Choose(int quoteId, CancellationToken ct) =>
@@ -42,7 +42,7 @@ public class AgentQuoteRequestsController(
         // business choosing an agent, and a branch-limited user could name a job outside their branches, which the
         // configurator (it only sees the job id) cannot check.
         if (scopeProvider.Scope is not { } scope
-            || !(scope.IsInternal || scope.IsTenant || scope.IsDfAdmin)
+            || !(scope.IsTenant || scope.IsDfAdmin)
             || scope.IsAgentScoped
             || scope.IsBranchScoped)
         {
@@ -55,8 +55,15 @@ public class AgentQuoteRequestsController(
         }
 
         var result = await configurator.SendAsync(method, path, json, userId, ct);
-        return result.Status == StatusCodes.Status503ServiceUnavailable
-            ? StatusCode(result.Status, new { error = "Agent quote requests are unavailable right now." })
-            : new ContentResult { StatusCode = result.Status, Content = result.Body, ContentType = "application/json" };
+
+        // 401/403/5xx from the configurator are about the service link, not this user. Passing a 401 on would look
+        // like an expired session to the SPA and sign the user out.
+        return result.Status switch
+        {
+            StatusCodes.Status504GatewayTimeout => StatusCode(result.Status, new { error = "No answer from the quote service. Refresh to see whether it went through." }),
+            StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden or >= 500
+                => StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Agent quote requests are unavailable right now." }),
+            _ => new ContentResult { StatusCode = result.Status, Content = result.Body, ContentType = "application/json" }
+        };
     }
 }

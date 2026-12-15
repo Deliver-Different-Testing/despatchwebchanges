@@ -33,7 +33,10 @@ public sealed class ConfiguratorTokenProvider(
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(15);
+
     private CachedToken? _cached;
+    private DateTimeOffset _retryAfter = DateTimeOffset.MinValue;
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(options.Value.BaseUrl) && (DevSecretUsable || File.Exists(options.Value.AssertionPath));
@@ -55,7 +58,17 @@ public sealed class ConfiguratorTokenProvider(
                 return again;
             }
 
+            if (timeProvider.GetUtcNow() < _retryAfter)
+            {
+                return null;
+            }
+
             _cached = await RequestAsync(ct);
+            if (_cached is null)
+            {
+                _retryAfter = timeProvider.GetUtcNow() + FailureBackoff;
+            }
+
             return _cached?.Value;
         }
         finally

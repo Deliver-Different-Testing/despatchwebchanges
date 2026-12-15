@@ -10,6 +10,7 @@ using DespatchWeb.Services.Configurator;
 using DespatchWeb.Tests.Services.AutoMate;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -208,6 +209,7 @@ public sealed class ConfiguratorApiTests : IDisposable
 
         foreach (var scope in new ScopeContext?[]
                  {
+                     new(ClientTypeId: 1, ClientId: null, NpAgentId: null),
                      new(ClientTypeId: 2, ClientId: 7, NpAgentId: null),
                      new(ClientTypeId: null, ClientId: null, NpAgentId: null),
                      new(ClientTypeId: 4, ClientId: null, NpAgentId: null, BranchIds: [1]),
@@ -228,6 +230,39 @@ public sealed class ConfiguratorApiTests : IDisposable
         }
 
         await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
+    }
+
+    [Theory]
+    [InlineData(401, 503)]
+    [InlineData(403, 503)]
+    [InlineData(500, 503)]
+    [InlineData(504, 504)]
+    [InlineData(400, 400)]
+    [InlineData(404, 404)]
+    public async Task The_controller_never_passes_a_service_link_failure_to_the_browser_as_its_own_status(int upstream, int expected)
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        configurator.SendAsync(HttpMethod.Post, "/3/choose", null, 9, Arg.Any<CancellationToken>())
+            .Returns(new ConfiguratorResult(upstream, "{}"));
+
+        var result = await Controller(configurator).Choose(3, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, ((IStatusCodeActionResult)result).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_failed_token_exchange_is_not_retried_on_every_call()
+    {
+        _handler.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        var provider = Provider();
+
+        Assert.Null(await provider.GetTokenAsync(TestContext.Current.CancellationToken));
+        Assert.Null(await provider.GetTokenAsync(TestContext.Current.CancellationToken));
+        Assert.Single(_handler.Requests);
+
+        _time.Advance(TimeSpan.FromSeconds(20));
+        _handler.Responder = _ => Token("t2");
+        Assert.Equal("t2", await provider.GetTokenAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
