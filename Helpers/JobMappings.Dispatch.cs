@@ -8,7 +8,7 @@ namespace DespatchWeb.Helpers;
 
 public static partial class JobMappings
 {
-    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> JobDispatchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -183,7 +183,7 @@ public static partial class JobMappings
             Quantity = j.UcjbQty
         };
 
-    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJob, DispatchJobViewModel>> PodSearchMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -196,8 +196,9 @@ public static partial class JobMappings
                           && j.UcjbSpeedNavigation.Grouping != null
                           && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = j.UcjbSpeedNavigation != null
-                         && j.UcjbSpeedNavigation.GroupingId ==
-                         (isUsCustomer ? (int)SpeedGrouping.Agent : (int)UrgentSpeedGrouping.NationwideAgent),
+                         && j.UcjbSpeedNavigation.Grouping != null
+                         && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                             || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
 
             Vehicle = j.UcjbSizeNavigation != null
                 ? new Suggestion

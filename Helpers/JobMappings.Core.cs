@@ -26,7 +26,7 @@ public static partial class JobMappings
                 : string.Empty
         };
 
-    public static Expression<Func<TucJob, JobViewModel>> JobMappingCore(bool isUsCustomer) => j => new JobViewModel
+    public static Expression<Func<TucJob, JobViewModel>> JobMappingCore() => j => new JobViewModel
     {
         AngularId = Guid.NewGuid(),
         ClientId = j.UcjbClientId,

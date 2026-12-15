@@ -539,6 +539,11 @@ public sealed class RateJobService(
         else
         {
             var speed = await jobQueryRepository.GetJobTypeByIdAsync(request.SpeedId);
+            if (speed.Grouping == null)
+            {
+                Log.Warning("Speed {SpeedId} has no grouping loaded; rating it as a non-flight job", request.SpeedId);
+            }
+
             isFlight = speed.Grouping?.GroupingName is SpeedGroupingNames.Flight or SpeedGroupingNames.NationwideFlight;
         }
 

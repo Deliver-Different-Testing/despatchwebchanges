@@ -8,7 +8,7 @@ namespace DespatchWeb.Helpers;
 
 public static partial class JobMappings
 {
-    public static Expression<Func<TucJobBooking, JobViewModel>> JobRecurringMapping(bool isUsCustomer) => j =>
+    public static Expression<Func<TucJobBooking, JobViewModel>> JobRecurringMapping() => j =>
         new JobRecurringViewModel
         {
             AngularId = Guid.NewGuid(),

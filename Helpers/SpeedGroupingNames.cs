@@ -10,4 +10,9 @@ public static class SpeedGroupingNames
 
     /// <summary>Urgent NZ seeds its flight grouping (id 5) under this name.</summary>
     public const string NationwideFlight = "Nationwide Flight";
+
+    public const string Agent = "Agent";
+
+    /// <summary>Urgent NZ seeds its agent grouping (id 6) under this name.</summary>
+    public const string NationwideAgent = "Nationwide Agent";
 }

@@ -93,7 +93,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var liveMapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var liveMapping = JobMappings.JobMappingCore().Compile();
         var archiveMapping = JobMappings.JobArchiveMapping.Compile();
         var liveResult = liveMapping(liveJob);
         var archiveResult = archiveMapping(archivedJob);
@@ -138,7 +138,7 @@ public class JobMappingsTests
                 { Archived(1, 2), Archived(5, null), Archived(2, 3), Archived(4, 1), Archived(3, null) }
         };
 
-        var live = JobMappings.JobMappingCore(false).Compile()(liveJob);
+        var live = JobMappings.JobMappingCore().Compile()(liveJob);
         var archived = JobMappings.JobArchiveMapping.Compile()(archivedJob);
 
         Assert.Equal([4, 1, 2, 3, 5], live.ParcelDimensions.Select(p => p.ItemId));
@@ -165,7 +165,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var result = JobMappings.JobMappingCore(isUsCustomer).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         // Assert
         Assert.Equal("Jane Doe", result.DispatcherName);
@@ -191,7 +191,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var result = JobMappings.JobMappingCore(isUsCustomer).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         // Assert
         Assert.Null(result.DispatcherName);
@@ -238,7 +238,7 @@ public class JobMappingsTests
             TucJobNationwides = new List<TucJobNationwide>()
         };
 
-        var result = JobMappings.JobMappingCore(isUsCustomer).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal("1 Pickup St", result.FromAddress);
         Assert.Equal("2 Delivery Rd", result.ToAddress);
@@ -286,7 +286,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -314,7 +314,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -342,7 +342,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1012,7 +1012,7 @@ public class JobMappingsTests
             UcjbDate = new DateTime(2024, 1, 15)
         };
 
-        var mapping = JobMappings.JobDispatchMapping(isUsCustomer: false).Compile();
+        var mapping = JobMappings.JobDispatchMapping().Compile();
         var result = mapping(liveJob);
 
         Assert.False(result.PreBook);
@@ -1036,9 +1036,9 @@ public class JobMappingsTests
             UcjbClientRefa = "PO-4471"
         };
 
-        Assert.Equal("PO-4471", JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(liveJob).RefA);
-        Assert.Equal("PO-4471", JobMappings.PodSearchMapping(isUsCustomer: false).Compile()(liveJob).RefA);
-        Assert.Equal("PO-4471", JobMappings.PodSearchArchivedMapping(isUsCustomer: false).Compile()(archivedJob).RefA);
+        Assert.Equal("PO-4471", JobMappings.JobDispatchMapping().Compile()(liveJob).RefA);
+        Assert.Equal("PO-4471", JobMappings.PodSearchMapping().Compile()(liveJob).RefA);
+        Assert.Equal("PO-4471", JobMappings.PodSearchArchivedMapping().Compile()(archivedJob).RefA);
     }
 
     [Fact]
@@ -1062,9 +1062,9 @@ public class JobMappingsTests
             NpAgent = partner
         };
 
-        Assert.Equal("Proline Cabs", JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(liveJob).NetworkPartnerName);
-        Assert.Equal("Proline Cabs", JobMappings.PodSearchMapping(isUsCustomer: false).Compile()(liveJob).NetworkPartnerName);
-        Assert.Equal("Proline Cabs", JobMappings.PodSearchArchivedMapping(isUsCustomer: false).Compile()(archivedJob).NetworkPartnerName);
+        Assert.Equal("Proline Cabs", JobMappings.JobDispatchMapping().Compile()(liveJob).NetworkPartnerName);
+        Assert.Equal("Proline Cabs", JobMappings.PodSearchMapping().Compile()(liveJob).NetworkPartnerName);
+        Assert.Equal("Proline Cabs", JobMappings.PodSearchArchivedMapping().Compile()(archivedJob).NetworkPartnerName);
     }
 
     [Theory]
@@ -1088,7 +1088,7 @@ public class JobMappingsTests
             PartnerJobGuid = linked ? Guid.NewGuid() : null, PartnerPairingId = 7, PartnerPairing = pairing
         };
 
-        Assert.Equal(expected, JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(job).SentToPartnerName);
+        Assert.Equal(expected, JobMappings.JobDispatchMapping().Compile()(job).SentToPartnerName);
     }
 
     [Fact]
@@ -1097,9 +1097,9 @@ public class JobMappingsTests
         var liveJob = new TucJob { UcjbId = 1, UcjbNumber = "JOB-1", UcjbDate = new DateTime(2024, 1, 15) };
         var archivedJob = new TucJobArchive { UcjbId = 1, UcjbNumber = "JOB-1", UcjbDate = new DateTime(2024, 1, 15) };
 
-        Assert.Null(JobMappings.JobDispatchMapping(isUsCustomer: false).Compile()(liveJob).NetworkPartnerName);
-        Assert.Null(JobMappings.PodSearchMapping(isUsCustomer: false).Compile()(liveJob).NetworkPartnerName);
-        Assert.Null(JobMappings.PodSearchArchivedMapping(isUsCustomer: false).Compile()(archivedJob).NetworkPartnerName);
+        Assert.Null(JobMappings.JobDispatchMapping().Compile()(liveJob).NetworkPartnerName);
+        Assert.Null(JobMappings.PodSearchMapping().Compile()(liveJob).NetworkPartnerName);
+        Assert.Null(JobMappings.PodSearchArchivedMapping().Compile()(archivedJob).NetworkPartnerName);
     }
 
     [Fact]
@@ -1653,7 +1653,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Should use UcjbAmount directly
@@ -1677,7 +1677,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Should fall back to UcjbAmount
@@ -1704,7 +1704,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1730,7 +1730,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1756,7 +1756,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1779,7 +1779,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1810,7 +1810,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Should use child items when available
@@ -1842,7 +1842,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Should fall back to parent items
@@ -1868,7 +1868,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1908,7 +1908,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -1945,7 +1945,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Only parent item should be in pallet info
@@ -1970,7 +1970,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2022,7 +2022,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2063,7 +2063,7 @@ public class JobMappingsTests
             }
         };
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal("GS-T2T", result.AssignedFlight!.FlightNumber);
         var segment = Assert.Single(result.AssignedFlight.FlightSegments);
@@ -2107,7 +2107,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2151,7 +2151,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2176,7 +2176,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2518,7 +2518,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Job phone takes priority
@@ -2545,7 +2545,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2572,7 +2572,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2599,7 +2599,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2626,7 +2626,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert
@@ -2652,7 +2652,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(false).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(job);
 
         // Assert - Should skip empty job phone and use direct line
@@ -2694,7 +2694,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(childJob);
 
         // Assert - Should inherit parent's items
@@ -2737,7 +2737,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(childJob);
 
         // Assert - Should inherit parent's pallet info
@@ -2780,7 +2780,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(childJob);
 
         // Assert - Should inherit parent's flags
@@ -2824,7 +2824,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(childJob);
 
         // Assert
@@ -2867,7 +2867,7 @@ public class JobMappingsTests
         };
 
         // Act
-        var mapping = JobMappings.JobMappingCore(isUsCustomer).Compile();
+        var mapping = JobMappings.JobMappingCore().Compile();
         var result = mapping(stopChildJob);
 
         // Assert - Should use its own child items, NOT parent's
@@ -2916,7 +2916,7 @@ public class JobMappingsTests
         // pairing whose PartnerTenantName is the OTHER tenant's name.
         var job = PartnerLinkedJob();
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal("Acme Couriers", result.PartnerTenantName);
     }
@@ -2929,7 +2929,7 @@ public class JobMappingsTests
         // shows the stale banner regardless of the DB column, so assert it flows through.
         var job = PartnerLinkedJob();
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal(7, result.PartnerPairingId);
     }
@@ -2954,7 +2954,7 @@ public class JobMappingsTests
             TucJobNationwides = new List<TucJobNationwide>()
         };
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal((int)JobRelationshipTypes.SplitParent, result.JobRelationshipTypeId);
     }
@@ -3020,7 +3020,7 @@ public class JobMappingsTests
             TucJobNationwides = new List<TucJobNationwide>()
         };
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Equal("Despatch Origin", result.PartnerTenantName);
     }
@@ -3046,7 +3046,7 @@ public class JobMappingsTests
             TucJobNationwides = new List<TucJobNationwide>()
         };
 
-        var result = JobMappings.JobMappingCore(false).Compile()(job);
+        var result = JobMappings.JobMappingCore().Compile()(job);
 
         Assert.Null(result.PartnerTenantName);
     }
@@ -3077,7 +3077,7 @@ public class JobMappingsTests
             }
         };
 
-        var result = JobMappings.JobRecurringMapping(isUsCustomer).Compile()(booking);
+        var result = JobMappings.JobRecurringMapping().Compile()(booking);
 
         Assert.Equal(expectedFlight, result.IsFlightJob);
         Assert.Equal(expectedAgent, result.IsAgentJob);
@@ -3090,7 +3090,7 @@ public class JobMappingsTests
     {
         var booking = new TucJobBooking { UcbkId = 1, UcbkSpeedNavigation = null };
 
-        var result = JobMappings.JobRecurringMapping(isUsCustomer).Compile()(booking);
+        var result = JobMappings.JobRecurringMapping().Compile()(booking);
 
         Assert.False(result.IsFlightJob);
         Assert.False(result.IsAgentJob);
@@ -3108,7 +3108,7 @@ public class JobMappingsTests
             ]
         };
 
-        var result = JobMappings.JobRecurringMapping(false).Compile()(booking);
+        var result = JobMappings.JobRecurringMapping().Compile()(booking);
 
         var parcel = Assert.Single(result.ParcelDimensions);
         Assert.Equal(3, parcel.ItemId);
