@@ -3,13 +3,16 @@ import {
     Alert, Box, Button, Checkbox, Group, List, NumberInput, Paper, SimpleGrid, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
 import {useDebouncedValue} from '@mantine/hooks';
+import {useQueryClient} from '@tanstack/react-query';
 import {AlertCircle, ArrowRight, Send, UserSearch} from 'lucide-react';
 
 import {DialogFooter, DialogHeader, DialogShell, dialogSize, sectionLabelProps, sectionPaperProps} from '../shared/mantine';
 import {Icon} from '../../common/icon/Icon';
+import {queryKeys} from '../../../api';
+import {agentQuoteRequestsApi} from '../../../api/agentQuoteRequestsApi';
 import {useCreateAgentQuoteRequest, usePreviewAgentQuoteRequest} from '../../../hooks/useAgentQuoteRequests';
 import type {ShowToastFn} from '../../../services/toastTypes';
-import type {AgentQuoteRequestInput, AgentQuoteRequestResult} from '../../../types/agentQuoteRequests';
+import type {AgentQuoteLeg, AgentQuoteRequestInput, AgentQuoteRequestResult} from '../../../types/agentQuoteRequests';
 import {LEG_LABELS} from '../agent-quote-replies-dialog/agentQuoteLabels';
 import {AgentPicker, type QuoteAgentChoice} from './AgentPicker';
 
@@ -64,6 +67,9 @@ const PREVIEW_DEBOUNCE_MS = 400;
 const NO_LEG_DEFAULTS: Partial<Record<RequestLeg, LegDefaults>> = {};
 export const PREFILL_HINT = 'Filled from the job; you can change it.';
 
+const GATEWAY_TIMEOUT = 504;
+const SENT_BUT_UNCONFIRMED = 'Sent, confirm in the replies view';
+
 const errorText = (error: unknown): string => (error as {message?: string} | null)?.message ?? 'Something went wrong.';
 const blankToNull = (value: string): string | null => (value.trim() ? value.trim() : null);
 
@@ -103,6 +109,7 @@ export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> =
     const [sendError, setSendError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
 
+    const queryClient = useQueryClient();
     const create = useCreateAgentQuoteRequest();
     const preview = usePreviewAgentQuoteRequest();
 
@@ -164,15 +171,45 @@ export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> =
         else if (currentLeg) goTo(stepIndex === 0 ? 'legs' : (legs[stepIndex - 1] ?? 'legs'));
     };
 
+    const fetchLegs = (): Promise<AgentQuoteLeg[]> => queryClient.fetchQuery({
+        queryKey: queryKeys.agentQuoteRequests.legs(jobId),
+        queryFn: () => agentQuoteRequestsApi.getLegs(jobId),
+        staleTime: 0,
+    });
+
+    /** A 504 means the create timed out; the posting may still have been made, so look before offering a retry. */
+    const recoverTimedOutLeg = async (leg: RequestLeg, knownPostingIds: Set<number>) => {
+        let current: AgentQuoteLeg[];
+        try {
+            current = (await fetchLegs()) ?? [];
+        } catch {
+            throw new Error('The request timed out and we could not check whether it went through. Check the replies view before sending again.');
+        }
+        const posting = current.find(item => item.legType === leg && !knownPostingIds.has(item.postingId));
+        if (!posting) throw new Error('The request timed out. Nothing was sent, so you can send it again.');
+        await queryClient.invalidateQueries({queryKey: queryKeys.agentQuoteRequests.all});
+        return {
+            postingId: posting.postingId,
+            agents: posting.replies.map(item => ({agentId: item.agentId, quoteId: item.quoteId, emailQueued: false, note: SENT_BUT_UNCONFIRMED})),
+        } satisfies AgentQuoteRequestResult;
+    };
+
     const handleSend = async () => {
         setSending(true);
         setSendError(null);
         const done = {...results};
         try {
+            let knownPostingIds: Set<number> | null = null;
             for (const leg of legs) {
                 if (done[leg]) continue;
                 try {
-                    done[leg] = await create.mutateAsync(buildInput(leg, true));
+                    knownPostingIds ??= new Set((await fetchLegs().catch(() => []) ?? []).map(item => item.postingId));
+                    try {
+                        done[leg] = await create.mutateAsync(buildInput(leg, true));
+                    } catch (error) {
+                        if ((error as {status?: number} | null)?.status !== GATEWAY_TIMEOUT) throw error;
+                        done[leg] = await recoverTimedOutLeg(leg, knownPostingIds);
+                    }
                     onSent?.(done[leg]);
                 } catch (error) {
                     setSendError(`${LEG_LABELS[leg]}: ${errorText(error)}`);

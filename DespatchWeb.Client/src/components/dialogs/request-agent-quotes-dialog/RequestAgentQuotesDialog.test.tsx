@@ -274,6 +274,61 @@ describe('RequestAgentQuotesDialog', () => {
         expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({legType: 'Delivery'}));
         expect(await screen.findAllByText(/Email queued/)).toHaveLength(2);
     });
+
+    describe('when the create times out with a 504', () => {
+        const timedOut = {status: 504, statusText: 'x', message: 'Refresh to see whether it went through.'};
+        const posted = (postingId: number) => ({
+            postingId, jobId: 7, legType: 'Delivery' as const, town: 'St Louis', state: 'MO', postCode: '63101',
+            replies: [{
+                quoteId: 11, agentId: 1, agentName: 'Alpha Freight', phone: '', bookingEmail: '', status: 'Requested' as const,
+                note: '', isCheapest: false, isChosen: false,
+            }],
+        });
+
+        it('marks the leg as sent and does not send it again when the posting exists', async () => {
+            const user = setupUser();
+            api.create.mockRejectedValue(timedOut);
+            api.getLegs.mockResolvedValueOnce([]);
+            api.getLegs.mockResolvedValue([posted(9)]);
+            renderDialog({preselectedAgentIds: [1]});
+            await next(user);
+            await next(user, 'Review');
+            await user.click(screen.getByRole('button', {name: /Send request/}));
+
+            expect(await screen.findByText(/confirm in the replies view/i)).toBeInTheDocument();
+            expect(screen.getByRole('listitem', {name: /Alpha Freight/})).toBeInTheDocument();
+            expect(api.create).toHaveBeenCalledTimes(1);
+            expect(screen.queryByRole('button', {name: /Send request/})).not.toBeInTheDocument();
+        });
+
+        it('says nothing was sent and allows a retry when no posting exists', async () => {
+            const user = setupUser();
+            api.create.mockRejectedValueOnce(timedOut);
+            api.create.mockResolvedValueOnce({postingId: 9, agents: [{agentId: 1, quoteId: 11, emailQueued: true}]});
+            api.getLegs.mockResolvedValue([]);
+            renderDialog({preselectedAgentIds: [1]});
+            await next(user);
+            await next(user, 'Review');
+            await user.click(screen.getByRole('button', {name: /Send request/}));
+
+            expect(await screen.findByText(/nothing was sent/i)).toBeInTheDocument();
+            await user.click(screen.getByRole('button', {name: /Send request/}));
+            await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+            expect(await screen.findByText(/Email queued/)).toBeInTheDocument();
+        });
+
+        it('ignores a posting that already existed before this send', async () => {
+            const user = setupUser();
+            api.create.mockRejectedValueOnce(timedOut);
+            api.getLegs.mockResolvedValue([posted(3)]);
+            renderDialog({preselectedAgentIds: [1]});
+            await next(user);
+            await next(user, 'Review');
+            await user.click(screen.getByRole('button', {name: /Send request/}));
+
+            expect(await screen.findByText(/nothing was sent/i)).toBeInTheDocument();
+        });
+    });
 });
 
 function baseProps(): RequestAgentQuotesDialogProps {
