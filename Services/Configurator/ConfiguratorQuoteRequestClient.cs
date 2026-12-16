@@ -44,6 +44,12 @@ public sealed class ConfiguratorQuoteRequestClient(
             return ConfiguratorResult.Unavailable;
         }
 
+        if (!Uri.TryCreate(options.Value.BaseUrl, UriKind.Absolute, out _))
+        {
+            Log.Warning("ConfiguratorApi:BaseUrl is not an absolute URL");
+            return ConfiguratorResult.Unavailable;
+        }
+
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var token = await tokens.GetTokenAsync(ct);

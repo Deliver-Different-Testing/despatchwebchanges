@@ -106,7 +106,7 @@ extraVolumes:
             audience: integrationmanager
             expirationSeconds: 600
             path: im-token
-        # Exchanged with the configurator for a scoped service token (agent quote requests, RFC 8693).
+        # Sent as the bearer to the configurator's service API (agent quote requests); the configurator validates it.
         - serviceAccountToken:
             audience: configurator
             expirationSeconds: 600
