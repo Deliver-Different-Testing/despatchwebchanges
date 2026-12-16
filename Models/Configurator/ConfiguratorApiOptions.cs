@@ -11,8 +11,6 @@ public sealed class ConfiguratorApiOptions
     /// </summary>
     public string? BaseUrl { get; set; }
 
-    public string ClientId { get; set; } = "despatchweb";
-
     /// <summary>The projected token whose audience is "configurator".</summary>
     public string AssertionPath { get; set; } = "/var/run/secrets/dfrnt/configurator-token";
 

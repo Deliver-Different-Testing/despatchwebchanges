@@ -10,8 +10,6 @@ public interface IConfiguratorTokenProvider
     bool IsConfigured { get; }
 
     Task<string?> GetTokenAsync(CancellationToken ct);
-
-    void Invalidate();
 }
 
 /// <summary>
@@ -52,10 +50,5 @@ public sealed class ConfiguratorTokenProvider(
             Log.Warning("Configurator service account token could not be read ({Type})", ex.GetType().Name);
             return null;
         }
-    }
-
-    // Nothing is cached, so the next read already has whatever the kubelet last wrote.
-    public void Invalidate()
-    {
     }
 }

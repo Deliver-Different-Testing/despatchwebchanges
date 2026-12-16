@@ -8,9 +8,8 @@ public static class ConfiguratorApiServiceCollectionExtensions
     public static void AddConfiguratorApi(this IServiceCollection services)
     {
         services.AddOptions<ConfiguratorApiOptions>().BindConfiguration(ConfiguratorApiOptions.SectionName);
-        services.AddSingleton(TimeProvider.System);
 
-        // No retry handler: the client retries once itself, on an expired token only.
+        // No retry handler: quote writes are not idempotent.
         services.AddSingleton<IConfiguratorTokenProvider, ConfiguratorTokenProvider>();
         services.AddHttpClient<IConfiguratorQuoteRequestClient, ConfiguratorQuoteRequestClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
     }

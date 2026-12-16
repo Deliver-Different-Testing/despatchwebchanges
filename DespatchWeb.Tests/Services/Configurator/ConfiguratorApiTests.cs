@@ -94,7 +94,7 @@ public sealed class ConfiguratorApiTests : IDisposable
         tokens.IsConfigured.Returns(true);
         tokens.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("t1");
         var api = new FakeHandler { Responder = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") } };
-        var client = new ConfiguratorQuoteRequestClient(new HttpClient(api), tokens, Options());
+        var client = new ConfiguratorQuoteRequestClient(new HttpClient(api), tokens, Options(), AutoMateTestEnv.Environment("Production"));
 
         var result = await client.SendAsync(HttpMethod.Get, "?jobId=5", null, 77, TestContext.Current.CancellationToken);
 
@@ -106,20 +106,38 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     [Fact]
-    public async Task A_401_refreshes_the_token_once_and_retries()
+    public async Task A_401_is_returned_once_without_a_retry()
     {
         var tokens = Substitute.For<IConfiguratorTokenProvider>();
         tokens.IsConfigured.Returns(true);
-        tokens.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("old", "new");
-        var calls = 0;
-        var api = new FakeHandler { Responder = _ => new HttpResponseMessage(++calls == 1 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK) };
-        var client = new ConfiguratorQuoteRequestClient(new HttpClient(api), tokens, Options());
+        tokens.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("t");
+        var api = new FakeHandler { Responder = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized) };
+        var client = new ConfiguratorQuoteRequestClient(new HttpClient(api), tokens, Options(), AutoMateTestEnv.Environment("Production"));
 
         var result = await client.SendAsync(HttpMethod.Post, "/3/choose", null, 1, TestContext.Current.CancellationToken);
 
-        Assert.Equal(200, result.Status);
-        tokens.Received(1).Invalidate();
-        Assert.Equal(["Bearer old", "Bearer new"], api.Requests.Select(r => r.Authorization));
+        Assert.Equal(401, result.Status);
+        Assert.Single(api.Requests);
+    }
+
+    [Theory]
+    [InlineData("http://configurator.example.com", "Production", false)]
+    [InlineData("http://localhost:5000", "Development", true)]
+    [InlineData("https://configurator.example.com", "Production", true)]
+    [InlineData("ftp://configurator.example.com", "Development", false)]
+    [InlineData("configurator.example.com", "Development", false)]
+    public async Task The_base_url_must_be_https_outside_development(string baseUrl, string environment, bool sent)
+    {
+        var tokens = Substitute.For<IConfiguratorTokenProvider>();
+        tokens.IsConfigured.Returns(true);
+        tokens.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("t");
+        var api = new FakeHandler { Responder = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") } };
+        var client = new ConfiguratorQuoteRequestClient(new HttpClient(api), tokens, Options(baseUrl: baseUrl), AutoMateTestEnv.Environment(environment));
+
+        var result = await client.SendAsync(HttpMethod.Get, "", null, 1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(sent ? 200 : 503, result.Status);
+        Assert.Equal(sent ? 1 : 0, api.Requests.Count());
     }
 
     [Fact]
@@ -127,14 +145,14 @@ public sealed class ConfiguratorApiTests : IDisposable
     {
         var tokens = Substitute.For<IConfiguratorTokenProvider>();
         tokens.IsConfigured.Returns(false);
-        var client = new ConfiguratorQuoteRequestClient(new HttpClient(new FakeHandler()), tokens, Options());
+        var client = new ConfiguratorQuoteRequestClient(new HttpClient(new FakeHandler()), tokens, Options(), AutoMateTestEnv.Environment("Production"));
 
         Assert.Equal(503, (await client.SendAsync(HttpMethod.Get, "", null, 1, TestContext.Current.CancellationToken)).Status);
 
         tokens.IsConfigured.Returns(true);
         tokens.GetTokenAsync(Arg.Any<CancellationToken>()).Returns("t");
         var down = new FakeHandler { Responder = _ => throw new HttpRequestException("down") };
-        var unreachable = new ConfiguratorQuoteRequestClient(new HttpClient(down), tokens, Options());
+        var unreachable = new ConfiguratorQuoteRequestClient(new HttpClient(down), tokens, Options(), AutoMateTestEnv.Environment("Production"));
 
         Assert.Equal(503, (await unreachable.SendAsync(HttpMethod.Get, "", null, 1, TestContext.Current.CancellationToken)).Status);
     }

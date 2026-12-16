@@ -28,7 +28,8 @@ public interface IConfiguratorQuoteRequestClient
 public sealed class ConfiguratorQuoteRequestClient(
     HttpClient http,
     IConfiguratorTokenProvider tokens,
-    IOptions<ConfiguratorApiOptions> options) : IConfiguratorQuoteRequestClient
+    IOptions<ConfiguratorApiOptions> options,
+    IHostEnvironment environment) : IConfiguratorQuoteRequestClient
 {
     public const string ServicePath = "/api/v1/service/job-quote-requests";
     public const string ActingUserHeader = "X-Acting-User-Id";
@@ -44,49 +45,44 @@ public sealed class ConfiguratorQuoteRequestClient(
             return ConfiguratorResult.Unavailable;
         }
 
-        if (!Uri.TryCreate(options.Value.BaseUrl, UriKind.Absolute, out _))
+        if (!Uri.TryCreate(options.Value.BaseUrl, UriKind.Absolute, out var baseUri)
+            || !(baseUri.Scheme == Uri.UriSchemeHttps || (baseUri.Scheme == Uri.UriSchemeHttp && environment.IsDevelopment())))
         {
-            Log.Warning("ConfiguratorApi:BaseUrl is not an absolute URL");
+            Log.Warning("ConfiguratorApi:BaseUrl must be an absolute https URL (http is allowed only in Development)");
             return ConfiguratorResult.Unavailable;
         }
 
-        for (var attempt = 0; attempt < 2; attempt++)
+        var token = await tokens.GetTokenAsync(ct);
+        if (token is null)
         {
-            var token = await tokens.GetTokenAsync(ct);
-            if (token is null)
-            {
-                return ConfiguratorResult.Unavailable;
-            }
-
-            try
-            {
-                using var request = new HttpRequestMessage(method, options.Value.BaseUrl!.TrimEnd('/') + ServicePath + relativePath);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                request.Headers.Add(ActingUserHeader, actingUserId.ToString());
-                if (jsonBody is not null)
-                {
-                    request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-                }
-
-                using var response = await http.SendAsync(request, ct);
-                if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
-                {
-                    tokens.Invalidate();
-                    continue;
-                }
-
-                return new ConfiguratorResult((int)response.StatusCode, await response.Content.ReadAsStringAsync(ct));
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-            {
-                Log.Warning("Configurator request {Method} {Path} failed ({Type})", method, relativePath, ex.GetType().Name);
-                // A write that timed out may still have gone through, so it must not read as a plain failure.
-                return method != HttpMethod.Get && ex is TaskCanceledException
-                    ? new ConfiguratorResult((int)HttpStatusCode.GatewayTimeout, null)
-                    : ConfiguratorResult.Unavailable;
-            }
+            return ConfiguratorResult.Unavailable;
         }
 
-        return ConfiguratorResult.Unavailable;
+        try
+        {
+            using var request = new HttpRequestMessage(method, options.Value.BaseUrl!.TrimEnd('/') + ServicePath + relativePath);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add(ActingUserHeader, actingUserId.ToString());
+            if (jsonBody is not null)
+            {
+                request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+            }
+
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                Log.Warning("Configurator rejected the service token: {Status} for {Method} {Path}", (int)response.StatusCode, method, relativePath);
+            }
+
+            return new ConfiguratorResult((int)response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            Log.Warning("Configurator request {Method} {Path} failed ({Type})", method, relativePath, ex.GetType().Name);
+            // A write that timed out may still have gone through, so it must not read as a plain failure.
+            return method != HttpMethod.Get && ex is TaskCanceledException
+                ? new ConfiguratorResult((int)HttpStatusCode.GatewayTimeout, null)
+                : ConfiguratorResult.Unavailable;
+        }
     }
 }
