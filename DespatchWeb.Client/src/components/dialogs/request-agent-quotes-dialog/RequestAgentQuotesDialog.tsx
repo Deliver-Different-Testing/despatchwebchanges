@@ -61,6 +61,7 @@ interface LegForm {
 type Step = 'legs' | RequestLeg | 'review' | 'sent';
 
 const PREVIEW_DEBOUNCE_MS = 400;
+const NO_LEG_DEFAULTS: Partial<Record<RequestLeg, LegDefaults>> = {};
 export const PREFILL_HINT = 'Filled from the job; you can change it.';
 
 const errorText = (error: unknown): string => (error as {message?: string} | null)?.message ?? 'Something went wrong.';
@@ -76,7 +77,7 @@ export const airportCodeOf = (label?: string): string => {
 const locationText = (form: LegForm) => [form.town, form.state, form.postCode].filter(Boolean).join(' ');
 
 export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> = ({
-    open, jobId, jobNo, initialLegs = ['Delivery'], legDefaults = {}, agents, preselectedAgentIds = [],
+    open, jobId, jobNo, initialLegs = ['Delivery'], legDefaults = NO_LEG_DEFAULTS, agents, preselectedAgentIds = [],
     defaults = {}, onClose, onSent, showToast,
 }) => {
     const [legs, setLegs] = useState<RequestLeg[]>(() => LEG_ORDER.filter(leg => initialLegs.includes(leg)));
@@ -134,6 +135,8 @@ export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> =
     const canPreview = open && !!debouncedPreviewInput?.town && !!debouncedPreviewInput.postCode;
     const previewKey = JSON.stringify(debouncedPreviewInput);
     const {mutate: runPreview} = preview;
+    const previewIsCurrent = !!currentLeg && preview.variables?.legType === currentLeg;
+    const previewData = canPreview && previewIsCurrent ? preview.data : undefined;
     useEffect(() => {
         if (canPreview && debouncedPreviewInput) runPreview(debouncedPreviewInput);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- previewKey is the value identity of debouncedPreviewInput
@@ -243,12 +246,12 @@ export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> =
                 <Paper {...sectionPaperProps} component="section" aria-label="What agents will see">
                     <Text {...sectionLabelProps}>What agents will see</Text>
                     <Text fz="xs" mb={4}>Customer name, street address and contact details are never sent.</Text>
-                    {!canPreview && !preview.data && <Text fz="sm">Enter a town and ZIP to see the request.</Text>}
-                    {preview.isError && <Text fz="sm" role="alert">Couldn't load the preview: {errorText(preview.error)}</Text>}
-                    {preview.data && (
+                    {!canPreview && <Text fz="sm">Enter a town and ZIP to see the request.</Text>}
+                    {preview.isError && previewIsCurrent && <Text fz="sm" role="alert">Couldn't load the preview: {errorText(preview.error)}</Text>}
+                    {previewData && (
                         <Box>
-                            <Text fw={600}>{preview.data.subject}</Text>
-                            <Text fz="sm" style={{whiteSpace: 'pre-wrap'}}>{preview.data.details}</Text>
+                            <Text fw={600}>{previewData.subject}</Text>
+                            <Text fz="sm" style={{whiteSpace: 'pre-wrap'}}>{previewData.details}</Text>
                         </Box>
                     )}
                 </Paper>
@@ -267,7 +270,7 @@ export const RequestAgentQuotesDialog: React.FC<RequestAgentQuotesDialogProps> =
                             <Text fz="sm">{locationText(forms[leg])}</Text>
                             <Text fz="sm">{forms[leg].agents.map(agent => agent.agentName).join(', ')}</Text>
                         </Stack>
-                        <Button variant="subtle" size="compact-sm" aria-label={`Change ${LEG_LABELS[leg]}`}
+                        <Button variant="subtle" size="compact-sm" aria-label={`Change ${LEG_LABELS[leg]}`} disabled={!!results[leg]}
                                 onClick={() => goTo(leg, true)}>
                             Change
                         </Button>

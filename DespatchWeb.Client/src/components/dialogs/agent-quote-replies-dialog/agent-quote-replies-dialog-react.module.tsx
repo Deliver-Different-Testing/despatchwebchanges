@@ -3,6 +3,7 @@ import {AgentQuoteRepliesDialog, type AgentQuoteRepliesDialogProps} from './Agen
 import {ReactQueryProvider} from '../../../api';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
+import type {ToastService} from '../../../services/toastTypes';
 
 export type OpenAgentQuoteRepliesDialogOptions = Pick<AgentQuoteRepliesDialogProps, 'jobId' | 'jobNo'>;
 
@@ -15,8 +16,8 @@ const host = createDialogHost<OpenAgentQuoteRepliesDialogOptions, void>({
     ),
 });
 
-export function openAgentQuoteRepliesDialog(options: OpenAgentQuoteRepliesDialogOptions): Promise<void> {
-    return host.open(options);
+export function openAgentQuoteRepliesDialog(options: OpenAgentQuoteRepliesDialogOptions, toastService?: ToastService): Promise<void> {
+    return host.open(options, toastService);
 }
 
 export const reactAgentQuoteRepliesDialog = {

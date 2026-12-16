@@ -3,6 +3,7 @@ import {RequestAgentQuotesDialog, type RequestAgentQuotesDialogProps} from './Re
 import {ReactQueryProvider} from '../../../api';
 import {islandTree} from '../../../theme/DfrntMantineProvider';
 import {createDialogHost} from '../../../utils/reactDialogHost';
+import type {ToastService} from '../../../services/toastTypes';
 
 export type OpenRequestAgentQuotesDialogOptions = Omit<RequestAgentQuotesDialogProps, 'open' | 'onClose' | 'showToast'>;
 
@@ -15,8 +16,8 @@ const host = createDialogHost<OpenRequestAgentQuotesDialogOptions, void>({
     ),
 });
 
-export function openRequestAgentQuotesDialog(options: OpenRequestAgentQuotesDialogOptions): Promise<void> {
-    return host.open(options);
+export function openRequestAgentQuotesDialog(options: OpenRequestAgentQuotesDialogOptions, toastService?: ToastService): Promise<void> {
+    return host.open(options, toastService);
 }
 
 export const reactRequestAgentQuotesDialog = {

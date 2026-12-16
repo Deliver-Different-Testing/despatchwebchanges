@@ -464,8 +464,8 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
     const handleOpenAgentQuotes = useCallback(() => {
         if (!flightAgentJob) return;
         void requireDialog('AgentQuoteReplies').then(dialog =>
-            dialog?.open({jobId: flightAgentJob.id, jobNo: flightAgentJob.jobNo}));
-    }, [flightAgentJob]);
+            dialog?.open({jobId: flightAgentJob.id, jobNo: flightAgentJob.jobNo}, {showToast}));
+    }, [flightAgentJob, showToast]);
 
     const handleSendQuoteRequest = useCallback((agent: Agent) => {
         if (!flightAgentJob) return;
@@ -489,8 +489,8 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
                 pieces: flightAgentJob.quantity,
                 weight: flightAgentJob.weight == null ? undefined : String(flightAgentJob.weight),
             },
-        }));
-    }, [flightAgentJob, widget.agentOptions, widget.selectedInboundAirport, widget.selectedOutboundAirport]);
+        }, {showToast}));
+    }, [flightAgentJob, showToast, widget.agentOptions, widget.selectedInboundAirport, widget.selectedOutboundAirport]);
 
     const closeDispatchDialog = useCallback(() => setAgentToDispatch(undefined), []);
 
