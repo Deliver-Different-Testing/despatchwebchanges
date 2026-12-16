@@ -27,6 +27,9 @@ const replies = [
     reply({quoteId: 4, agentId: 4, agentName: 'Delta Haulage', status: 'Requested'}),
 ];
 
+const chooseAlpha = replies.map(r => (r.quoteId === 1 ? {...r, status: 'Accepted' as const, isChosen: true} : r));
+const chooseBravo = replies.map(r => (r.quoteId === 2 ? {...r, status: 'Accepted' as const, isChosen: true} : r));
+
 function renderDialog(showToast = vi.fn()) {
     renderWithMantine(
         <AgentQuoteRepliesDialog open jobId={7} jobNo="12345" onClose={vi.fn()} showToast={showToast}/>,
@@ -84,7 +87,8 @@ describe('AgentQuoteRepliesDialog', () => {
 
     it('chooses with no confirm dialog and offers a persistent Undo that clears the choice', async () => {
         const user = setupUser();
-        api.getLegs.mockResolvedValue([leg(replies)]);
+        api.getLegs.mockResolvedValueOnce([leg(replies)]);
+        api.getLegs.mockResolvedValue([leg(chooseAlpha)]);
         api.choose.mockResolvedValue(undefined);
         api.unchoose.mockResolvedValue(undefined);
         const showToast = renderDialog();
@@ -93,10 +97,27 @@ describe('AgentQuoteRepliesDialog', () => {
 
         await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1));
         expect(screen.queryByText(/Are you sure/i)).not.toBeInTheDocument();
+        await screen.findByRole('button', {name: /Change choice from Alpha Freight/});
         const action = showToast.mock.calls[0][2];
         expect(action).toEqual(expect.objectContaining({label: 'Undo', persistent: true}));
         action.onClick();
         await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1));
+    });
+
+    it('does not undo a choice that has since moved to another quote', async () => {
+        const user = setupUser();
+        api.getLegs.mockResolvedValueOnce([leg(replies)]);
+        api.getLegs.mockResolvedValue([leg(chooseBravo)]);
+        api.choose.mockResolvedValue(undefined);
+        const showToast = renderDialog();
+
+        await user.click(await screen.findByRole('button', {name: /Choose Alpha Freight/}));
+        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1));
+        await screen.findByRole('button', {name: /Change choice from Bravo Cartage/});
+        showToast.mock.calls[0][2].onClick();
+
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('That choice has already changed.', 'info'));
+        expect(api.unchoose).not.toHaveBeenCalled();
     });
 
     it('offers Change choice on the chosen row only, and it clears the choice', async () => {

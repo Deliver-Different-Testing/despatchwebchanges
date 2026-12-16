@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {
     Alert, Badge, Box, Button, Group, Loader, NumberInput, Paper, Stack, Table, Text, TextInput,
 } from '@mantine/core';
@@ -152,6 +152,8 @@ export const AgentQuoteRepliesDialog: React.FC<AgentQuoteRepliesDialogProps> = (
     const enterReply = useEnterAgentQuoteReply(jobId);
     const [busyQuoteId, setBusyQuoteId] = useState<number | null>(null);
     const [replyFor, setReplyFor] = useState<AgentQuoteReply | null>(null);
+    const legsRef = useRef(legs);
+    legsRef.current = legs;
 
     const handleChangeChoice = async (reply: AgentQuoteReply, announce = true) => {
         setBusyQuoteId(reply.quoteId);
@@ -172,7 +174,11 @@ export const AgentQuoteRepliesDialog: React.FC<AgentQuoteRepliesDialogProps> = (
             showToast(`Chose ${reply.agentName} at ${formatCurrency(reply.price ?? 0)}. Not assigned yet.`, 'success', {
                 label: 'Undo',
                 persistent: true,
-                onClick: () => void handleChangeChoice(reply, false),
+                onClick: () => {
+                    const stillChosen = legsRef.current?.some(l => l.replies.some(r => r.quoteId === reply.quoteId && r.isChosen));
+                    if (stillChosen) void handleChangeChoice(reply, false);
+                    else showToast('That choice has already changed.', 'info');
+                },
             });
         } catch (err) {
             showToast(`Couldn't choose ${reply.agentName}. ${errorText(err)}`, 'error');
