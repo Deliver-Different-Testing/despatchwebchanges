@@ -260,4 +260,23 @@ public class ReturnJobBuilderTests
         Assert.Equal("1 x Parcel", ReturnJobBuilder.SummariseParcels([new OutboundItem(1, 1, null, null, null, null, null, null, null, null, null, [])]));
         Assert.Equal("No parcels recorded", ReturnJobBuilder.SummariseParcels([]));
     }
+
+    [Fact]
+    public void TheResidentialFlagOfTheOldDestinationIsNotCarriedToTheNewOne()
+    {
+        var draft = Build(Outbound(o => o with {PrivateRes = true}));
+        var (lines, _) = ReturnJobBuilder.BuildLines([new OutboundItem(1, 1, null, null, null, null, null, null, "Box", true, null, [])], 9);
+
+        Assert.Null(draft.Input.PrivateRes);
+        Assert.Null(lines.Single().PrivateRes);
+    }
+
+    [Fact]
+    public void AClearedReferenceIsNotReplacedByTheOutboundsOne()
+    {
+        var draft = Build(request: new ReturnJobRequest {RefA = "  "});
+
+        Assert.Null(draft.Input.Reference);
+        Assert.Equal("PO-9", draft.Input.ReferenceB);
+    }
 }

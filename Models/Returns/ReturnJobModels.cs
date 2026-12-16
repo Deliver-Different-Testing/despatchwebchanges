@@ -34,6 +34,8 @@ public sealed record OutboundJob
     public int? AccessorialChargeGroupId { get; init; }
     public bool? PrivateRes { get; init; }
     public int? DepotId { get; init; }
+    public short? Quantity { get; init; }
+    public double? Weight { get; init; }
 }
 
 public sealed record OutboundItemType(int ItemTypeId, int Quantity);

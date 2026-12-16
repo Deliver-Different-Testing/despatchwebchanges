@@ -40,6 +40,15 @@ describe('bookReturnForJob', () => {
         expect(showToast).toHaveBeenCalledWith('Return E9 booked, but it could not be priced. Reprice it from the job.', 'warning');
     });
 
+    it('shows the server warning when the return was created but a later step failed', async () => {
+        open.mockResolvedValue({jobId: 9, jobNumber: 'E9', amount: 20, rateFailed: false, message: 'Return E9 was created but could not write the job notes. Check it before dispatching.'});
+
+        await bookReturnForJob(job(), {showToast, refreshDetail, refreshLists});
+
+        expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Check it before dispatching'), 'warning');
+        expect(showToast).not.toHaveBeenCalledWith('Return E9 booked', 'success');
+    });
+
     it('does nothing when the dialog is cancelled', async () => {
         open.mockResolvedValue(null);
 

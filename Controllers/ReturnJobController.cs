@@ -41,7 +41,7 @@ public class ReturnJobController(
 
             Log.Information("Return {ReturnJobId} booked for job {JobId} by contact {ContactId}", result.JobId, id,
                 infoService.GetContactId());
-            return Ok(new {jobId = result.JobId, jobNumber = result.JobNumber, amount = result.Amount, rateFailed = result.RateFailed});
+            return Ok(new {jobId = result.JobId, jobNumber = result.JobNumber, amount = result.Amount, rateFailed = result.RateFailed, message = result.Message});
         }
         catch (Exception ex)
         {

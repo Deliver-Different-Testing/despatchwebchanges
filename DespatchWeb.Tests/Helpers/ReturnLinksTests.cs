@@ -37,7 +37,7 @@ public class ReturnLinksTests : IAsyncDisposable
         await SeedLiveAsync();
         await using var context = _db.CreateContext();
 
-        var ids = await ReturnLinks.LiveJobIdsAsync(context, 100, [100], TestContext.Current.CancellationToken);
+        var ids = await ReturnLinks.JobIdsAsync(context, 100, [100], TestContext.Current.CancellationToken);
 
         Assert.Equal([101, 102], ids.Order());
     }
@@ -48,7 +48,7 @@ public class ReturnLinksTests : IAsyncDisposable
         await SeedLiveAsync();
         await using var context = _db.CreateContext();
 
-        var ids = await ReturnLinks.LiveJobIdsAsync(context, 101, [101], TestContext.Current.CancellationToken);
+        var ids = await ReturnLinks.JobIdsAsync(context, 101, [101], TestContext.Current.CancellationToken);
 
         Assert.Equal([100, 102], ids.Order());
     }
@@ -59,8 +59,8 @@ public class ReturnLinksTests : IAsyncDisposable
         await SeedLiveAsync();
         await using var context = _db.CreateContext();
 
-        Assert.Empty(await ReturnLinks.LiveJobIdsAsync(context, 200, [200], TestContext.Current.CancellationToken));
-        Assert.Empty(await ReturnLinks.LiveJobIdsAsync(context, 201, [201], TestContext.Current.CancellationToken));
+        Assert.Empty(await ReturnLinks.JobIdsAsync(context, 200, [200], TestContext.Current.CancellationToken));
+        Assert.Empty(await ReturnLinks.JobIdsAsync(context, 201, [201], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class ReturnLinksTests : IAsyncDisposable
         await SeedLiveAsync();
         await using var context = _db.CreateContext();
 
-        Assert.Empty(await ReturnLinks.LiveJobIdsAsync(context, 300, [300], TestContext.Current.CancellationToken));
+        Assert.Empty(await ReturnLinks.JobIdsAsync(context, 300, [300], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -85,7 +85,23 @@ public class ReturnLinksTests : IAsyncDisposable
 
         await using var read = _db.CreateContext();
 
-        Assert.Equal([401], await ReturnLinks.ArchivedJobIdsAsync(read, 400, [400], TestContext.Current.CancellationToken));
-        Assert.Equal([400], await ReturnLinks.ArchivedJobIdsAsync(read, 401, [401], TestContext.Current.CancellationToken));
+        Assert.Equal([401], await ReturnLinks.JobIdsAsync(read, 400, [400], TestContext.Current.CancellationToken));
+        Assert.Equal([400], await ReturnLinks.JobIdsAsync(read, 401, [401], TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AReturnLinksToItsOutboundAcrossTheLiveAndArchiveTables()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.TucJobArchives.Add(new TucJobArchive {UcjbId = 500, UcjbNumber = "A500"});
+            context.TucJobs.Add(Job(501, 500, "Return of A500"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var read = _db.CreateContext();
+
+        Assert.Equal([500], await ReturnLinks.JobIdsAsync(read, 501, [501], TestContext.Current.CancellationToken));
+        Assert.Equal([501], await ReturnLinks.JobIdsAsync(read, 500, [500], TestContext.Current.CancellationToken));
     }
 }

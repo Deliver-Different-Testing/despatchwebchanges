@@ -40,4 +40,6 @@ export interface ReturnJobResult {
     amount: number | null;
     /** The return exists but could not be priced; the dispatcher reprices it. */
     rateFailed: boolean;
+    /** Set when the return exists but a later step failed; the dispatcher should check the job. */
+    message?: string | null;
 }

@@ -84,8 +84,8 @@ public static class ReturnJobBuilder
             FromPhoneNumber = fromIsOutboundDelivery ? outbound.DeliverToContactPhone : null,
             ToContactName = toIsOutboundPickup ? outbound.PickupContactName : null,
             ToPhoneNumber = toIsOutboundPickup ? outbound.PickupContactPhone : null,
-            Reference = request.RefA ?? outbound.RefA,
-            ReferenceB = request.RefB ?? outbound.RefB,
+            Reference = request.RefA is null ? outbound.RefA : NullIfBlank(request.RefA),
+            ReferenceB = request.RefB is null ? outbound.RefB : NullIfBlank(request.RefB),
             OurRef = ourRef,
             BookedBy = ResolveBookedBy(outbound),
             Type = TypeName(outbound.TypeId),
@@ -93,7 +93,6 @@ public static class ReturnJobBuilder
             DgClass = outbound.DgClass,
             DryIceWeight = outbound.DryIceWeight,
             AccessorialChargeGroupId = outbound.AccessorialChargeGroupId,
-            PrivateRes = outbound.PrivateRes,
             FuelSurchargeAmount = 0,
             Pickup = request.ReadyTime ?? tenantNow,
             TenantCurrentTime = tenantNow,
@@ -125,7 +124,6 @@ public static class ReturnJobBuilder
                 Do = item.Do,
                 Dgclass = item.DgClass,
                 Notes = item.Notes,
-                PrivateRes = item.PrivateRes,
                 Cubic = item.Cubic,
                 Barcode = null,
                 ItemStatus = (byte)JobItemStatus.Active,
@@ -153,6 +151,8 @@ public static class ReturnJobBuilder
             .ToList();
         return parts.Count == 0 ? "No parcels recorded" : string.Join(", ", parts);
     }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static string ResolveBookedBy(OutboundJob outbound) =>
         string.IsNullOrWhiteSpace(outbound.BookedBy) ? "Return to sender" : outbound.BookedBy;

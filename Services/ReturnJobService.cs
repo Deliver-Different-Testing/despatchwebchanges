@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Concurrent;
 using DespatchWeb.EntityClasses;
 using DespatchWeb.Enums;
 using DespatchWeb.Helpers;
@@ -22,44 +23,80 @@ public sealed class ReturnJobService(
 {
     private static readonly TimeSpan IdempotencyWindow = TimeSpan.FromMinutes(10);
 
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> KeyLocks = new();
+
     public async Task<ReturnJobResult> BookReturnAsync(int outboundJobId, ReturnJobRequest request,
         CancellationToken ct = default)
     {
         var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? null
             : $"return-job:{infoService.GetCurrentTenantId()}:{outboundJobId}:{request.IdempotencyKey}";
-        if (idempotencyKey != null && cache.TryGetValue(idempotencyKey, out ReturnJobResult? earlier) && earlier != null)
+        if (idempotencyKey is null)
         {
-            return earlier;
+            return await BookAsync(outboundJobId, request, ct);
         }
 
+        var gate = KeyLocks.GetOrAdd(idempotencyKey, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (cache.TryGetValue(idempotencyKey, out ReturnJobResult? earlier) && earlier != null)
+            {
+                return earlier;
+            }
+
+            var result = await BookAsync(outboundJobId, request, ct);
+            if (result.Success)
+            {
+                cache.Set(idempotencyKey, result, IdempotencyWindow);
+            }
+
+            return result;
+        }
+        finally
+        {
+            gate.Release();
+            KeyLocks.TryRemove(new KeyValuePair<string, SemaphoreSlim>(idempotencyKey, gate));
+        }
+    }
+
+    private async Task<ReturnJobResult> BookAsync(int outboundJobId, ReturnJobRequest request, CancellationToken ct)
+    {
         var outbound = await LoadOutboundAsync(outboundJobId, ct);
         if (outbound is null)
         {
-            return new ReturnJobResult(false, null, null, null, false, "Job not found.", StatusCodes.Status404NotFound);
+            return Refused("Job not found.", StatusCodes.Status404NotFound);
         }
 
         if (ReturnJobBuilder.Ineligible(outbound) is { } reason)
         {
-            return new ReturnJobResult(false, null, null, null, false, reason, StatusCodes.Status409Conflict);
+            return Refused(reason, StatusCodes.Status409Conflict);
         }
 
         if (outbound.ClientId is null)
         {
-            return new ReturnJobResult(false, null, null, null, false, "The job has no account to book the return under.",
-                StatusCodes.Status409Conflict);
+            return Refused("The job has no account to book the return under.", StatusCodes.Status409Conflict);
+        }
+
+        if (await FindBlockingLinkAsync(outbound, ct) is { } blocked)
+        {
+            return Refused(blocked, StatusCodes.Status409Conflict);
         }
 
         if (request.ContactId is { } requestedContact
             && !await IsUsableContactAsync(outbound.ClientId.Value, requestedContact, ct))
         {
-            return new ReturnJobResult(false, null, null, null, false, "That contact does not belong to this account.",
-                StatusCodes.Status422UnprocessableEntity);
+            return Refused("That contact does not belong to this account.", StatusCodes.Status422UnprocessableEntity);
+        }
+
+        var speedId = request.SpeedId ?? outbound.SpeedId;
+        if (speedId is null or 0)
+        {
+            return Refused("Choose a service for the return.", StatusCodes.Status422UnprocessableEntity);
         }
 
         var contactUsable = await IsUsableContactAsync(outbound.ClientId.Value, outbound.ContactId, ct);
-        var speedId = request.SpeedId ?? outbound.SpeedId ?? 0;
-        var jobNumber = await commandRepository.GenerateJobNumberAsync(speedId);
+        var jobNumber = await commandRepository.GenerateJobNumberAsync(speedId.Value);
         var draft = ReturnJobBuilder.Build(outbound, request, jobNumber, clock.TenantNow, infoService.GetContactId(),
             contactUsable);
 
@@ -67,22 +104,63 @@ public sealed class ReturnJobService(
         if (!created.Success || created.JobId is not { } newJobId)
         {
             Log.Warning("Return of job {JobId} was not created: {Message}", outboundJobId, created.Message);
-            return new ReturnJobResult(false, null, null, null, false, created.Message ?? "The return could not be created.",
-                StatusCodes.Status422UnprocessableEntity);
+            return Refused(created.Message ?? "The return could not be created.", StatusCodes.Status422UnprocessableEntity);
         }
 
-        await LinkAndCopyAsync(outbound, draft, newJobId, ct);
+        var incomplete = new List<string>();
+        await TryStepAsync("link and copy the parcels", incomplete, outboundJobId, newJobId,
+            () => LinkAndCopyAsync(outbound, request, draft, newJobId, ct));
         var rateFailed = await RateAsync(newJobId);
-        await WriteNotesAsync(outbound, jobNumber, newJobId);
+        await TryStepAsync("write the job notes", incomplete, outboundJobId, newJobId,
+            () => WriteNotesAsync(outbound, jobNumber, newJobId));
 
-        var amount = await ReadAmountAsync(newJobId, ct);
-        var result = new ReturnJobResult(true, newJobId, jobNumber, amount, rateFailed, null);
-        if (idempotencyKey != null)
+        decimal? amount = null;
+        await TryStepAsync("read the price", incomplete, outboundJobId, newJobId,
+            async () => amount = await ReadAmountAsync(newJobId, ct));
+
+        var message = incomplete.Count == 0
+            ? null
+            : $"Return {jobNumber} was created but could not {string.Join(" or ", incomplete)}. Check it before dispatching.";
+        return new ReturnJobResult(true, newJobId, jobNumber, amount, rateFailed, message);
+    }
+
+    private static ReturnJobResult Refused(string message, int statusCode) =>
+        new(false, null, null, null, false, message, statusCode);
+
+    private static async Task TryStepAsync(string description, List<string> incomplete, int outboundJobId, int newJobId,
+        Func<Task> step)
+    {
+        try
         {
-            cache.Set(idempotencyKey, result, IdempotencyWindow);
+            await step();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Return {NewJobId} of job {JobId}: could not {Step}", newJobId, outboundJobId, description);
+            incomplete.Add(description);
+        }
+    }
+
+    /// <summary>Why this job already has a return or split legs, so a second return is not booked by accident.</summary>
+    private async Task<string?> FindBlockingLinkAsync(OutboundJob outbound, CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        var prefix = Helpers.ReturnLinks.OurRefPrefix;
+
+        var live = await context.TucJobs.AsNoTracking()
+            .Where(j => !j.UcjbVoid && j.InformationParentId == outbound.Id && j.UcjbOurRef != null && j.UcjbOurRef.StartsWith(prefix))
+            .Select(j => j.UcjbNumber).FirstOrDefaultAsync(ct);
+        var archived = live ?? await context.TucJobArchives.AsNoTracking()
+            .Where(j => !j.UcjbVoid && j.InformationParentId == outbound.Id && j.UcjbOurRef != null && j.UcjbOurRef.StartsWith(prefix))
+            .Select(j => j.UcjbNumber).FirstOrDefaultAsync(ct);
+        if (archived is not null)
+        {
+            return $"A return ({archived}) is already booked for this job. Void it first to book another.";
         }
 
-        return result;
+        var hasLegs = await context.TucJobs.AsNoTracking().AnyAsync(j => j.ParentId == outbound.Id, ct)
+            || await context.TucJobArchives.AsNoTracking().AnyAsync(j => j.ParentId == outbound.Id, ct);
+        return hasLegs ? "A job that has been split or has extra stops cannot be returned from here." : null;
     }
 
     public async Task<ReturnJobDraftView?> GetDraftAsync(int outboundJobId, CancellationToken ct = default)
@@ -183,6 +261,8 @@ public sealed class ReturnJobService(
             DryIceWeight = j.DryIceWeight,
             AccessorialChargeGroupId = j.AccessorialChargeGroupId,
             PrivateRes = j.DeliverToPrivateBusiness == 1,
+            Quantity = j.UcjbQty,
+            Weight = j.UcjbWeight,
             DepotId = j.DepotId
         }).FirstOrDefaultAsync(ct);
         if (live != null)
@@ -233,6 +313,8 @@ public sealed class ReturnJobService(
             DryIceWeight = j.DryIceWeight,
             AccessorialChargeGroupId = j.AccessorialChargeGroupId,
             PrivateRes = j.DeliverToPrivateBusiness == 1,
+            Quantity = j.UcjbQty,
+            Weight = j.UcjbWeight,
             DepotId = j.DepotId
         }).FirstOrDefaultAsync(ct);
     }
@@ -250,12 +332,25 @@ public sealed class ReturnJobService(
                 || context.TblClientContacts.Any(cc => cc.ContactId == id && cc.ClientId == clientId)), ct);
     }
 
-    private async Task LinkAndCopyAsync(OutboundJob outbound, ReturnJobDraft draft, int newJobId, CancellationToken ct)
+    private async Task LinkAndCopyAsync(OutboundJob outbound, ReturnJobRequest request, ReturnJobDraft draft, int newJobId,
+        CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
         var job = await context.TucJobs.AsTracking().FirstAsync(j => j.UcjbId == newJobId, ct);
         job.InformationParentId = draft.InformationParentId;
+        job.UcjbQty = outbound.Quantity ?? job.UcjbQty;
+        job.UcjbWeight = outbound.Weight ?? job.UcjbWeight;
+        if (request.RefA is not null && string.IsNullOrWhiteSpace(request.RefA))
+        {
+            job.UcjbClientRefa = null;
+        }
+
+        if (request.RefB is not null && string.IsNullOrWhiteSpace(request.RefB))
+        {
+            job.UcjbClientRefb = null;
+        }
+
         if (draft.ContactId is { } contactId)
         {
             job.ContactId = contactId;

@@ -50,7 +50,8 @@ export async function bookReturnForJob(
 ): Promise<void> {
     const result = await (await loadDialog('ReturnToSender')).open({jobId: liveJobId(job), jobNumber: job.jobNo}, {showToast});
     if (!result) return;
-    if (result.rateFailed) showToast(`Return ${result.jobNumber} booked, but it could not be priced. Reprice it from the job.`, 'warning');
+    if (result.message) showToast(result.message, 'warning');
+    else if (result.rateFailed) showToast(`Return ${result.jobNumber} booked, but it could not be priced. Reprice it from the job.`, 'warning');
     else showToast(`Return ${result.jobNumber} booked`, 'success');
     await refreshLists();
     refreshDetail();

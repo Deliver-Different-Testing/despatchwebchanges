@@ -22,11 +22,20 @@ export const lockAction: JobAction<'lock'> = {id: 'lock', label: 'Lock job', ico
  * not a split or multi-stop leg, and not a bulk row that has no live job yet. Needs the Book return action; the server
  * enforces it again.
  */
-export const canReturnToSender = (job: DispatchJob): boolean =>
+export interface ReturnableJob {
+    void?: boolean;
+    resolvedIsVoid?: boolean;
+    preBook?: boolean;
+    isAgentJob?: boolean;
+    parentId?: number;
+    isBulkJob?: boolean;
+    linkedJobId?: number;
+}
+
+export const canReturnToSender = (job: ReturnableJob): boolean =>
     getSession().canBookReturn
     && !isAgentScopedSession()
-    && !(job.resolvedIsVoid ?? job.void)
-    && !job.void
+    && !(job.resolvedIsVoid || job.void)
     && !job.preBook
     && !job.isAgentJob
     && !job.parentId

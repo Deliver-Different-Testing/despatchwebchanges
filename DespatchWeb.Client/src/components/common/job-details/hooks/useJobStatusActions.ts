@@ -7,7 +7,7 @@ import type {RefObject} from 'react';
 import type {UseJobActionsOptions} from './useJobActions.types';
 import type {usePickerDialogs} from './usePickerDialogs';
 import {loadDialog} from '../../../dialogs/dialogRegistry';
-import {getSession} from '../../../../api/session';
+import {canReturnToSender} from '../../job-actions-menu/sharedJobActions';
 import {toastService} from '../../../../services/toastService';
 
 interface UseJobStatusActionsParams {
@@ -18,9 +18,6 @@ interface UseJobStatusActionsParams {
     updateField: UseJobActionsOptions['updateField'];
 }
 
-const offersReturnToSender = (j: IJob): boolean =>
-    getSession().canBookReturn && !j.void && !j.preBook && !j.isAgentJob && !j.parentId && (!j.isBulkJob || !!j.linkedJobId);
-
 async function bookReturn(
     j: IJob,
     showToast: UseJobActionsOptions['showToast'],
@@ -28,7 +25,8 @@ async function bookReturn(
 ): Promise<void> {
     const result = await (await loadDialog('ReturnToSender')).open({jobId: j.linkedJobId ?? j.id, jobNumber: j.jobNo}, {showToast});
     if (!result) return;
-    if (result.rateFailed) showToast(`Return ${result.jobNumber} booked, but it could not be priced. Reprice it from the job.`, 'warning');
+    if (result.message) showToast(result.message, 'warning');
+    else if (result.rateFailed) showToast(`Return ${result.jobNumber} booked, but it could not be priced. Reprice it from the job.`, 'warning');
     else showToast(`Return ${result.jobNumber} booked`, 'success');
     await refreshAndNotify();
 }
@@ -61,7 +59,7 @@ export function useJobStatusActions({jobRef, refreshAndNotify, showSelectDialog,
         if (!j) return;
         const list = await getUndeliverableList();
         const saved = await showSelectDialog(list, JobProperty.UndeliverableLocationID, 'Undeliverable location', null);
-        if (!saved || !offersReturnToSender(j)) return;
+        if (!saved || !canReturnToSender(j)) return;
         toastService.showToast(`${j.jobNo} is undeliverable. Book a return to sender?`, 'info', {
             label: 'Book return',
             onClick: () => void bookReturn(j, showToast, refreshAndNotify),

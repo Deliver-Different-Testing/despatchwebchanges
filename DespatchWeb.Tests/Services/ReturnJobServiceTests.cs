@@ -113,6 +113,13 @@ public class ReturnJobServiceTests : IAsyncDisposable
         return job;
     }
 
+    private async Task SetOutboundAsync(Action<TucJob> tweak)
+    {
+        var job = await _seed.TucJobs.AsTracking().FirstAsync(j => j.UcjbId == OutboundId, TestContext.Current.CancellationToken);
+        tweak(job);
+        await _seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     private async Task<TucJob> LoadJobAsync(int id)
     {
         await using var ctx = _db.CreateContext();
@@ -254,6 +261,94 @@ public class ReturnJobServiceTests : IAsyncDisposable
 
         Assert.False(result.Success);
         Assert.Equal(422, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task BookReturn_CopiesTheHeaderQuantityAndWeight()
+    {
+        await SetOutboundAsync(j => { j.UcjbQty = 4; j.UcjbWeight = 11.5; });
+
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest(), TestContext.Current.CancellationToken);
+
+        var job = await LoadJobAsync(result.JobId!.Value);
+        Assert.Equal((short)4, job.UcjbQty);
+        Assert.Equal(11.5, job.UcjbWeight);
+    }
+
+    [Fact]
+    public async Task BookReturn_RefusesASecondReturnForTheSameJob()
+    {
+        var first = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest(), TestContext.Current.CancellationToken);
+
+        var second = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest(), TestContext.Current.CancellationToken);
+
+        Assert.True(first.Success);
+        Assert.False(second.Success);
+        Assert.Equal(409, second.StatusCode);
+        Assert.Contains(first.JobNumber!, second.Message);
+    }
+
+    [Fact]
+    public async Task BookReturn_RefusesAJobThatHasSplitLegs()
+    {
+        _seed.TucJobs.Add(Outbound(j => { j.UcjbId = 501; j.UcjbNumber = "E501"; j.ParentId = OutboundId; }));
+        await _seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal(409, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task BookReturn_AsksForAServiceWhenTheOutboundHasNone()
+    {
+        await SetOutboundAsync(j => j.UcjbSpeed = null);
+
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal(422, result.StatusCode);
+        await _commands.DidNotReceive().GenerateJobNumberAsync(Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task BookReturn_LeavesAClearedReferenceBlank()
+    {
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest {RefA = ""}, TestContext.Current.CancellationToken);
+
+        var job = await LoadJobAsync(result.JobId!.Value);
+        Assert.True(string.IsNullOrEmpty(job.UcjbClientRefa));
+        Assert.Equal("PO-9", job.UcjbClientRefb);
+    }
+
+    [Fact]
+    public async Task BookReturn_BooksOnceWhenTheSameKeyIsSubmittedTwiceAtOnce()
+    {
+        var request = new ReturnJobRequest {IdempotencyKey = "dbl"};
+
+        var results = await Task.WhenAll(
+            Sut().BookReturnAsync(OutboundId, request, TestContext.Current.CancellationToken),
+            Sut().BookReturnAsync(OutboundId, request, TestContext.Current.CancellationToken));
+
+        Assert.All(results, r => Assert.True(r.Success));
+        Assert.Equal(results[0].JobId, results[1].JobId);
+        await using var ctx = _db.CreateContext();
+        Assert.Equal(1, await ctx.TucJobs.CountAsync(j => j.InformationParentId == OutboundId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task BookReturn_KeepsTheCreatedJobAndSaysSoWhenALaterStepFails()
+    {
+        _commands.AddEntityAsync(Arg.Any<TucNote>()).Returns<Task>(_ => throw new InvalidOperationException("notes down"));
+
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest {IdempotencyKey = "k9"}, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Message);
+        var job = await LoadJobAsync(result.JobId!.Value);
+        Assert.Equal(OutboundId, job.InformationParentId);
+        Assert.Equal(result.JobId, (await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest {IdempotencyKey = "k9"}, TestContext.Current.CancellationToken)).JobId);
     }
 
     [Fact]

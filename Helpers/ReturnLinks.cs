@@ -13,34 +13,34 @@ public static class ReturnLinks
 {
     public const string OurRefPrefix = "Return of ";
 
-    /// <summary>Live jobs to add to the family: the outbound of this job when it is a return, and the returns of it.</summary>
-    public static async Task<List<int>> LiveJobIdsAsync(DespatchContext context, int jobId,
+    /// <summary>
+    /// Job ids to add to the family: the outbound of this job when it is a return, and the returns of it. A return is
+    /// always a live job while its outbound may since have been archived, so both tables are read and the caller loads
+    /// each id from whichever table holds it.
+    /// </summary>
+    public static async Task<List<int>> JobIdsAsync(DespatchContext context, int jobId,
         IReadOnlyCollection<int> familyIds, CancellationToken ct)
     {
-        var outboundIds = await context.TucJobs
+        var liveOutbound = await context.TucJobs
             .Where(j => j.UcjbId == jobId && j.InformationParentId != null && j.UcjbOurRef != null
                         && j.UcjbOurRef.StartsWith(OurRefPrefix))
             .Select(j => j.InformationParentId!.Value).ToListAsync(ct);
-        var anchors = familyIds.Concat(outboundIds).Distinct().ToList();
-        var returnIds = await context.TucJobs
-            .Where(j => j.InformationParentId != null && anchors.Contains(j.InformationParentId.Value)
-                        && j.UcjbOurRef != null && j.UcjbOurRef.StartsWith(OurRefPrefix))
-            .Select(j => j.UcjbId).ToListAsync(ct);
-        return outboundIds.Concat(returnIds).Where(id => id != jobId).Distinct().ToList();
-    }
+        var archivedOutbound = await context.TucJobArchives
+            .Where(j => j.UcjbId == jobId && j.InformationParentId != null && j.UcjbOurRef != null
+                        && j.UcjbOurRef.StartsWith(OurRefPrefix))
+            .Select(j => j.InformationParentId!.Value).ToListAsync(ct);
+        var outboundIds = liveOutbound.Concat(archivedOutbound).Distinct().ToList();
 
-    public static async Task<List<int>> ArchivedJobIdsAsync(DespatchContext context, int jobId,
-        IReadOnlyCollection<int> familyIds, CancellationToken ct)
-    {
-        var outboundIds = await context.TucJobArchives
-            .Where(j => j.UcjbId == jobId && j.InformationParentId != null && j.UcjbOurRef != null
-                        && j.UcjbOurRef.StartsWith(OurRefPrefix))
-            .Select(j => j.InformationParentId!.Value).ToListAsync(ct);
         var anchors = familyIds.Concat(outboundIds).Distinct().ToList();
-        var returnIds = await context.TucJobArchives
+        var liveReturns = await context.TucJobs
             .Where(j => j.InformationParentId != null && anchors.Contains(j.InformationParentId.Value)
                         && j.UcjbOurRef != null && j.UcjbOurRef.StartsWith(OurRefPrefix))
             .Select(j => j.UcjbId).ToListAsync(ct);
-        return outboundIds.Concat(returnIds).Where(id => id != jobId).Distinct().ToList();
+        var archivedReturns = await context.TucJobArchives
+            .Where(j => j.InformationParentId != null && anchors.Contains(j.InformationParentId.Value)
+                        && j.UcjbOurRef != null && j.UcjbOurRef.StartsWith(OurRefPrefix))
+            .Select(j => j.UcjbId).ToListAsync(ct);
+
+        return outboundIds.Concat(liveReturns).Concat(archivedReturns).Where(id => id != jobId).Distinct().ToList();
     }
 }
