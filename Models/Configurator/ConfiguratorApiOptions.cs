@@ -6,8 +6,8 @@ public sealed class ConfiguratorApiOptions
     public const string SectionName = "ConfiguratorApi";
 
     /// <summary>
-    /// The tenant's configurator, e.g. https://configurator.urgent.deliverdifferent.com. Set per environment, never
-    /// taken from the request Host header: the service-account token is sent to this address.
+    /// The tenant's configurator. Optional: when blank it is the HubUrl address with "hub" swapped for "dfrntdriveconfig".
+    /// Never taken from the request Host header: the service-account token is sent to this address.
     /// </summary>
     public string? BaseUrl { get; set; }
 
