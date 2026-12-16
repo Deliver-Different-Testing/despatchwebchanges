@@ -1,5 +1,6 @@
 #nullable enable
 using System.Security.Claims;
+using DespatchWeb.Constants;
 using DespatchWeb.Enums;
 using DespatchWeb.Interfaces;
 using DespatchWeb.Models;
@@ -11,7 +12,8 @@ public sealed class SessionContextService(
     IClientRepository clientRepository,
     IFeatureVisibilityService featureVisibilityService,
     INetworkPartnerContextService networkPartnerContextService,
-    ITenantMapCentreService tenantMapCentreService) : ISessionContextService
+    ITenantMapCentreService tenantMapCentreService,
+    IAccessKeyService? accessKeys = null) : ISessionContextService
 {
     public async Task<SessionContextDto> BuildAsync(ClaimsPrincipal user)
     {
@@ -37,6 +39,11 @@ public sealed class SessionContextService(
             ? await TryResolveAsync(tenantMapCentreService.GetMapCentreAsync, "Tenant map centre lookup")
             : null;
 
+        var canBookReturn = accessKeys != null
+                            && await TryResolveAsync(
+                                async () => (bool?)await accessKeys.HasAsync(DashboardFeatureKeys.BookReturn),
+                                "Book return access lookup") == true;
+
         return new SessionContextDto(
             ContactId: clientDetail.StaffID ?? parsedContactId,
             StaffId: int.TryParse(user.FindFirst("StaffID")?.Value, out var staffId) ? staffId : null,
@@ -54,7 +61,8 @@ public sealed class SessionContextService(
             NpMapCenter: mapCentre,
             HubUrl: Environment.GetEnvironmentVariable("HubUrl"),
             TenantMapCenter: tenantMapCentre,
-            IsClientDriver: clientDetail.IsClientDriver);
+            IsClientDriver: clientDetail.IsClientDriver,
+            CanBookReturn: canBookReturn);
     }
 
     private static async Task<T?> TryResolveAsync<T>(Func<Task<T?>> resolve, string description)

@@ -12,6 +12,7 @@ public static class JobServiceCollectionExtensions
         services.AddScoped<ISplitPricingPreviewService, SplitPricingPreviewService>();
         services.AddScoped<IPricingBreakdownAllocationService, PricingBreakdownAllocationService>();
         services.AddScoped<IAddStopJobService, AddStopJobService>();
+        services.AddScoped<IReturnJobService, ReturnJobService>();
         services.AddScoped<ILinkedStopMilesService, LinkedStopMilesService>();
         services.AddScoped<IDispatchJobService, DispatchJobService>();
         services.AddScoped<IDeliveryJourneyService, DeliveryJourneyService>();
