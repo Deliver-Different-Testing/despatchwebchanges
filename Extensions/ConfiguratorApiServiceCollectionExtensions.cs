@@ -37,7 +37,8 @@ public static class ConfiguratorApiServiceCollectionExtensions
         }
 
         labels[0] = ConfiguratorLabel;
-        return $"https://{string.Join('.', labels)}/";
+        var host = string.Join('.', labels);
+        return hub.IsDefaultPort ? $"https://{host}/" : $"https://{host}:{hub.Port}/";
     }
 
     private sealed class ConfiguratorUrlFromHubDefault(IConfiguration configuration) : IPostConfigureOptions<ConfiguratorApiOptions>

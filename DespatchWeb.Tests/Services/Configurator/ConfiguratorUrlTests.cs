@@ -12,6 +12,7 @@ public sealed class ConfiguratorUrlTests
     [InlineData("https://hub.staging.deliverdifferent.com/", "https://dfrntdriveconfig.staging.deliverdifferent.com/")]
     [InlineData("https://HUB.urgent.deliverdifferent.com", "https://dfrntdriveconfig.urgent.deliverdifferent.com/")]
     [InlineData("https://hub.urgent.deliverdifferent.com/Account/login?x=1", "https://dfrntdriveconfig.urgent.deliverdifferent.com/")]
+    [InlineData("https://hub.local.deliverdifferent.com:5001/", "https://dfrntdriveconfig.local.deliverdifferent.com:5001/")]
     public void Hub_url_is_swapped_to_the_configurator(string hubUrl, string expected) =>
         Assert.Equal(expected, ConfiguratorApiServiceCollectionExtensions.ConfiguratorUrlFromHub(hubUrl));
 
