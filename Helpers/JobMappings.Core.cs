@@ -26,7 +26,7 @@ public static partial class JobMappings
                 : string.Empty
         };
 
-    public static Expression<Func<TucJob, JobViewModel>> JobMappingCore(bool isUsCustomer) => j => new JobViewModel
+    public static Expression<Func<TucJob, JobViewModel>> JobMappingCore() => j => new JobViewModel
     {
         AngularId = Guid.NewGuid(),
         ClientId = j.UcjbClientId,
@@ -57,12 +57,19 @@ public static partial class JobMappings
         AllowSplit = !j.ParentId.HasValue || j.ParentId == j.UcjbId,
 
         // Flight card
-        IsFlightJob = j.UcjbSpeedNavigation != null
-                      && j.UcjbSpeedNavigation.GroupingId ==
-                      (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
-        IsAgentJob = j.UcjbSpeedNavigation != null
-                     && j.UcjbSpeedNavigation.GroupingId !=
-                     (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+        IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                      || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                          && j.UcjbSpeedNavigation != null
+                          && j.UcjbSpeedNavigation.Grouping != null
+                          && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                              || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+        IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                     ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup
+                        || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                     : (j.UcjbSpeedNavigation != null
+                        && !(j.UcjbSpeedNavigation.Grouping != null
+                            && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight))),
 
         // Simple navigation properties
         LoggedInContactName = j.LoggedInContact != null

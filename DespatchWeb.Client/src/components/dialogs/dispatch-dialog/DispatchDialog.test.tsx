@@ -526,7 +526,7 @@ describe('DispatchDialog', () => {
             fireEvent.click(option);
         }
 
-        it('previews the alert and forwards the dispatcher\'s note, leaving the subject to the server', async () => {
+        it('previews the alert and forwards the dispatcher\'s edited message, leaving the subject to the server', async () => {
             const user = setupUser();
             const onDispatchCourier = vi.fn().mockResolvedValue(undefined);
             mockPreview.mockResolvedValue({
@@ -535,6 +535,7 @@ describe('DispatchDialog', () => {
                 willEmail: true,
                 subject: SUBJECT,
                 html: '<p>Hi AgentOne</p>',
+                template: '<p>Hi [AgentName]</p>',
             });
 
             renderWithMantineProviders(<DispatchDialog {...makeProps({onDispatchCourier})} />);
@@ -543,9 +544,9 @@ describe('DispatchDialog', () => {
 
             expect(await screen.findByLabelText('Subject')).toHaveValue(SUBJECT);
             expect(screen.getByTitle('Agent email preview')).toHaveAttribute('srcdoc', '<p>Hi AgentOne</p>');
-            const noteInput = screen.getByLabelText(/Add a note/);
-            await user.click(noteInput);
-            await user.paste('Gate code 4411');
+            const message = screen.getByLabelText('Message');
+            expect(message).toHaveValue('<p>Hi [AgentName]</p>');
+            await user.type(message, ' Gate code 4411');
 
             fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: /^Send to agent$/}));
 
@@ -554,7 +555,7 @@ describe('DispatchDialog', () => {
                     type: 'Agent',
                     destination: {id: 201, text: 'AgentOne'},
                     emailSubject: undefined,
-                    emailNote: 'Gate code 4411',
+                    emailBody: '<p>Hi [AgentName]</p> Gate code 4411',
                 });
             });
         });
@@ -568,7 +569,7 @@ describe('DispatchDialog', () => {
             await pickAgent();
 
             expect(await screen.findByText(/no email address on file/i)).toBeInTheDocument();
-            expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+            expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
 
             fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: /^Send to agent$/}));
 

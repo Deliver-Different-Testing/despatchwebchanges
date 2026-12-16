@@ -419,6 +419,8 @@ public partial class TucJob
 
     public int? ToAirportId { get; set; }
 
+    public byte? NationwideLegRole { get; set; }
+
     public decimal? DryIceWeight { get; set; }
 
     public DateTime? DeliverByTime { get; set; }

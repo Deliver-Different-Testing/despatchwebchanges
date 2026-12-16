@@ -182,6 +182,7 @@ public sealed class AddAgentRecoveryJobService(
         newStopJob.DeliveryAddressLine7 = job.DeliveryAddressLine7;
         newStopJob.FromAirportId = job.FromAirportId;
         newStopJob.ToAirportId = job.ToAirportId;
+        newStopJob.NationwideLegRole = job.NationwideLegRole;
         newStopJob.DeliverByTime = job.DeliverByTime;
         newStopJob.InternalStatus = job.InternalStatus;
         newStopJob.PickupTimeZoneId = job.PickupTimeZoneId;

@@ -48,9 +48,6 @@ public class NationwideJobRepository(
             throw new InvalidOperationException(
                 $"Job {requestData.JobId} already has a flight assigned");
         }
-
-        var isUsCustomer = _infoService.IsUsTenant();
-
         // Get the primary flight (first leg) and last flight
         var orderedSegments = requestData.FlightSegments.OrderBy(f => f.SegmentOrder).ToList();
         var primaryFlight = orderedSegments.First();
@@ -107,7 +104,7 @@ public class NationwideJobRepository(
                 var airports = await GetAirportAddressInfosAsync(
                     [departureAirportId.Value, arrivalAirportId.Value]);
 
-                Log.Debug(
+        Log.Debug(
                     "Processing airports for PrimaryFlight: {PrimaryFlightNumber}, DepartureAirportId: {DepartureAirportId}, ArrivalAirportId: {ArrivalAirportId}",
                     primaryFlightNumber, departureAirportId, arrivalAirportId);
 
@@ -117,8 +114,7 @@ public class NationwideJobRepository(
                 // Update pickup job if applicable
                 if (job.FromAirportId != null || requestData.FromAirportId != null)
                 {
-                    var pickUpJob = await FindRelatedAgentJobAsync(job.ParentId, NationwideJobConstants.PickupJobSuffix,
-                        isUsCustomer);
+                    var pickUpJob = await FindRelatedAgentJobAsync(job.ParentId, NationwideJobConstants.PickupJobSuffix);
                     await UpdatePickupJobAsync(pickUpJob, primaryFlight, departureAirportId.Value,
                         firstFlightDepartureTimeZoneId, airports, primaryFlightNumber);
                 }
@@ -139,8 +135,7 @@ public class NationwideJobRepository(
                 if (job.ToAirportId != null || requestData.ToAirportId != null)
                 {
                     var deliveryJob = await FindRelatedAgentJobAsync(job.ParentId,
-                        NationwideJobConstants.DeliveryJobSuffix,
-                        isUsCustomer);
+                        NationwideJobConstants.DeliveryJobSuffix);
 
                     Log.Information("Delivery job lookup result: Found={Found}, DeliveryJobId={DeliveryJobId}",
                         deliveryJob != null, deliveryJob?.UcjbId);
@@ -614,7 +609,7 @@ public class NationwideJobRepository(
         };
         var subject = FirstNonBlank(emailSubject, savedSubject) ?? AgentAlertDefaults.Subject(alertType);
         var savedOrDefaultBody = FirstNonBlank(savedBody) ?? AgentAlertDefaults.Body(alertType);
-        var body = FirstNonBlank(emailBody) ?? savedOrDefaultBody;
+        var body = FirstNonBlank(emailBody) is { } edited ? PreserveTypedLineBreaks(edited) : savedOrDefaultBody;
 
         return new AgentAlertEmail(
             alertType,
@@ -624,6 +619,15 @@ public class NationwideJobRepository(
             ?? "support@deliverdifferent.com",
             savedOrDefaultBody);
     }
+
+    private static string PreserveTypedLineBreaks(string html) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            html,
+            @"<style\b[\s\S]*?</style>|<pre\b[\s\S]*?</pre>|<[^>]*>|[ \t]*\r?\n",
+            m => m.Value.Contains('\n') && !m.Value.StartsWith('<') && !(m.Index > 0 && html[m.Index - 1] == '>')
+                ? "<br>"
+                : m.Value,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static string FirstNonBlank(params string[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
@@ -1243,10 +1247,12 @@ public class NationwideJobRepository(
             .SelectMany(j => j.Parent.InverseParent)
             .Select(siblingJob => new
             {
-                HasFlightSpeedGrouping = siblingJob.UcjbSpeedNavigation != null
-                                         && (siblingJob.UcjbSpeedNavigation.GroupingId == (int)SpeedGrouping.Flight
-                                             || siblingJob.UcjbSpeedNavigation.GroupingId ==
-                                             (int)UrgentSpeedGrouping.Flight),
+                HasFlightSpeedGrouping = siblingJob.NationwideLegRole == (byte)NationwideLegRole.Flight
+                                         || ((siblingJob.NationwideLegRole == null || siblingJob.NationwideLegRole < 1 || siblingJob.NationwideLegRole > 3)
+                                             && siblingJob.UcjbSpeedNavigation != null
+                                             && siblingJob.UcjbSpeedNavigation.Grouping != null
+                                             && (siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                                 || siblingJob.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
                 HasTucJobNationwides = siblingJob.TucJobNationwides.Any()
             })
             .ToListAsync();
@@ -1362,7 +1368,10 @@ public class NationwideJobRepository(
         job.UcjbTime = primaryFlight.DepartureTime.DateTime;
     }
 
-    private async Task<TucJob> FindRelatedAgentJobAsync(int? parentJobId, char jobSuffix, bool isUsCustomer)
+    private static readonly string[] AgentGroupingNames =
+        [SpeedGroupingNames.Agent, SpeedGroupingNames.NationwideAgent];
+
+    private async Task<TucJob> FindRelatedAgentJobAsync(int? parentJobId, char jobSuffix)
     {
         if (!parentJobId.HasValue)
         {
@@ -1370,13 +1379,9 @@ public class NationwideJobRepository(
             return null;
         }
 
-        var targetGroupingId = isUsCustomer
-            ? (int)SpeedGrouping.Agent
-            : (int)UrgentSpeedGrouping.NationwideAgent;
-
         Log.Debug(
-            "FindRelatedAgentJobAsync: Searching for job with ParentId={ParentId}, Suffix='{Suffix}', TargetGroupingId={GroupingId}",
-            parentJobId, jobSuffix, targetGroupingId);
+            "FindRelatedAgentJobAsync: Searching for job with ParentId={ParentId}, Suffix='{Suffix}', TargetGroupings={Groupings}",
+            parentJobId, jobSuffix, AgentGroupingNames);
 
         var agentJob = await Context.TucJobs
             .AsTracking()
@@ -1387,7 +1392,7 @@ public class NationwideJobRepository(
                         j.UcjbNumber.EndsWith(jobSuffix.ToString()) &&
                         j.UcjbSpeedNavigation != null &&
                         j.UcjbSpeedNavigation.Grouping != null &&
-                        j.UcjbSpeedNavigation.Grouping.GroupingId == targetGroupingId)
+                        AgentGroupingNames.Contains(j.UcjbSpeedNavigation.Grouping.GroupingName))
             .FirstOrDefaultAsync();
 
         if (agentJob == null)
@@ -1414,8 +1419,8 @@ public class NationwideJobRepository(
             if (candidateJobs.Count != 0)
             {
                 Log.Warning(
-                    "FindRelatedAgentJobAsync: Found {Count} jobs with suffix '{Suffix}' for parent {ParentJobId}, but none matched grouping {TargetGroupingId}. Candidates: {@Candidates}",
-                    candidateJobs.Count, jobSuffix, parentJobId, targetGroupingId, candidateJobs);
+                    "FindRelatedAgentJobAsync: Found {Count} jobs with suffix '{Suffix}' for parent {ParentJobId}, but none matched an agent grouping ({TargetGroupings}). Candidates: {@Candidates}",
+                    candidateJobs.Count, jobSuffix, parentJobId, AgentGroupingNames, candidateJobs);
             }
             else
             {

@@ -38,7 +38,7 @@ describe('AgentEmailFields', () => {
         // the component's own output rather than an empty container.
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Message/)).not.toBeInTheDocument();
     });
 
     it('shows the email as it will be sent, in a sandbox that runs no script', async () => {
@@ -63,7 +63,7 @@ describe('AgentEmailFields', () => {
 
         const subject = await screen.findByLabelText('Subject');
         await waitFor(() =>
-            expect(lastReport(onChange)).toEqual({willEmail: true, subject: undefined, note: '', resend: false}),
+            expect(lastReport(onChange)).toEqual({willEmail: true, subject: undefined, resend: false}),
         );
 
         await user.clear(subject);
@@ -75,23 +75,39 @@ describe('AgentEmailFields', () => {
         );
     });
 
-    it('reports the note and re-previews with it', async () => {
+    it('has one message box, pre-filled with the template and no separate note box', async () => {
+        mockPreview.mockResolvedValue({...willEmailPreview, template: '<p>Hi [AgentName]</p>'});
+
+        renderWithMantineProviders(<AgentEmailFields agentId={1} jobId={100} onChange={vi.fn()}/>);
+
+        expect(await screen.findByLabelText('Message')).toHaveValue('<p>Hi [AgentName]</p>');
+        expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Message template/)).not.toBeInTheDocument();
+    });
+
+    it('reports an edited message, re-previews with it, and falls back to the template when cleared', async () => {
         const user = setupUser();
-        mockPreview.mockResolvedValue(willEmailPreview);
+        mockPreview.mockResolvedValue({...willEmailPreview, template: '<p>Hi [AgentName]</p>'});
         const onChange = vi.fn();
 
         renderWithMantineProviders(<AgentEmailFields agentId={1} jobId={100} onChange={onChange}/>);
 
-        const note = await screen.findByLabelText(/Add a note/);
-        await user.click(note);
-        await user.paste('Gate code 4411');
+        const message = await screen.findByLabelText('Message');
+        await user.type(message, ' Gate code 4411');
 
         await waitFor(() =>
-            expect(lastReport(onChange)).toEqual(expect.objectContaining({willEmail: true, note: 'Gate code 4411'})),
+            expect(lastReport(onChange)).toEqual(
+                expect.objectContaining({willEmail: true, body: '<p>Hi [AgentName]</p> Gate code 4411'}),
+            ),
         );
         await waitFor(() =>
-            expect(mockPreview).toHaveBeenCalledWith(1, 100, 'Gate code 4411', expect.anything(), undefined),
+            expect(mockPreview).toHaveBeenCalledWith(
+                1, 100, undefined, expect.anything(), '<p>Hi [AgentName]</p> Gate code 4411',
+            ),
         );
+
+        await user.clear(message);
+        await waitFor(() => expect(lastReport(onChange).body).toBeUndefined());
     });
 
     it('warns and shows no fields when the agent has no email on file', async () => {
@@ -101,9 +117,9 @@ describe('AgentEmailFields', () => {
         renderWithMantineProviders(<AgentEmailFields agentId={1} jobId={100} onChange={onChange}/>);
 
         expect(await screen.findByText(/no email address on file/i)).toBeInTheDocument();
-        expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Message/)).not.toBeInTheDocument();
         await waitFor(() =>
-            expect(lastReport(onChange)).toEqual({willEmail: false, subject: undefined, note: '', resend: false}),
+            expect(lastReport(onChange)).toEqual({willEmail: false, subject: undefined, resend: false}),
         );
     });
 
@@ -139,7 +155,7 @@ describe('AgentEmailFields', () => {
         expect(await screen.findByText('The delivery alert will be sent again to agent@example.com.')).toBeInTheDocument();
         expect(screen.getByLabelText('Subject')).toHaveValue(SUBJECT);
         await waitFor(() => expect(lastReport(onChange)).toEqual(
-            {willEmail: true, subject: undefined, note: '', resend: true},
+            {willEmail: true, subject: undefined, resend: true},
         ));
     });
 
@@ -149,6 +165,6 @@ describe('AgentEmailFields', () => {
         renderWithMantineProviders(<AgentEmailFields agentId={1} jobId={100} onChange={vi.fn()}/>);
 
         expect(await screen.findByText(/agent alerts are switched off/i)).toBeInTheDocument();
-        expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Message/)).not.toBeInTheDocument();
     });
 });
