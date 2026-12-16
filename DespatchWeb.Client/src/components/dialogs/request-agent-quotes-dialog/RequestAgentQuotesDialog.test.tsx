@@ -275,6 +275,36 @@ describe('RequestAgentQuotesDialog', () => {
         expect(await screen.findAllByText(/Email queued/)).toHaveLength(2);
     });
 
+    it("does not show the previous leg's preview while the next leg's preview is loading", async () => {
+        const user = setupUser();
+        api.preview.mockImplementation(input => (input.legType === 'Pickup'
+            ? Promise.resolve({subject: 'Pickup subject', details: 'Pickup details'})
+            : new Promise(() => undefined)));
+        renderDialog({initialLegs: ['Pickup', 'Delivery'], preselectedAgentIds: [1]});
+        await next(user);
+        expect(await screen.findByText('Pickup subject')).toBeInTheDocument();
+
+        await next(user);
+        expect(screen.getByText('Leg 2 of 2: Delivery')).toBeInTheDocument();
+        await waitFor(() => expect(api.preview).toHaveBeenCalledWith(expect.objectContaining({legType: 'Delivery'})));
+        expect(screen.queryByText('Pickup subject')).not.toBeInTheDocument();
+    });
+
+    it('locks Change on a leg that was already sent after a partial failure', async () => {
+        const user = setupUser();
+        api.create.mockResolvedValueOnce({postingId: 9, agents: [{agentId: 1, quoteId: 11, emailQueued: true}]});
+        api.create.mockRejectedValueOnce({status: 503, statusText: 'x', message: 'Agent quote requests are unavailable right now.'});
+        renderDialog({initialLegs: ['Pickup', 'Delivery'], preselectedAgentIds: [1]});
+        await next(user);
+        await next(user);
+        await next(user, 'Review');
+        await user.click(screen.getByRole('button', {name: /Send request/}));
+
+        expect(await screen.findByText(/unavailable right now/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Change Pickup'})).toBeDisabled();
+        expect(screen.getByRole('button', {name: 'Change Delivery'})).toBeEnabled();
+    });
+
     describe('when the create times out with a 504', () => {
         const timedOut = {status: 504, statusText: 'x', message: 'Refresh to see whether it went through.'};
         const posted = (postingId: number) => ({
