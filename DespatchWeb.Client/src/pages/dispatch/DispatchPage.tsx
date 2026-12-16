@@ -525,7 +525,7 @@ export const DispatchPage: React.FC<DispatchPageProps> = ({
                     return;
 
                 default:
-                    if (await runSharedJobAction(actionId, job, {showToast, refreshDetail, refreshLists})) return;
+                    if (await runSharedJobAction(actionId, job, {showToast, refreshDetail, refreshLists, openJob: jobCreated})) return;
                     console.error(`[DispatchPage] Unknown FAB action "${actionId}"`);
                     showToast("That action isn't available here.", 'warning');
             }

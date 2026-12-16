@@ -39,15 +39,36 @@ export interface SharedJobActionContext {
     showToast: ShowToastFn;
     refreshDetail: () => void;
     refreshLists: () => unknown;
+    /** Opens a job in the page's detail panel; used to show a return once it is booked. */
+    openJob?: (jobId: number) => void;
+}
+
+/** Opens Return to sender for the job, then refreshes and opens the return it booked. */
+export async function bookReturnForJob(
+    job: DispatchJob,
+    {showToast, refreshDetail, refreshLists, openJob}: SharedJobActionContext,
+): Promise<void> {
+    const result = await (await loadDialog('ReturnToSender')).open({jobId: liveJobId(job), jobNumber: job.jobNo}, {showToast});
+    if (!result) return;
+    if (result.rateFailed) showToast(`Return ${result.jobNumber} booked, but it could not be priced. Reprice it from the job.`, 'warning');
+    else showToast(`Return ${result.jobNumber} booked`, 'success');
+    await refreshLists();
+    refreshDetail();
+    openJob?.(result.jobId);
 }
 
 /** Runs the job actions every page handles the same way; resolves false for any other action. */
 export async function runSharedJobAction(
     actionId: string,
     job: DispatchJob,
-    {showToast, refreshDetail, refreshLists}: SharedJobActionContext,
+    context: SharedJobActionContext,
 ): Promise<boolean> {
+    const {showToast, refreshDetail, refreshLists} = context;
     switch (actionId) {
+        case 'returnToSender':
+            await bookReturnForJob(job, context);
+            return true;
+
         case 'accessorialCharges':
             if (await openAccessorialChargesForJob(job, showToast)) refreshDetail();
             return true;

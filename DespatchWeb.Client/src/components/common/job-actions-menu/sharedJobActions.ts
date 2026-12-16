@@ -1,5 +1,7 @@
 import type {JobAction} from './JobActionsMenu';
 import {isAgentScopedSession} from '../../dialogs/dispatch-dialog/dispatchSession';
+import {getSession} from '../../../api/session';
+import type {DispatchJob} from '../../../types/dispatchJob';
 
 /** Actions offered identically by the Dispatch and Nationwide job-detail menus. */
 export const addStopAction: JobAction<'addStop'> = {id: 'addStop', label: 'Add stop', icon: 'pin_drop',
@@ -14,3 +16,21 @@ export const unlockAction: JobAction<'unlock'> = {id: 'unlock', label: 'Unlock j
     available: job => !!job.locked && !job.invoiced};
 export const lockAction: JobAction<'lock'> = {id: 'lock', label: 'Lock job', icon: 'lock',
     available: job => !job.locked && !job.invoiced};
+
+/**
+ * A return to sender can be booked for an ordinary point-to-point job: not void, not pre-booked, not an agent job,
+ * not a split or multi-stop leg, and not a bulk row that has no live job yet. Needs the Book return action; the server
+ * enforces it again.
+ */
+export const canReturnToSender = (job: DispatchJob): boolean =>
+    getSession().canBookReturn
+    && !isAgentScopedSession()
+    && !(job.resolvedIsVoid ?? job.void)
+    && !job.void
+    && !job.preBook
+    && !job.isAgentJob
+    && !job.parentId
+    && (!job.isBulkJob || !!job.linkedJobId);
+
+export const returnToSenderAction: JobAction<'returnToSender'> = {id: 'returnToSender', label: 'Return to sender', icon: 'undo',
+    available: canReturnToSender};

@@ -35,6 +35,9 @@ public static class DashboardFeatureKeys
     /// <summary>Role verb: record that a driver finished early, disappeared or broke down. Fail closed.</summary>
     public const string DriverEarlyFinish = "dw-driver-early-finish";
 
+    /// <summary>Role verb: book a return to sender from a job on the dispatch board. Fail closed.</summary>
+    public const string BookReturn = "dw-book-return";
+
     /// <summary>Feature.ReleaseStatus value that lets a feature reach a tenant.</summary>
     public const string LiveReleaseStatus = "Live";
 }

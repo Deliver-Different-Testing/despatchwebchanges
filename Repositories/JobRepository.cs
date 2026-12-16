@@ -6942,6 +6942,13 @@ public partial class JobRepository(
         await Context.SaveChangesAsync();
     }
 
+    public async Task<string> GenerateJobNumberAsync(int jobTypeId)
+    {
+        var staffInfo = await _infoService.GetStaffInfoAsync()
+                        ?? throw new InvalidOperationException("Unable to resolve staff info to number a job.");
+        return await GenerateJobNumberAsync(staffInfo.Id, jobTypeId);
+    }
+
     private async Task<string> GenerateJobNumberAsync(
         int staffId,
         int jobTypeId,
@@ -7058,9 +7065,10 @@ public partial class JobRepository(
         }
 
         var familyRootId = mainJobInfo.FamilyRootId;
+        var returnLinkIds = await ReturnLinks.LiveJobIdsAsync(Context, jobId, [familyRootId, jobId], cancellationToken);
 
         var allJobsInFamily = await Context.TucJobs
-            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId)
+            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId || returnLinkIds.Contains(j.UcjbId))
             .Select(JobMappings.JobMappingCore())
             .TagWith("GetLiveJob - Complete Family")
             .ToListAsync(cancellationToken);
@@ -7095,8 +7103,10 @@ public partial class JobRepository(
             throw new KeyNotFoundException($"Archived job {jobId} not found");
         }
 
+        var returnLinkIds = await ReturnLinks.ArchivedJobIdsAsync(Context, jobId, [familyRootId, jobId], cancellationToken);
+
         var allJobsInFamily = await Context.TucJobArchives
-            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId)
+            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId || returnLinkIds.Contains(j.UcjbId))
             .Select(JobMappings.JobArchiveMapping)
             .TagWith("GetArchivedJob - Family")
             .ToListAsync(cancellationToken);
