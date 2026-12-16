@@ -21,15 +21,10 @@ public sealed class ConfiguratorApiTests : IDisposable
     private const string BaseUrl = "https://configurator.example.com";
 
     private readonly string _assertionPath = Path.Combine(Path.GetTempPath(), $"configurator-token-{Guid.NewGuid():N}");
-    private readonly FakeHandler _handler = new();
-    private readonly ManualTimeProvider _time = new();
-    private readonly IHttpClientFactory _factory = Substitute.For<IHttpClientFactory>();
 
     public ConfiguratorApiTests()
     {
         File.WriteAllText(_assertionPath, "assertion-1\n");
-        _handler.Responder = _ => Token("t1");
-        _factory.CreateClient(ConfiguratorTokenProvider.HttpClientName).Returns(_ => new HttpClient(_handler));
     }
 
     public void Dispose()
@@ -45,51 +40,30 @@ public sealed class ConfiguratorApiTests : IDisposable
             new ConfiguratorApiOptions { BaseUrl = baseUrl, AssertionPath = path ?? _assertionPath, ClientSecret = secret });
 
     private ConfiguratorTokenProvider Provider(string? secret = null, string environment = "Production", string? baseUrl = BaseUrl, string? path = null) =>
-        new(_factory, Options(secret, baseUrl, path), AutoMateTestEnv.Environment(environment), _time);
-
-    private static HttpResponseMessage Token(string token, int expiresIn = 3600) =>
-        new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(
-                $$"""{"access_token":"{{token}}","token_type":"Bearer","expires_in":{{expiresIn}}}""", Encoding.UTF8, "application/json")
-        };
+        new(Options(secret, baseUrl, path), AutoMateTestEnv.Environment(environment));
 
     [Fact]
-    public async Task Deployed_exchanges_the_projected_token_for_the_configurator_audience_and_caches_it()
+    public async Task Deployed_sends_the_projected_token_itself_with_no_exchange()
     {
-        var provider = Provider();
-
-        Assert.Equal("t1", await provider.GetTokenAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("t1", await provider.GetTokenAsync(TestContext.Current.CancellationToken));
-
-        var request = Assert.Single(_handler.Requests);
-        Assert.Equal(BaseUrl + "/api/v1/service/token", request.Uri);
-        Assert.Contains("grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange", request.Body);
-        Assert.Contains("subject_token=assertion-1", request.Body);
-        Assert.Contains("audience=configurator", request.Body);
-        Assert.Null(request.Authorization);
+        Assert.Equal("assertion-1", await Provider().GetTokenAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task A_token_close_to_expiry_is_fetched_again()
+    public async Task A_token_the_kubelet_has_rotated_is_picked_up_on_the_next_call()
     {
         var provider = Provider();
         await provider.GetTokenAsync(TestContext.Current.CancellationToken);
 
-        _time.Advance(TimeSpan.FromMinutes(56));
-        await provider.GetTokenAsync(TestContext.Current.CancellationToken);
+        File.WriteAllText(_assertionPath, "assertion-2\n");
 
-        Assert.Equal(2, _handler.Requests.Count);
+        Assert.Equal("assertion-2", await provider.GetTokenAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Development_uses_the_client_secret_and_production_ignores_it()
     {
-        await Provider(secret: "dev", environment: "Development").GetTokenAsync(TestContext.Current.CancellationToken);
-
-        var body = Assert.Single(_handler.Requests).Body;
-        Assert.Contains("grant_type=client_credentials", body);
-        Assert.Contains("client_secret=dev", body);
+        Assert.Equal("dev", await Provider(secret: "dev", environment: "Development", path: Path.Combine(Path.GetTempPath(), "no-such-token"))
+            .GetTokenAsync(TestContext.Current.CancellationToken));
 
         var missing = Provider(secret: "dev", environment: "Production", path: Path.Combine(Path.GetTempPath(), "no-such-token"));
         Assert.False(missing.IsConfigured);
@@ -97,19 +71,18 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Without_a_base_url_nothing_is_sent()
+    public async Task Without_a_base_url_no_token_is_given()
     {
         var provider = Provider(baseUrl: null);
 
         Assert.False(provider.IsConfigured);
         Assert.Null(await provider.GetTokenAsync(TestContext.Current.CancellationToken));
-        Assert.Empty(_handler.Requests);
     }
 
     [Fact]
-    public async Task A_refused_exchange_gives_no_token()
+    public async Task An_empty_or_unreadable_token_file_gives_no_token()
     {
-        _handler.Responder = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        File.WriteAllText(_assertionPath, "  \n");
 
         Assert.Null(await Provider().GetTokenAsync(TestContext.Current.CancellationToken));
     }
@@ -248,21 +221,6 @@ public sealed class ConfiguratorApiTests : IDisposable
         var result = await Controller(configurator).Choose(3, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, ((IStatusCodeActionResult)result).StatusCode);
-    }
-
-    [Fact]
-    public async Task A_failed_token_exchange_is_not_retried_on_every_call()
-    {
-        _handler.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
-        var provider = Provider();
-
-        Assert.Null(await provider.GetTokenAsync(TestContext.Current.CancellationToken));
-        Assert.Null(await provider.GetTokenAsync(TestContext.Current.CancellationToken));
-        Assert.Single(_handler.Requests);
-
-        _time.Advance(TimeSpan.FromSeconds(20));
-        _handler.Responder = _ => Token("t2");
-        Assert.Equal("t2", await provider.GetTokenAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

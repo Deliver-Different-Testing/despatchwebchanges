@@ -12,7 +12,6 @@ public static class ConfiguratorApiServiceCollectionExtensions
 
         // No retry handler: the client retries once itself, on an expired token only.
         services.AddSingleton<IConfiguratorTokenProvider, ConfiguratorTokenProvider>();
-        services.AddHttpClient(ConfiguratorTokenProvider.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddHttpClient<IConfiguratorQuoteRequestClient, ConfiguratorQuoteRequestClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
     }
 }
