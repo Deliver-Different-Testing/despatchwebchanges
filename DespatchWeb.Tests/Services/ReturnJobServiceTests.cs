@@ -241,6 +241,22 @@ public class ReturnJobServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task BookReturn_RefusesAContactFromAnotherAccount()
+    {
+        _seed.TucClientContacts.Add(new TucClientContact
+        {
+            UcctId = 777, UcctClientId = ClientId + 1, UcctFirstname = "Other", UcctSurname = "Account", Active = true,
+            Created = TestDates.Now, CreatedBy = "t", LastModified = TestDates.Now, LastModifiedBy = "t"
+        });
+        await _seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await Sut().BookReturnAsync(OutboundId, new ReturnJobRequest {ContactId = 777}, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal(422, result.StatusCode);
+    }
+
+    [Fact]
     public async Task BookReturn_ReturnsNotFoundForAnUnknownJob()
     {
         var result = await Sut().BookReturnAsync(9999, new ReturnJobRequest(), TestContext.Current.CancellationToken);

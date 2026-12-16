@@ -50,6 +50,13 @@ public sealed class ReturnJobService(
                 StatusCodes.Status409Conflict);
         }
 
+        if (request.ContactId is { } requestedContact
+            && !await IsUsableContactAsync(outbound.ClientId.Value, requestedContact, ct))
+        {
+            return new ReturnJobResult(false, null, null, null, false, "That contact does not belong to this account.",
+                StatusCodes.Status422UnprocessableEntity);
+        }
+
         var contactUsable = await IsUsableContactAsync(outbound.ClientId.Value, outbound.ContactId, ct);
         var speedId = request.SpeedId ?? outbound.SpeedId ?? 0;
         var jobNumber = await commandRepository.GenerateJobNumberAsync(speedId);
