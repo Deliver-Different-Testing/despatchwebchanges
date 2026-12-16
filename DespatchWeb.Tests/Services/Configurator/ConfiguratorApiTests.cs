@@ -184,6 +184,44 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     [Fact]
+    public async Task The_controller_forwards_unchoose_and_returns_the_legs()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        configurator.SendAsync(HttpMethod.Post, "/12/unchoose", null, 9, Arg.Any<CancellationToken>())
+            .Returns(new ConfiguratorResult(200, "{\"legs\":[]}"));
+
+        var result = await Controller(configurator).Unchoose(12, TestContext.Current.CancellationToken);
+
+        var content = Assert.IsType<ContentResult>(result);
+        Assert.Equal(200, content.StatusCode);
+        Assert.Equal("{\"legs\":[]}", content.Content);
+    }
+
+    [Fact]
+    public async Task The_controller_forwards_agent_search_with_the_values_url_encoded()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        configurator.SendAsync(HttpMethod.Get, "/agents?airport=LAX&area=St%20Louis%26MO", null, 9, Arg.Any<CancellationToken>())
+            .Returns(new ConfiguratorResult(200, "[]"));
+
+        var result = await Controller(configurator).SearchAgents("LAX", "St Louis&MO", TestContext.Current.CancellationToken);
+
+        Assert.Equal("[]", Assert.IsType<ContentResult>(result).Content);
+    }
+
+    [Fact]
+    public async Task The_controller_omits_blank_agent_search_values()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        configurator.SendAsync(HttpMethod.Get, "/agents?area=63101", null, 9, Arg.Any<CancellationToken>())
+            .Returns(new ConfiguratorResult(200, "[]"));
+
+        var result = await Controller(configurator).SearchAgents(null, "63101", TestContext.Current.CancellationToken);
+
+        Assert.IsType<ContentResult>(result);
+    }
+
+    [Fact]
     public async Task The_controller_refuses_agent_scoped_callers_and_users_without_an_id()
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();

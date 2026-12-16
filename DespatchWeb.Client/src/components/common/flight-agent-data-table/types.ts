@@ -77,6 +77,8 @@ export interface FlightAgentDataTableProps {
     // Agent data
     agentOptions: AgentOption[];
     agentMessage?: string;
+    /** Replies received per agent id on this job; agents with none get no marker. */
+    agentQuoteCounts?: Record<number, number>;
 
     // Airline filter
     activeAirlineOptions: AirlineSuggestion[];
@@ -116,7 +118,9 @@ export interface FlightAgentDataTableProps {
     onLoadMoreFlights: () => void;
     onLoadNextDayFlights: () => void;
     onAddAgentToJob: (agent: AgentOption) => void;
+    /** Opens the Request agent quotes dialog for this agent's job. */
     onSendQuoteRequest: (agent: AgentOption) => void;
+    onOpenAgentQuotes?: () => void;
     onOpenAgentSearchDialog: () => void;
     onOpenRecoveryAgentDialog: () => void;
 

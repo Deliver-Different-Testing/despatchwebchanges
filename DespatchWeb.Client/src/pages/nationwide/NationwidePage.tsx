@@ -4,6 +4,8 @@ import {runSharedJobAction} from '../jobActionDialogs';
 import {getSession} from '../../api/session';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {useAgentQuoteLegs} from '../../hooks/useAgentQuoteRequests';
+import {requireDialog} from '../../components/dialogs/dialogRegistry';
 import {getContactId} from '../../api/session';
 import {AppPage as LegacyAppPage} from '../../types/enums/app-pages.enum';
 import {AppPage} from '../../types/dispatchJob';
@@ -78,6 +80,8 @@ import {
 import {useDashboardViews} from '../../hooks/useDashboardViews';
 import type {DfrntPageViewModel} from '../../types/interfaces/dfrnt-page-view-model.interface';
 import type {NationwidePageProps} from './NationwidePageProps';
+import {legDefaultsFor} from './lib/quoteLegDefaults';
+import {countPricedQuotes} from './lib/agentQuoteCounts';
 
 /**
  * V1's Nationwide controller used a bespoke "NW" abbreviation for this key
@@ -449,24 +453,39 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
         setAgentToDispatch(agent);
     }, [flightAgentJob]);
 
+    const {data: agentQuoteLegs} = useAgentQuoteLegs(flightAgentJob?.id, {enabled: widget.uiState.isDeliveryJobType});
+    const agentQuoteCounts = useMemo(() => countPricedQuotes(agentQuoteLegs), [agentQuoteLegs]);
+
+    const handleOpenAgentQuotes = useCallback(() => {
+        if (!flightAgentJob) return;
+        void requireDialog('AgentQuoteReplies').then(dialog =>
+            dialog?.open({jobId: flightAgentJob.id, jobNo: flightAgentJob.jobNo}, {showToast}));
+    }, [flightAgentJob, showToast]);
+
     const handleSendQuoteRequest = useCallback((agent: Agent) => {
         if (!flightAgentJob) return;
 
-        setConfirm({
-            title: 'Send quote request',
-            message: `Send a quote request to ${agent.agentName} for job ${flightAgentJob.jobNo}?`,
-            onConfirm: async () => {
-                closeConfirm();
-                try {
-                    await nationwideApi.sendAgentQuote(flightAgentJob.id, agent.agentId);
-                    showToast('Quote request sent', 'success');
-                } catch (error) {
-                    console.error('Error sending quote request:', error);
-                    showToast("Couldn't send the quote request. Check your connection and try again.", 'error');
-                }
+        void requireDialog('RequestAgentQuotes').then(dialog => dialog?.open({
+            jobId: flightAgentJob.id,
+            jobNo: flightAgentJob.jobNo,
+            initialLegs: ['Delivery'],
+            legDefaults: {
+                Pickup: legDefaultsFor(flightAgentJob.pickupAddress, flightAgentJob.fromAirportId, widget.selectedOutboundAirport?.text),
+                Delivery: legDefaultsFor(flightAgentJob.deliveryAddress, flightAgentJob.toAirportId, widget.selectedInboundAirport?.text),
             },
-        });
-    }, [flightAgentJob, showToast, closeConfirm]);
+            agents: widget.agentOptions.map(option => ({
+                agentId: option.agentId,
+                agentName: option.agentName,
+                phone: option.agentPhone,
+                email: option.agentEmail,
+            })),
+            preselectedAgentIds: [agent.agentId],
+            defaults: {
+                pieces: flightAgentJob.quantity,
+                weight: flightAgentJob.weight == null ? undefined : String(flightAgentJob.weight),
+            },
+        }, {showToast}));
+    }, [flightAgentJob, showToast, widget.agentOptions, widget.selectedInboundAirport, widget.selectedOutboundAirport]);
 
     const closeDispatchDialog = useCallback(() => setAgentToDispatch(undefined), []);
 
@@ -698,6 +717,8 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
                         onLoadNextDayFlights={widget.loadNextDayFlights}
                         onAddAgentToJob={handleAddAgentToJob as never}
                         onSendQuoteRequest={handleSendQuoteRequest as never}
+                        onOpenAgentQuotes={handleOpenAgentQuotes}
+                        agentQuoteCounts={agentQuoteCounts}
                         onOpenAgentSearchDialog={handleOpenAgentSearchDialog}
                         onOpenRecoveryAgentDialog={handleOpenRecoveryAgentDialog}
                         formatAirportCodeForDropdown={formatAirportCodeForDropdown}
@@ -725,6 +746,7 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
     }, [showToast, isUsCustomer, fetchConfigFor, selectJob, selectJobById, retargetWidget, refreshLists,
         mapConfig, mapItems, currentJob, refetchIntervalMs,
         widget, flightAgentJob, handleAddFlightToJob, handleAddAgentToJob, handleSendQuoteRequest,
+        handleOpenAgentQuotes, agentQuoteCounts,
         handleOpenAgentSearchDialog, handleOpenRecoveryAgentDialog, dateEmptyState]);
 
     const handleRefreshBox = useCallback((boxName: string) => {
