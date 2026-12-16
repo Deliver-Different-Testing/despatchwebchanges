@@ -100,7 +100,7 @@ describe('RequestAgentQuotesDialog', () => {
         expect(within(list).getByText(/no email, phone only/i)).toBeInTheDocument();
     });
 
-    it('selects with click and keyboard, shows removable tokens and a count, and Clear and Select all work', async () => {
+    it('selects with click and keyboard, shows removable tokens and a count, and Clear and Select shown work', async () => {
         const user = setupUser();
         renderDialog();
         await next(user);
@@ -118,7 +118,7 @@ describe('RequestAgentQuotesDialog', () => {
 
         await user.click(screen.getByRole('button', {name: 'Clear'}));
         expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', {name: 'Select all'}));
+        await user.click(screen.getByRole('button', {name: 'Select shown'}));
         expect(screen.getByText('2 selected')).toBeInTheDocument();
     });
 
@@ -158,6 +158,33 @@ describe('RequestAgentQuotesDialog', () => {
         await user.type(screen.getByLabelText('Find agents'), '63101');
         await waitFor(() => expect(api.searchAgents).toHaveBeenCalledWith({airport: '', area: '63101'}, expect.anything()));
         expect(await screen.findByText(/No agents cover "63101"/)).toBeInTheDocument();
+    });
+
+    it('falls back to an area search when a three-letter query is a town, not an airport', async () => {
+        const user = setupUser();
+        api.searchAgents.mockImplementation(async search => (search.area === 'Rye' ? found : []));
+        renderDialog();
+        await next(user);
+        await user.clear(screen.getByLabelText('Find agents'));
+        await user.type(screen.getByLabelText('Find agents'), 'Rye');
+        await waitFor(() => expect(api.searchAgents).toHaveBeenCalledWith({airport: '', area: 'Rye'}, expect.anything()));
+        expect(api.searchAgents).toHaveBeenCalledWith({airport: 'RYE', area: ''}, expect.anything());
+        expect(await screen.findAllByRole('option')).toHaveLength(2);
+        expect(screen.getByText('2 agents found')).toBeInTheDocument();
+    });
+
+    it('Select shown only selects the agents on screen and says so', async () => {
+        const user = setupUser();
+        const many = Array.from({length: 12}, (_, i) => ({
+            id: 100 + i, name: `Agent ${i}`, phone: '555', bookingEmail: 'a@b.test', airports: ['STL'], vehicleSizes: [], coverageAreas: [],
+        }));
+        api.searchAgents.mockResolvedValue(many);
+        renderDialog();
+        await next(user);
+        await screen.findAllByRole('option');
+        await user.click(screen.getByRole('button', {name: 'Select shown'}));
+        expect(screen.getByText('10 selected')).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: 'Select all'})).not.toBeInTheDocument();
     });
 
     it('says when the search fails and can retry', async () => {

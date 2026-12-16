@@ -20,7 +20,7 @@ export const NO_EMAIL = 'no email, phone only';
 const SEARCH_DEBOUNCE_MS = 300;
 const AIRPORT_CODE = /^[A-Za-z]{3}$/;
 
-/** A three-letter code is an airport or metro code; anything else is a ZIP or town. */
+/** A three-letter code is tried as an airport or metro code first (see the area fallback); anything else is a ZIP or town. */
 export const toSearchParams = (query: string): AgentSearchParams => {
     const text = query.trim();
     if (!text) return {};
@@ -57,7 +57,10 @@ export const AgentPicker: React.FC<AgentPickerProps> = ({jobId, leg, defaultQuer
     const [debouncedQuery] = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
     const params = toSearchParams(debouncedQuery);
     const searching = !!params.airport || !!params.area;
-    const search = useAgentSearch(params);
+    const airportSearch = useAgentSearch(params);
+    const useAreaFallback = !!params.airport && airportSearch.isSuccess && airportSearch.data.length === 0;
+    const areaSearch = useAgentSearch(useAreaFallback ? {area: debouncedQuery.trim()} : {}, {enabled: useAreaFallback});
+    const search = useAreaFallback ? areaSearch : airportSearch;
 
     const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
     const [active, setActive] = useState(0);
@@ -94,8 +97,8 @@ export const AgentPicker: React.FC<AgentPickerProps> = ({jobId, leg, defaultQuer
     };
 
     const metroAirports = useMemo(
-        () => (params.airport ? [...new Set(found.flatMap(agent => agent.airports ?? []))].sort() : []),
-        [params.airport, found],
+        () => (params.airport && !useAreaFallback ? [...new Set(found.flatMap(agent => agent.airports ?? []))].sort() : []),
+        [params.airport, useAreaFallback, found],
     );
 
     const status = (() => {
@@ -180,7 +183,7 @@ export const AgentPicker: React.FC<AgentPickerProps> = ({jobId, leg, defaultQuer
             <Group justify="space-between">
                 <Text fz="sm" role="status">{status}</Text>
                 <Group gap="xs">
-                    <Button size="compact-sm" variant="default" onClick={selectAll} disabled={shown.length === 0}>Select all</Button>
+                    <Button size="compact-sm" variant="default" onClick={selectAll} disabled={shown.length === 0}>Select shown</Button>
                     <Button size="compact-sm" variant="default" onClick={() => onChange([])} disabled={selected.length === 0}>Clear</Button>
                 </Group>
             </Group>
