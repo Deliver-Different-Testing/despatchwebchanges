@@ -154,15 +154,6 @@ public partial class JobRepository
             await StoreMeasuredMilesAsync(dto);
         }
 
-        // Perimeter surcharge: keep the figure the rate was priced on, so the next re-rate reuses it while the route is unchanged.
-        // Stored when the route was just measured (the old figure no longer applies) or when the job had none yet.
-        if (!dto.IsPrebook && outsideDistance.HasValue && (dto.MilesMeasured || dto.StoredOutsideDistance is null))
-        {
-            await Context.TucJobs
-                .Where(j => j.UcjbId == dto.JobId && (j.ParentId == null || j.ParentId == j.UcjbId))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.OutsidePerimeterDistance, outsideDistance));
-        }
-
         // No rate row came back for the job's service (e.g. Zone rates first now hides a mileage service on a zone trip).
         // A re-rate must never clear or zero a price for that: keep the price and breakdown, and tell the dispatcher.
         if (rate is null)
@@ -172,6 +163,15 @@ public partial class JobRepository
                 $"Re-rate skipped: this service is no longer offered on this trip, so the price ({dto.PreviousRate}) was kept. Change the service to re-price.",
                 true, noteType: NoteType.PricingUpdate);
             return;
+        }
+
+        // Perimeter surcharge: keep the figure the rate was priced on, so the next re-rate reuses it while the route is unchanged.
+        // Stored when the route was just measured (the old figure no longer applies) or when the job had none yet.
+        if (!dto.IsPrebook && outsideDistance.HasValue && (dto.MilesMeasured || dto.StoredOutsideDistance is null))
+        {
+            await Context.TucJobs
+                .Where(j => j.UcjbId == dto.JobId && (j.ParentId == null || j.ParentId == j.UcjbId))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.OutsidePerimeterDistance, outsideDistance));
         }
 
         if (dto.PreviousRate == rate)

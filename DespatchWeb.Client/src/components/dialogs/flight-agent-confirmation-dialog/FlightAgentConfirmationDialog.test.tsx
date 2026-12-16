@@ -817,10 +817,10 @@ describe('FlightAgentConfirmationDialog', () => {
             expect(screen.getByTitle('Agent email preview')).toHaveAttribute('srcdoc', '<p>Hi Metro Air</p>');
         });
 
-        it('passes the edited subject and the note to onConfirm', async () => {
+        it('passes the edited subject and message to onConfirm', async () => {
             const user = setupUser();
             const onConfirm = vi.fn();
-            mockPreview.mockResolvedValue(willEmailPreview);
+            mockPreview.mockResolvedValue({...willEmailPreview, template: '<p>Hi [AgentName]</p>'});
 
             renderWithTheme(
                 <FlightAgentConfirmationDialog
@@ -835,15 +835,14 @@ describe('FlightAgentConfirmationDialog', () => {
             await user.clear(subjectInput);
             await user.click(subjectInput);
             await user.paste('Urgent [JobNumber]');
-            await user.click(screen.getByLabelText(/Add a note/));
-            await user.paste('Gate code 4411');
+            await user.type(screen.getByLabelText('Message'), ' Gate code 4411');
 
             await user.click(screen.getByText('Confirm assignment'));
 
             expect(onConfirm).toHaveBeenCalledWith(
                 expect.objectContaining({
                     emailSubject: 'Urgent [JobNumber]',
-                    emailNote: 'Gate code 4411',
+                    emailBody: '<p>Hi [AgentName]</p> Gate code 4411',
                 })
             );
         });
@@ -868,13 +867,13 @@ describe('FlightAgentConfirmationDialog', () => {
 
             // The warning notice resolves; the editable fields must not appear.
             await waitFor(() => expect(mockPreview).toHaveBeenCalled());
-            expect(screen.queryByLabelText(/Add a note/)).not.toBeInTheDocument();
+            expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
 
             await user.click(screen.getByText('Confirm assignment'));
 
             const result = onConfirm.mock.calls[0][0];
             expect(result.emailSubject).toBeUndefined();
-            expect(result.emailNote).toBeUndefined();
+            expect(result.emailBody).toBeUndefined();
         });
     });
 

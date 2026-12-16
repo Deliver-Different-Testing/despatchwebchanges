@@ -1462,6 +1462,27 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddJobNationwideAsync_AuTenantWithUsNumberedAgentGrouping_StillFindsAndUpdatesPickupJob()
+    {
+        // Crisis is an AU tenant (IsUsTenant false) seeded with the US numbering, so its Agent grouping is id 3, not Urgent NZ's 6.
+        _tenantInfoServiceMock.IsUsTenant().Returns(false);
+
+        var (departureTime, arrivalTime, parentJob, flightJob) = CreateFlightScenario();
+        flightJob.FromAirportId = 1;
+        var pickupJob = CreateAgentJob(101, "JOB0011", parentJob, (int)SpeedGrouping.Agent);
+        _context.TucJobs.AddRange(parentJob, flightJob, pickupJob);
+        _context.TblAirports.Add(CreateAirportWithProcessingTime(1, "Melbourne Airport", "MEL", true, 60));
+        _context.TimeZones.Add(CreateTimeZone(1, "Australia/Melbourne", "AEST"));
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await CreateRepository().AddJobNationwideAsync(
+            CreateFlightRequest(100, 1, 1, departureTime, arrivalTime), ["webhook-123"], TestContext.Current.CancellationToken);
+
+        var updatedPickupJob = await _context.TucJobs.FindAsync([101], TestContext.Current.CancellationToken);
+        Assert.Equal(departureTime.AddMinutes(-60).DateTime, updatedPickupJob?.DeliverByTime);
+    }
+
+    [Fact]
     public async Task AddJobNationwideAsync_JobsWithStoredMilesAndNoRouteKey_PinsOldPointsBeforeAirportReassignment()
     {
         _tenantInfoServiceMock.IsUsTenant().Returns(true);
@@ -3142,6 +3163,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         flightSibling.ParentId = 8310;
         flightSibling.UcjbSpeed = 1;
         _context.TucJobs.Add(flightSibling);
+        _context.TucJobTypeGroupings.Add(new TucJobTypeGrouping
+        {
+            GroupingId = (int)SpeedGrouping.Flight,
+            GroupingName = "Flight"
+        });
         _context.TucJobTypes.Add(new TucJobType
         {
             UcjtId = 1,
@@ -3325,6 +3351,21 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         Assert.True(await repository.CanAssignAgentToJobAsync(101));
     }
 
+    [Fact]
+    public async Task CanAssignAgentToJobAsync_FlightSiblingIdentifiedByLegRole_BlocksUntilFlightBooked()
+    {
+        // The flight leg's speed grouping is named "Agent"; only its leg role says it is the flight.
+        var parentJob = CreateJobWithParent(1, "JOB001");
+        var flightJob = CreateAgentJob(100, "JOB001-F", parentJob, 99);
+        flightJob.NationwideLegRole = (byte)NationwideLegRole.Flight;
+        var pickupJob = CreateAgentJob(101, "JOB001-P", parentJob, 98);
+        pickupJob.NationwideLegRole = (byte)NationwideLegRole.Pickup;
+        _context.TucJobs.AddRange(parentJob, flightJob, pickupJob);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(await CreateRepository().CanAssignAgentToJobAsync(101));
+    }
+
     private static (DateTimeOffset Departure, DateTimeOffset Arrival, TucJob Parent, TucJob Flight)
         CreateFlightScenario()
     {
@@ -3386,7 +3427,11 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
             UcjtId = id,
             UcjtName = "Agent Pickup",
             GroupingId = groupingId,
-            Grouping = new TucJobTypeGrouping { GroupingId = groupingId, GroupingName = "Agent" },
+            Grouping = new TucJobTypeGrouping
+            {
+                GroupingId = groupingId,
+                GroupingName = groupingId == (int)SpeedGrouping.Flight ? "Flight" : "Agent"
+            },
             CreatedBy = "Test",
             LastModifiedBy = "Test"
         };
@@ -3745,7 +3790,7 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     [Fact]
     public async Task DiagnosticTest_NZTenant_UsesNationwideAgentGrouping()
     {
-        // Arrange - NZ tenant
+        // Arrange - AU/NZ tenant (IsUsTenant false)
         _tenantInfoServiceMock.IsUsTenant().Returns(false);
 
         var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
@@ -3858,12 +3903,12 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// Test Scenario 6: NZ tenant with US grouping (Agent=3) should NOT find delivery job.
+    /// Test Scenario 6: a tenant that is not flagged US but seeds the US numbering (Agent=3, e.g. Crisis) still finds its delivery job.
     /// </summary>
     [Fact]
-    public async Task DiagnosticTest_NZTenant_WithUSGrouping_DeliveryJobNotFound()
+    public async Task NonUsTenantWithUsNumberedAgentGrouping_DeliveryJobIsFoundAndUpdated()
     {
-        // Arrange - NZ tenant
+        // Arrange - AU/NZ tenant (IsUsTenant false)
         _tenantInfoServiceMock.IsUsTenant().Returns(false);
 
         var departureTime = new DateTimeOffset(2024, 6, 15, 10, 0, 0, TimeSpan.Zero);
@@ -3874,7 +3919,7 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         var flightJob = CreateFlightJob(100, "JOB001-F", parentJob);
         flightJob.ToAirportId = 2;
 
-        // Create delivery job with US Agent grouping (3) - WRONG for NZ tenant
+        // Delivery job in the US-numbered Agent grouping (id 3, named "Agent")
         var deliveryJob = CreateAgentJob(102, "JOB0013", parentJob, (int)SpeedGrouping.Agent);
         _context.TucJobs.AddRange(parentJob, flightJob, deliveryJob);
 
@@ -3897,9 +3942,9 @@ public class NationwideJobRepositoryTests : IAsyncDisposable
         // Act
         await repository.AddJobNationwideAsync(request, webhookIds, TestContext.Current.CancellationToken);
 
-        // Assert - Delivery job should NOT be updated because NZ tenant expects grouping 6, not 3
+        // Assert - the agent grouping is recognised by name, so the delivery job is updated
         var updatedDeliveryJob = await _context.TucJobs.FindAsync([102], TestContext.Current.CancellationToken);
 
-        Assert.NotEqual(packageReadyTime.DateTime, updatedDeliveryJob?.UcjbTime);
+        Assert.Equal(packageReadyTime.DateTime, updatedDeliveryJob?.UcjbTime);
     }
 }

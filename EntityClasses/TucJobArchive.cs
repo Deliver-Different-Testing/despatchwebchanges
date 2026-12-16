@@ -435,6 +435,8 @@ public partial class TucJobArchive
 
     public int? ToAirportId { get; set; }
 
+    public byte? NationwideLegRole { get; set; }
+
     public decimal? DryIceWeight { get; set; }
 
     public DateTime? DeliverByTime { get; set; }

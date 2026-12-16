@@ -3329,10 +3329,9 @@ public partial class JobRepository(
     /// <returns>Dispatch job view model with full job details.</returns>
     public async Task<DispatchJobViewModel> GetBulkDispatchJobDetailAsync(int bulkJobId)
     {
-        var isUsCustomer = _infoService.IsUsTenant();
 
         var bulkJob = await JoinBulkJobLookups(Context.TblBulkJobs.Where(j => j.BulkJobId == bulkJobId))
-            .Select(ToBulkDispatchJob(isUsCustomer))
+            .Select(ToBulkDispatchJob())
             .FirstOrDefaultAsync();
 
         return bulkJob;
@@ -3347,7 +3346,6 @@ public partial class JobRepository(
     public async Task<JobSearchResult> BulkSearchAsync(PodSearchRequest data,
         CancellationToken cancellationToken = default)
     {
-        var isUsCustomer = _infoService.IsUsTenant();
         var jobSearch = (data.Job ?? string.Empty).Trim().ToLower();
 
         var bulkJobRows = data is { BulkJobIdSet: false, WildSet: true }
@@ -3370,7 +3368,7 @@ public partial class JobRepository(
             .ThenBy(r => r.Job.BookTime)
             .ThenBy(r => r.Job.JobId)
             .ThenBy(r => r.Job.BulkJobId)
-            .Select(ToBulkDispatchJob(isUsCustomer));
+            .Select(ToBulkDispatchJob());
 
         const int maxBulkSearchRows = 5000;
         var allResults = await query
@@ -3443,7 +3441,7 @@ public partial class JobRepository(
             Client = client
         };
 
-    private static Expression<Func<BulkJobRow, DispatchJobViewModel>> ToBulkDispatchJob(bool isUsCustomer) =>
+    private static Expression<Func<BulkJobRow, DispatchJobViewModel>> ToBulkDispatchJob() =>
         r => new DispatchJobViewModel
         {
             Id = r.Job.BulkJobId,
@@ -3453,13 +3451,12 @@ public partial class JobRepository(
             ParentId = r.Job.ParentId,
 
             IsFlightJob = r.Speed != null
-                          && r.Speed.GroupingId == (isUsCustomer
-                              ? (int)SpeedGrouping.Flight
-                              : (int)UrgentSpeedGrouping.Flight),
+                          && r.Speed.Grouping != null
+                          && (r.Speed.Grouping.GroupingName == SpeedGroupingNames.Flight || r.Speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight),
             IsAgentJob = r.Speed != null
-                         && r.Speed.GroupingId == (isUsCustomer
-                             ? (int)SpeedGrouping.Agent
-                             : (int)UrgentSpeedGrouping.NationwideAgent),
+                         && r.Speed.Grouping != null
+                         && (r.Speed.Grouping.GroupingName == SpeedGroupingNames.Agent
+                             || r.Speed.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent),
 
             Vehicle = r.VehicleSize != null
                 ? new Suggestion
@@ -3860,7 +3857,6 @@ public partial class JobRepository(
         DateTimeOffset startDate,
         DateTimeOffset endDate)
     {
-        var isUsCustomer = _infoService.IsUsTenant();
 
         // Route masters are pay-only, not work for the driver
         var query = ExcludeRouteMasters(Context, Context.TucJobs
@@ -3868,7 +3864,7 @@ public partial class JobRepository(
             .Where(CurrentWorkListJob(startDate, endDate)));
 
         var jobs = await query
-            .Select(JobMappings.JobDispatchMapping(isUsCustomer))
+            .Select(JobMappings.JobDispatchMapping())
             .ToListAsync();
 
         var totalCount = jobs.Count;
@@ -4400,11 +4396,10 @@ public partial class JobRepository(
     public async Task<DispatchJobViewModel> GetDispatchJobDetailAsync(int jobId,
         CancellationToken cancellationToken = default)
     {
-        var isUsCustomer = _infoService.IsUsTenant();
 
         var activeJob = await Context.TucJobs
             .Where(j => j.UcjbId == jobId)
-            .Select(JobMappings.JobDispatchMapping(isUsCustomer))
+            .Select(JobMappings.JobDispatchMapping())
             .TagWith("DispatchJobDetail - Live")
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -4455,14 +4450,18 @@ public partial class JobRepository(
                 IsParentOrSingle = !j.ParentId.HasValue || j.ParentId == j.JobId,
                 ParentId = j.ParentId,
 
-                IsFlightJob = speed != null
-                              && speed.GroupingId == (isUsCustomer
-                                  ? (int)SpeedGrouping.Flight
-                                  : (int)UrgentSpeedGrouping.Flight),
-                IsAgentJob = speed != null
-                             && speed.GroupingId == (isUsCustomer
-                                 ? (int)SpeedGrouping.Agent
-                                 : (int)UrgentSpeedGrouping.NationwideAgent),
+                IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                              && speed != null
+                              && speed.Grouping != null
+                              && (speed.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+                IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (speed != null
+                            && speed.Grouping != null
+                            && (speed.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || speed.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
                 Vehicle = vehicleSize != null
                     ? new Suggestion
@@ -7059,11 +7058,10 @@ public partial class JobRepository(
         }
 
         var familyRootId = mainJobInfo.FamilyRootId;
-        var isUsTenant = _infoService.IsUsTenant();
 
         var allJobsInFamily = await Context.TucJobs
             .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId)
-            .Select(JobMappings.JobMappingCore(isUsTenant))
+            .Select(JobMappings.JobMappingCore())
             .TagWith("GetLiveJob - Complete Family")
             .ToListAsync(cancellationToken);
 

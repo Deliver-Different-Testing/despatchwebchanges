@@ -119,8 +119,8 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
     const [options, setOptions] = useState<ISuggestion[]>([]);
     const [searchLoading, setSearchLoading] = useState(false);
 
-    // Agent alert subject edit and note (Agent option, single job). Fed by AgentEmailFields.
-    const [agentEmail, setAgentEmail] = useState<AgentEmailState>({willEmail: false, subject: undefined, note: '', resend: false});
+    // Agent alert subject and message edits (Agent option, single job). Fed by AgentEmailFields.
+    const [agentEmail, setAgentEmail] = useState<AgentEmailState>({willEmail: false, subject: undefined, resend: false});
 
     // Agent extras carried over from the Nationwide flight/agent dialog.
     const [includeStopJobs, setIncludeStopJobs] = useState(false);
@@ -151,7 +151,7 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
         setDestination(existingDestination ?? null);
         setInputValue(existingDestination?.text ?? '');
         setOptions([]);
-        setAgentEmail({willEmail: false, subject: undefined, note: '', resend: false});
+        setAgentEmail({willEmail: false, subject: undefined, resend: false});
         setIncludeStopJobs(false);
         setAwb('');
         setSelectedPartnerId('');
@@ -209,7 +209,7 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
         setDestination(null);
         setInputValue('');
         setOptions([]);
-        setAgentEmail({willEmail: false, subject: undefined, note: '', resend: false});
+        setAgentEmail({willEmail: false, subject: undefined, resend: false});
         setIncludeStopJobs(false);
         setAwb('');
         setSubmitError('');
@@ -256,7 +256,6 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
                     ...(isAgent && agentEmail.willEmail
                         ? {
                             emailSubject: agentEmail.subject,
-                            emailNote: agentEmail.note,
                             emailBody: agentEmail.body,
                             ...(agentEmail.resend ? {resend: true} : {}),
                         }

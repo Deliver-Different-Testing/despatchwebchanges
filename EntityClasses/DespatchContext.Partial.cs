@@ -330,8 +330,33 @@ public partial class DespatchContext
     public async Task<int?> GetEconomySpeedIdAsync() => await GetEconomySpeedIdCompiled(this);
     public async Task<DateTime?> GetEcoDeliveryTimeAsync() => await GetEcoDeliveryTimeCompiled(this);
 
-    public async Task<bool> DoesAddressMatchAirportAsync(int jobId, bool isPickupAddress) =>
-        await DoesAddressMatchAirportComplied(this, jobId, isPickupAddress);
+    public async Task<bool> DoesAddressMatchAirportAsync(int jobId, bool isPickupAddress)
+    {
+        // Lane-rated air: the same check as the api, booking and the save proc (name / code / within 3 km; a blank company never matches)
+        if (await AirLaneRatingOnAsync())
+        {
+            return isPickupAddress
+                ? await Database.SqlQuery<bool>($"SELECT CAST(ISNULL(MAX(CAST(dbo.AirLane_fncIsAirportAddress(PickupAddressLine1, TRY_CONVERT(decimal(18,9), PickUpLatitude), TRY_CONVERT(decimal(18,9), PickUpLongitude)) AS int)), 0) AS bit) AS [Value] FROM dbo.tucJob WHERE ucjbID = {jobId}").FirstAsync()
+                : await Database.SqlQuery<bool>($"SELECT CAST(ISNULL(MAX(CAST(dbo.AirLane_fncIsAirportAddress(DeliveryAddressLine1, TRY_CONVERT(decimal(18,9), DeliveryLatitude), TRY_CONVERT(decimal(18,9), DeliveryLongitude)) AS int)), 0) AS bit) AS [Value] FROM dbo.tucJob WHERE ucjbID = {jobId}").FirstAsync();
+        }
+
+        return await DoesAddressMatchAirportComplied(this, jobId, isPickupAddress);
+    }
+
+    /// <summary>tblSetting.AirLaneRating. False when the column or the function is not there yet.</summary>
+    private async Task<bool> AirLaneRatingOnAsync()
+    {
+        try
+        {
+            return await Database
+                .SqlQuery<bool>($"SELECT CAST(ISNULL(MAX(CAST(AirLaneRating AS int)), 0) AS bit) AS [Value] FROM dbo.tblSetting")
+                .FirstAsync();
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public async Task<bool> IsLiveJobAsync(int jobId) => await IsLiveJobCompiled(this, jobId);
 

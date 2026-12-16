@@ -89,6 +89,7 @@ public sealed class AddStopJobService(
             newStopJob.CourierPercentageOverride = job.CourierPercentageOverride;
             newStopJob.FromAirportId = job.FromAirportId;
             newStopJob.ToAirportId = job.ToAirportId;
+            newStopJob.NationwideLegRole = job.NationwideLegRole;
             newStopJob.DeliverByTime = job.DeliverByTime;
             newStopJob.InternalStatus = job.InternalStatus;
             newStopJob.PickupTimeZoneId = job.PickupTimeZoneId;

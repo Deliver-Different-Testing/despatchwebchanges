@@ -182,8 +182,6 @@ public partial class JobRepository
     /// <returns>Map response containing pickup/delivery coordinates for the job and child jobs.</returns>
     public async Task<OverviewDeliveryMapResponse> GetOverviewLocationDataAsync(int jobId)
     {
-        var isUsCustomer = _infoService.IsUsTenant();
-
         var locations = await Context.TucJobs
             .Where(j => j.UcjbId == jobId)
             .Select(j => new OverviewDeliveryMapResponse
@@ -220,9 +218,10 @@ public partial class JobRepository
                                 Lng = c.DeliveryLongitude ?? 0
                             },
                             Flight =
-                                j.UcjbSpeedNavigation.GroupingId == (isUsCustomer
-                                    ? (int)SpeedGrouping.Flight
-                                    : (int)UrgentSpeedGrouping.Flight)
+                                j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                                || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                                    && j.UcjbSpeedNavigation.Grouping != null
+                                    && (j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight || j.UcjbSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight))
                         })
                         .ToList()
                 }
