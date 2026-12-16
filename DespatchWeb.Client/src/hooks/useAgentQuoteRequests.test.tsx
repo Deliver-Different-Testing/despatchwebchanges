@@ -44,7 +44,7 @@ describe('useAgentQuoteRequests', () => {
         const spy = vi.spyOn(client, 'invalidateQueries');
         const {result} = renderHook(() => useHook() as {mutateAsync: (v: unknown) => Promise<unknown>}, {wrapper: createQueryWrapper(client)});
         await act(async () => { await result.current.mutateAsync(vars); });
-        const keys = spy.mock.calls.map(([filters]) => (filters as {queryKey: string[]}).queryKey);
+        const keys = spy.mock.calls.map(([filters]) => (filters as {queryKey: (string | number)[]}).queryKey);
         expect(keys.some(key => key[0] === 'agentQuoteRequests' && (key.length === 1 || key[2] === 7))).toBe(true);
     });
 });
