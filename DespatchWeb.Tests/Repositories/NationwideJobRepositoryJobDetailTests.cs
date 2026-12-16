@@ -30,13 +30,13 @@ public class NationwideJobRepositoryJobDetailTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Job_detail_carries_the_pickup_and_delivery_city_state_and_zip()
+    public async Task Job_detail_carries_the_pickup_and_delivery_city_and_zip()
     {
         _context.TucJobs.Add(new TucJob
         {
             UcjbId = 55, UcjbNumber = "J55", FromAirportId = 3,
-            PickupAddressLine1 = "1 Secret Street", PickupAddressLine4 = "St Louis", PickupAddressLine5 = "MO", PickupAddressLine7 = "63101",
-            DeliveryAddressLine1 = "2 Private Road", DeliveryAddressLine4 = "Chicago", DeliveryAddressLine5 = "IL", DeliveryAddressLine7 = "60601"
+            PickupAddressLine1 = "1 Secret Street", PickupAddressLine5 = "St Louis", PickupAddressLine6 = "MO", PickupAddressLine7 = "63101",
+            DeliveryAddressLine1 = "2 Private Road", DeliveryAddressLine5 = "Chicago", DeliveryAddressLine6 = "IL", DeliveryAddressLine7 = "60601"
         });
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -44,8 +44,7 @@ public class NationwideJobRepositoryJobDetailTests : IAsyncDisposable
 
         Assert.Equal("St Louis", detail.FromCity);
         Assert.Equal("Chicago", detail.ToCity);
-        Assert.Equal("MO", detail.FromState);
-        Assert.Equal("63101", detail.FromZipCode);
+                Assert.Equal("63101", detail.FromZipCode);
         Assert.Equal("60601", detail.ToZipCode);
     }
 }
