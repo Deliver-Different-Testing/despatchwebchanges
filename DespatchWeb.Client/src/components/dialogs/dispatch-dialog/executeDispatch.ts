@@ -19,6 +19,8 @@ import {
 import {allocateJobs, reAllocateJobs} from '../../../api/jobListApi';
 import {updateJobDetail} from '../../../api/jobDetailApi';
 import {JobProperty} from '../../../types/enums/job-property.enum';
+import {formatCurrency} from '../../../utils/currencyUtils';
+import {findAgreedPrice} from './agreedPrice';
 import type {DispatchConfirmation} from './types';
 
 export interface DispatchTargetJob {
@@ -49,9 +51,12 @@ export async function executeDispatchConfirmation(
             throw new Error(FLIGHT_REQUIRED_MESSAGE);
         }
 
+        const agreedPrice = await findAgreedPrice(job.id, destination.id);
         const result = await assignAgentToJob(
             job.id, destination.id, includeStopJobs ?? false, emailSubject, emailNote, resend ?? false, emailBody,
+            agreedPrice !== null,
         );
+        const costNote = agreedCostNote(agreedPrice, result.agreedCost);
 
         // Sequenced after the assignment so a ConNote failure can't leave the job
         // unassigned. Mirrors the Nationwide flow this replaced.
@@ -67,9 +72,9 @@ export async function executeDispatchConfirmation(
             }
         }
 
-        const base = `Job ${job.jobNo} assigned to ${destination.text}${awbNote}`;
+        const base = `Job ${job.jobNo} assigned to ${destination.text}${awbNote}${costNote.text}`;
         if (result.willEmail) {
-            return {message: `${base} — inbound link emailed to ${result.agentEmail}`, severity: awbNote ? 'warning' : 'success'};
+            return {message: `${base} — inbound link emailed to ${result.agentEmail}`, severity: awbNote || costNote.warn ? 'warning' : 'success'};
         }
         if (result.status === 'NoAgentEmail') {
             return {message: `${base} — agent has no email on file, no link sent`, severity: 'warning'};
@@ -78,10 +83,10 @@ export async function executeDispatchConfirmation(
             return {message: `${base} — inbound portal URL not configured, no link sent`, severity: 'warning'};
         }
         if (result.status === 'AlreadySent') {
-            return {message: `${base} — agent already had the alert for this job, not sent again`, severity: awbNote ? 'warning' : 'success'};
+            return {message: `${base} — agent already had the alert for this job, not sent again`, severity: awbNote || costNote.warn ? 'warning' : 'success'};
         }
         if (result.status === 'AlertsOff') {
-            return {message: `${base} — agent alerts are switched off, no email sent`, severity: awbNote ? 'warning' : 'success'};
+            return {message: `${base} — agent alerts are switched off, no email sent`, severity: awbNote || costNote.warn ? 'warning' : 'success'};
         }
         return {message: `${base} — inbound link could not be sent`, severity: 'warning'};
     }
@@ -100,4 +105,15 @@ export async function executeDispatchConfirmation(
         await allocateJobs(destination.id, [job.id]);
     }
     return {message: `Job ${job.jobNo} dispatched to ${destination.text}`, severity: 'success'};
+}
+
+function agreedCostNote(
+    agreedPrice: number | null,
+    outcome: {status: string} | null | undefined,
+): {text: string; warn: boolean} {
+    if (agreedPrice === null) return {text: '', warn: false};
+    if (outcome?.status === 'Recorded') {
+        return {text: ` — agreed price ${formatCurrency(agreedPrice)} recorded as the job cost`, warn: false};
+    }
+    return {text: ' — the agreed price could not be recorded, set the cost on the job', warn: true};
 }

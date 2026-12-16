@@ -101,7 +101,7 @@ describe('AgentQuoteRepliesDialog', () => {
         const action = showToast.mock.calls[0][2];
         expect(action).toEqual(expect.objectContaining({label: 'Undo', persistent: true}));
         action.onClick();
-        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1));
+        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1, 7));
     });
 
     it('does not undo a choice that has since moved to another quote', async () => {
@@ -134,7 +134,7 @@ describe('AgentQuoteRepliesDialog', () => {
 
         await user.click(within(row('Alpha Freight')).getByRole('button', {name: /Change choice/}));
 
-        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1));
+        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1, 7));
         expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Alpha Freight'), 'success');
     });
 

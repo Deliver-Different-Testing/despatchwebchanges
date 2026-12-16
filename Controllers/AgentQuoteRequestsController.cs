@@ -1,4 +1,5 @@
 using DespatchWeb.Interfaces;
+using DespatchWeb.Services.AgentCost;
 using DespatchWeb.Services.Configurator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +15,8 @@ namespace DespatchWeb.Controllers;
 [Route("api/agent-quote-requests")]
 public class AgentQuoteRequestsController(
     IConfiguratorQuoteRequestClient configurator,
-    IScopeProvider scopeProvider) : ControllerBase
+    IScopeProvider scopeProvider,
+    DespatchWeb.Services.AgentCost.ILineCostStore jobStore) : ControllerBase
 {
     [HttpPost("preview")]
     public Task<IActionResult> Preview([FromBody] System.Text.Json.JsonElement body, CancellationToken ct) =>
@@ -33,8 +35,21 @@ public class AgentQuoteRequestsController(
         Forward(HttpMethod.Post, $"/{quoteId}/choose", null, ct);
 
     [HttpPost("{quoteId:int}/unchoose")]
-    public Task<IActionResult> Unchoose(int quoteId, CancellationToken ct) =>
-        Forward(HttpMethod.Post, $"/{quoteId}/unchoose", null, ct);
+    public async Task<IActionResult> Unchoose(int quoteId, [FromQuery] int jobId, CancellationToken ct)
+    {
+        if (jobId <= 0)
+        {
+            return BadRequest(new { error = "jobId is required" });
+        }
+
+        // Assign records the agreed price as the job's cost, so the choice behind it can no longer change.
+        if (await jobStore.JobHasAgentAsync(jobId, ct))
+        {
+            return Conflict(new { error = "An agent is already assigned to this job, so the choice can no longer be changed." });
+        }
+
+        return await Forward(HttpMethod.Post, $"/{quoteId}/unchoose", null, ct);
+    }
 
     [HttpGet("agents")]
     public Task<IActionResult> SearchAgents([FromQuery] string? airport, [FromQuery] string? area, CancellationToken ct)

@@ -36,8 +36,8 @@ export const agentQuoteRequestsApi = {
     },
 
     /** Clears a choice: the chosen reply and the siblings Choose declined go back to replied. */
-    async unchoose(quoteId: number, options?: RequestOptions): Promise<void> {
-        await apiClient.post(`${BASE}/${quoteId}/unchoose`, undefined, options);
+    async unchoose(quoteId: number, jobId: number, options?: RequestOptions): Promise<void> {
+        await apiClient.post(`${BASE}/${quoteId}/unchoose?jobId=${jobId}`, undefined, options);
     },
 
     async searchAgents(search: AgentSearchParams, options?: RequestOptions): Promise<AgentSearchResult[]> {

@@ -27,7 +27,8 @@ public class NationwideJobController(
     IClientRepository clientRepository,
     IAddAgentRecoveryJobService recoveryJobService,
     IScopeProvider scopeProvider,
-    IForwardAirApiClient forwardAirClient)
+    IForwardAirApiClient forwardAirClient,
+    DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder agreedCostRecorder)
     : Controller
 {
     // Agent-scoped callers (network partner, client driver) must never move a job's NpAgentId.
@@ -491,6 +492,15 @@ public class NationwideJobController(
         }
     }
 
+    private async Task<object> RecordAgreedPriceAsync(int jobId, int agentId)
+    {
+        var userId = int.TryParse(User.FindFirst("UserID")?.Value, out var id) ? id : 0;
+        var outcome = userId > 0
+            ? await agreedCostRecorder.RecordAsync(jobId, agentId, userId, HttpContext.RequestAborted)
+            : new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.Unavailable);
+        return new { status = outcome.Status.ToString(), amount = outcome.Amount };
+    }
+
     [HttpPost]
     public async Task<IActionResult> AssignAgentToJob([FromBody] AgentJobRequestModel jobRequestModel)
     {
@@ -510,9 +520,14 @@ public class NationwideJobController(
                 jobRequestModel.JobId.Value, jobRequestModel.IncludeStopJobs ?? false,
                 jobRequestModel.EmailSubject, jobRequestModel.EmailNote, jobRequestModel.Resend, jobRequestModel.EmailBody);
 
+            var agreedCost = jobRequestModel.RecordAgreedPrice
+                ? await RecordAgreedPriceAsync(jobRequestModel.JobId.Value, jobRequestModel.AgentId.Value)
+                : null;
+
             return Ok(new
             {
                 status = result.Status.ToString(),
+                agreedCost,
                 agentEmail = result.AgentEmail,
                 willEmail = result.WillEmail,
                 alertType = result.AlertType?.ToString()
