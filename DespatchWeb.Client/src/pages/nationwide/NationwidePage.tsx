@@ -80,6 +80,7 @@ import {
 import {useDashboardViews} from '../../hooks/useDashboardViews';
 import type {DfrntPageViewModel} from '../../types/interfaces/dfrnt-page-view-model.interface';
 import type {NationwidePageProps} from './NationwidePageProps';
+import {legDefaultsFor} from './lib/quoteLegDefaults';
 
 /**
  * V1's Nationwide controller used a bespoke "NW" abbreviation for this key
@@ -472,9 +473,11 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
         void requireDialog('RequestAgentQuotes').then(dialog => dialog?.open({
             jobId: flightAgentJob.id,
             jobNo: flightAgentJob.jobNo,
-            legType: 'Delivery',
-            airportId: flightAgentJob.toAirportId,
-            airportLabel: widget.selectedInboundAirport?.text,
+            initialLegs: ['Delivery'],
+            legDefaults: {
+                Pickup: legDefaultsFor(flightAgentJob.pickupAddress, flightAgentJob.fromAirportId, widget.selectedOutboundAirport?.text),
+                Delivery: legDefaultsFor(flightAgentJob.deliveryAddress, flightAgentJob.toAirportId, widget.selectedInboundAirport?.text),
+            },
             agents: widget.agentOptions.map(option => ({
                 agentId: option.agentId,
                 agentName: option.agentName,
@@ -487,7 +490,7 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
                 weight: flightAgentJob.weight == null ? undefined : String(flightAgentJob.weight),
             },
         }));
-    }, [flightAgentJob, widget.agentOptions, widget.selectedInboundAirport]);
+    }, [flightAgentJob, widget.agentOptions, widget.selectedInboundAirport, widget.selectedOutboundAirport]);
 
     const closeDispatchDialog = useCallback(() => setAgentToDispatch(undefined), []);
 
