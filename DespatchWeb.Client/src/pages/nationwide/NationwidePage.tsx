@@ -563,7 +563,7 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
                 }
 
                 default:
-                    await runSharedJobAction(actionId, job, {showToast, refreshDetail, refreshLists});
+                    await runSharedJobAction(actionId, job, {showToast, refreshDetail, refreshLists, openJob: id => void selectJobById(id)});
                     return;
             }
         } catch (error) {

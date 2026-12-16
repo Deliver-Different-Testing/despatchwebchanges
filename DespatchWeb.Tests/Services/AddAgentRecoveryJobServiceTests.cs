@@ -112,6 +112,24 @@ public class AddAgentRecoveryJobServiceTests
         Assert.Equal((int)JobRelationshipTypes.SplitChild, _createdLeg.JobRelationshipTypeId);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData((byte)1)]
+    [InlineData((byte)2)]
+    [InlineData((byte)3)]
+    public async Task AddRecoveryAgentJobAsync_RecoveryLegInheritsTheParentLegRole(byte? parentRole)
+    {
+        var service = CreateService();
+        var request = CreateValidRequest();
+        var parentJob = CreateParentJob();
+        parentJob.NationwideLegRole = parentRole;
+        SetupSuccessfulMocks(request, parentJob, 999);
+
+        await service.AddRecoveryAgentJobAsync(request);
+
+        Assert.Equal(parentRole, _createdLeg.NationwideLegRole);
+    }
+
     [Fact]
     public async Task AddRecoveryAgentJobAsync_WithExistingParentId_UsesExistingParentId()
     {

@@ -528,7 +528,6 @@ public sealed class RateJobService(
     /// <returns>A result containing total miles, from/to miles, and airport information for flight jobs.</returns>
     private async Task<JobRateResult> CalculateJobRateUsAsync(JobRateRequest request)
     {
-        var isUsCustomer = infoService.UsesUsRating(); // picks the Excelerator speed groupings: US and AU
 
         // Use pre-computed flight speed flag when available (e.g. split job re-rating),
         // otherwise look up from DB
@@ -540,8 +539,12 @@ public sealed class RateJobService(
         else
         {
             var speed = await jobQueryRepository.GetJobTypeByIdAsync(request.SpeedId);
-            isFlight = speed.Grouping.GroupingId ==
-                       (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight);
+            if (speed.Grouping == null)
+            {
+                Log.Warning("Speed {SpeedId} has no grouping loaded; rating it as a non-flight job", request.SpeedId);
+            }
+
+            isFlight = speed.Grouping?.GroupingName is SpeedGroupingNames.Flight or SpeedGroupingNames.NationwideFlight;
         }
 
         var result = new JobRateResult
@@ -558,16 +561,13 @@ public sealed class RateJobService(
         }
         else
         {
-            // Get the closest airports in parallel — these are independent stored procedure calls
-            var fromAirportsTask = jobQueryRepository.GetClosestAirportsAsync(
+            // One after the other: both calls go through the same scoped DbContext, which allows one operation at a time
+            var closestFromAirports = await jobQueryRepository.GetClosestAirportsAsync(
                 request.PickupLat ?? 0,
                 request.PickupLong ?? 0);
-            var toAirportsTask = jobQueryRepository.GetClosestAirportsAsync(
+            var closestToAirports = await jobQueryRepository.GetClosestAirportsAsync(
                 request.DeliveryLat ?? 0,
                 request.DeliveryLong ?? 0);
-            await Task.WhenAll(fromAirportsTask, toAirportsTask);
-            var closestFromAirports = await fromAirportsTask;
-            var closestToAirports = await toAirportsTask;
 
             result.FromAirport = closestFromAirports[0];
             result.ToAirport = closestToAirports[0];

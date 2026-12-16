@@ -1,7 +1,7 @@
 import React from 'react';
 import {JobActionsMenu, type JobAction} from '../../../components/common/job-actions-menu/JobActionsMenu';
 import type {DispatchJob} from '../../../types/dispatchJob';
-import {accessorialChargesAction, addStopAction, addTaskAction, attachmentsAction, lockAction, unlockAction} from '../../../components/common/job-actions-menu/sharedJobActions';
+import {accessorialChargesAction, addStopAction, addTaskAction, attachmentsAction, lockAction, returnToSenderAction, unlockAction} from '../../../components/common/job-actions-menu/sharedJobActions';
 
 /**
  * Job-detail action menu for the React Nationwide page, rendered as an overflow
@@ -18,7 +18,8 @@ export type NationwideJobActionId =
     | 'attachments'
     | 'addTask'
     | 'lock'
-    | 'unlock';
+    | 'unlock'
+    | 'returnToSender';
 
 export interface NationwideJobActionsMenuProps {
     currentJob?: DispatchJob;
@@ -32,6 +33,7 @@ const ACTIONS: JobAction<NationwideJobActionId>[] = [
     addTaskAction,
     unlockAction,
     lockAction,
+    returnToSenderAction,
 ];
 
 export const NationwideJobActionsMenu: React.FC<NationwideJobActionsMenuProps> = ({currentJob, onAction}) => (

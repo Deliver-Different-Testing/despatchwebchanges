@@ -130,7 +130,7 @@ export interface AgentInboundEmailResult {
  * link (best-effort — the assignment itself always succeeds if this resolves).
  *
  * `emailSubject` replaces the tenant's subject for this send (tokens such as [JobNumber] still fill);
- * `emailNote` is the dispatcher's plain-text note, shown above the alert. Omit both for the tenant's alert as is.
+ * `emailBody` replaces the tenant's template for this send. `emailNote` (plain text above the alert) is only used by bulk assign. Omit them for the tenant's alert as is.
  */
 export async function assignAgentToJob(
     jobId: number,

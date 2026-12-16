@@ -8,7 +8,7 @@ namespace DespatchWeb.Helpers;
 
 public static partial class JobMappings
 {
-    public static Expression<Func<TucJobBooking, JobViewModel>> JobRecurringMapping(bool isUsCustomer) => j =>
+    public static Expression<Func<TucJobBooking, JobViewModel>> JobRecurringMapping() => j =>
         new JobRecurringViewModel
         {
             AngularId = Guid.NewGuid(),
@@ -121,12 +121,19 @@ public static partial class JobMappings
             SpeedName = j.UcbkSpeedNavigation != null ? j.UcbkSpeedNavigation.UcjtName : null,
 
             // Flight card — same speed-grouping rule live jobs use (JobMappings.Core.cs).
-            IsFlightJob = j.UcbkSpeedNavigation != null
-                          && j.UcbkSpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
-            IsAgentJob = j.UcbkSpeedNavigation != null
-                         && j.UcbkSpeedNavigation.GroupingId !=
-                         (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
+            IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                              && j.UcbkSpeedNavigation != null
+                              && j.UcbkSpeedNavigation.Grouping != null
+                              && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+            IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup
+                            || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.UcbkSpeedNavigation != null
+                            && !(j.UcbkSpeedNavigation.Grouping != null
+                                && (j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                    || j.UcbkSpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight))),
             CalculateDimsOncePerJob = j.DimensionsType == 2,
             FromAddress = j.UcbkFromAddr,
             ToAddress = j.UcbkToAddr,

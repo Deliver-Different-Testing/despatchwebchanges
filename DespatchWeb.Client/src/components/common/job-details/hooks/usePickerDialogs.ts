@@ -24,7 +24,7 @@ export function usePickerDialogs({jobRef, refreshAndNotify, tryRoutePartnerEdit,
         checkboxLabel?: string,
     ) => {
         const j = jobRef.current;
-        if (!j) return;
+        if (!j) return false;
         const result = await (await loadDialog('Select')).showSelectDialog({
             title,
             fieldName,
@@ -33,7 +33,7 @@ export function usePickerDialogs({jobRef, refreshAndNotify, tryRoutePartnerEdit,
             showCheckbox,
             checkboxLabel,
         });
-        if (!result) return;
+        if (!result) return false;
 
         // FromContactName writes to PickupFromContact, a free-text column on
         // TucJob — we want the contact's display name, not the lookup id the
@@ -45,7 +45,7 @@ export function usePickerDialogs({jobRef, refreshAndNotify, tryRoutePartnerEdit,
         // persist locally. The DG documentation side-effect drops off here —
         // a follow-up change request would need to be filed separately if
         // the counterparty wants both at once.
-        if (tryRoutePartnerEdit(fieldName, payload)) return;
+        if (tryRoutePartnerEdit(fieldName, payload)) return false;
 
         if (fieldName === JobProperty.DGClass && result.checkboxValue !== undefined) {
             await updateField({job: j, field: fieldName, value: payload, isRecurring: j.preBook});
@@ -56,6 +56,7 @@ export function usePickerDialogs({jobRef, refreshAndNotify, tryRoutePartnerEdit,
             await updateField({job: j, field: fieldName, value: payload, isRecurring: j.preBook});
         }
         await refreshAndNotify();
+        return true;
     }, [updateField, refreshAndNotify, tryRoutePartnerEdit, jobRef]);
 
     const showAutocompleteDialog = useCallback(async (

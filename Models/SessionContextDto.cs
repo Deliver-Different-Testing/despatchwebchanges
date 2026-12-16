@@ -19,4 +19,5 @@ public sealed record SessionContextDto(
     MapCentre? NpMapCenter,
     string? HubUrl,
     MapCentre? TenantMapCenter = null,
-    bool IsClientDriver = false);
+    bool IsClientDriver = false,
+    bool CanBookReturn = false);

@@ -201,15 +201,20 @@ public static partial class JobMappings
         NotifiedJobTypeId = j.NotifiedJobTypeId,
         AcceptedJobTypeId = j.AcceptedJobTypeId,
 
-        // Flight job indicator - check for both US (2) and NZ (5) flight grouping IDs
-        IsFlightJob = j.SpeedNavigation != null
-                      && (j.SpeedNavigation.GroupingId == (int)SpeedGrouping.Flight
-                          || j.SpeedNavigation.GroupingId == (int)UrgentSpeedGrouping.Flight),
+        IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                      || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                          && j.SpeedNavigation != null
+                          && j.SpeedNavigation.Grouping != null
+                          && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                              || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
 
         // Agent job indicator - check for both US (3) and NZ (6) agent grouping IDs
-        IsAgentJob = j.SpeedNavigation != null
-                     && (j.SpeedNavigation.GroupingId == (int)SpeedGrouping.Agent
-                         || j.SpeedNavigation.GroupingId == (int)UrgentSpeedGrouping.NationwideAgent),
+        IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.SpeedNavigation != null
+                            && j.SpeedNavigation.Grouping != null
+                            && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
         // References and amounts
         RefA = j.UcjbClientRefa,
@@ -373,7 +378,7 @@ public static partial class JobMappings
         DeliveryArrivalTime = j.DeliveryArrivalTime
     };
 
-    public static Expression<Func<TucJobArchive, DispatchJobViewModel>> PodSearchArchivedMapping(bool isUsCustomer) =>
+    public static Expression<Func<TucJobArchive, DispatchJobViewModel>> PodSearchArchivedMapping() =>
         j => new DispatchJobViewModel
         {
             Id = j.UcjbId,
@@ -382,12 +387,18 @@ public static partial class JobMappings
             IsParentOrSingle = !j.ParentId.HasValue || j.ParentId == j.UcjbId,
             ParentId = j.ParentId,
 
-            IsFlightJob = j.SpeedNavigation != null
-                          && j.SpeedNavigation.GroupingId ==
-                          (isUsCustomer ? (int)SpeedGrouping.Flight : (int)UrgentSpeedGrouping.Flight),
-            IsAgentJob = j.SpeedNavigation != null
-                         && j.SpeedNavigation.GroupingId ==
-                         (isUsCustomer ? (int)SpeedGrouping.Agent : (int)UrgentSpeedGrouping.NationwideAgent),
+            IsFlightJob = j.NationwideLegRole == (byte)NationwideLegRole.Flight
+                          || ((j.NationwideLegRole == null || j.NationwideLegRole < 1 || j.NationwideLegRole > 3)
+                              && j.SpeedNavigation != null
+                              && j.SpeedNavigation.Grouping != null
+                              && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Flight
+                                  || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideFlight)),
+            IsAgentJob = (j.NationwideLegRole >= 1 && j.NationwideLegRole <= 3)
+                         ? (j.NationwideLegRole == (byte)NationwideLegRole.Pickup || j.NationwideLegRole == (byte)NationwideLegRole.Delivery)
+                         : (j.SpeedNavigation != null
+                            && j.SpeedNavigation.Grouping != null
+                            && (j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.Agent
+                                || j.SpeedNavigation.Grouping.GroupingName == SpeedGroupingNames.NationwideAgent)),
 
             Vehicle = j.UcjbSizeNavigation != null
                 ? new Suggestion

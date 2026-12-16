@@ -267,7 +267,7 @@ public partial class JobRepository
         CancellationToken cancellationToken)
     {
         var allJobs = await HydratePodSearchPageAsync(
-            pageKeys, liveContext, archivedContext, _infoService.IsUsTenant(), cancellationToken);
+            pageKeys, liveContext, archivedContext, cancellationToken);
 
         var outsideWindow = flagOutsideWindow
             ? pageKeys
@@ -492,7 +492,6 @@ public partial class JobRepository
         IReadOnlyList<PodSearchSortKey> pageKeys,
         DespatchContext liveContext,
         DespatchContext archivedContext,
-        bool isUsCustomer,
         CancellationToken cancellationToken)
     {
         var liveIds = pageKeys.Where(k => !k.IsArchived).Select(k => k.JobId).ToList();
@@ -503,7 +502,7 @@ public partial class JobRepository
             ? Task.FromResult(new List<DispatchJobViewModel>())
             : liveContext.TucJobs
                 .Where(j => liveIds.Contains(j.UcjbId))
-                .Select(JobMappings.PodSearchMapping(isUsCustomer))
+                .Select(JobMappings.PodSearchMapping())
                 .TagWith("PodSearch - Live Page Rows")
                 .ToListAsync(cancellationToken);
 
@@ -511,7 +510,7 @@ public partial class JobRepository
             ? Task.FromResult(new List<DispatchJobViewModel>())
             : archivedContext.TucJobArchives
                 .Where(j => archivedIds.Contains(j.UcjbId))
-                .Select(JobMappings.PodSearchArchivedMapping(isUsCustomer))
+                .Select(JobMappings.PodSearchArchivedMapping())
                 .TagWith("PodSearch - Archived Page Rows")
                 .ToListAsync(cancellationToken);
 

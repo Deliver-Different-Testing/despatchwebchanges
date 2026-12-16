@@ -134,6 +134,25 @@ public class AddStopJobServiceTests
         Assert.Equal(10m, _createdStopJob.CourierPayment);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData((byte)1)]
+    [InlineData((byte)2)]
+    [InlineData((byte)3)]
+    public async Task AddStopInsertJobAsync_StopInheritsTheParentLegRole(byte? parentRole)
+    {
+        var service = CreateService();
+        var request = CreateValidRequest();
+        var parentJob = CreateParentJob();
+        parentJob.NationwideLegRole = parentRole;
+
+        SetupSuccessfulMocks(request, parentJob, 999);
+
+        await service.AddStopInsertJobAsync(request);
+
+        Assert.Equal(parentRole, _createdStopJob.NationwideLegRole);
+    }
+
     [Fact]
     public async Task AddStopInsertJobAsync_LogsHardCodedChargeForImpactReview()
     {

@@ -2,9 +2,9 @@
  * Agent alert pre-flight + preview (Mantine).
  *
  * Shown before assigning an agent: whether the agent alert will be emailed, and — when it will — the email exactly
- * as it will be sent (the tenant's template from Settings, every field filled for this job), an editable subject,
- * an editable message template and an "Add a note" box whose text goes above the message. Edits apply to this send
- * only; Settings keeps the saved template.
+ * as it will be sent (the tenant's template from Settings, every field filled for this job), an editable subject and
+ * one editable message box pre-filled with the template. Edits apply to this send only; Settings keeps the saved
+ * template.
  *
  * Shared by the flight-agent confirmation dialog and the universal dispatch dialog's Agent option. Render it keyed by
  * `${agentId}-${jobId}` so a change of agent/job remounts it.
@@ -23,8 +23,6 @@ export interface AgentEmailState {
     willEmail: boolean;
     /** The dispatcher's subject, only when they changed it; otherwise undefined and each job gets its own. */
     subject: string | undefined;
-    /** The dispatcher's plain-text note for this send, shown above the message. */
-    note: string;
     /** The dispatcher's edited body template, only when they changed it; otherwise undefined. */
     body?: string;
     /** The agent already has this alert for this job and the dispatcher chose to send it again. */
@@ -40,26 +38,25 @@ const ALERT_LABEL: Record<AgentAlertType, string> = {
 interface AgentEmailFieldsProps {
     agentId: number;
     jobId: number;
-    /** Reports the dispatcher's subject edit and note plus whether an email will actually be sent. */
+    /** Reports the dispatcher's subject and message edits plus whether an email will actually be sent. */
     onChange: (state: AgentEmailState) => void;
 }
 
 export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobId, onChange}) => {
     const [subjectEdit, setSubjectEdit] = useState<string | null>(null);
     const [bodyEdit, setBodyEdit] = useState<string | null>(null);
-    const [note, setNote] = useState('');
     const [sendAgain, setSendAgain] = useState(false);
-    const [previewNote] = useDebouncedValue(note.trim(), 400);
     const [previewBody] = useDebouncedValue(bodyEdit ?? undefined, 400);
 
     const {data} = useQuery({
-        queryKey: ['agentInboundEmailPreview', agentId, jobId, previewNote, previewBody],
-        queryFn: ({signal}) => getAgentInboundEmailPreview(agentId, jobId, previewNote || undefined, {signal}, previewBody),
+        queryKey: ['agentInboundEmailPreview', agentId, jobId, previewBody],
+        queryFn: ({signal}) => getAgentInboundEmailPreview(agentId, jobId, undefined, {signal}, previewBody),
         enabled: agentId > 0 && jobId > 0,
         staleTime: 30_000,
         placeholderData: keepPreviousData,
     });
 
+    const previewStale = (bodyEdit ?? undefined) !== previewBody;
     const alreadySent = data?.status === 'AlreadySent';
     const resend = alreadySent && sendAgain;
     const willEmail = (data?.willEmail ?? false) || resend;
@@ -71,8 +68,8 @@ export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobI
     const editedBody = bodyEdit === null || bodyEdit.trim() === '' ? undefined : bodyEdit;
 
     useEffect(() => {
-        onChange({willEmail, subject: editedSubject, note, body: editedBody, resend});
-    }, [onChange, willEmail, editedSubject, note, editedBody, resend]);
+        onChange({willEmail, subject: editedSubject, body: editedBody, resend});
+    }, [onChange, willEmail, editedSubject, editedBody, resend]);
 
     if (!data) return null;
 
@@ -135,24 +132,23 @@ export const AgentEmailFields: React.FC<AgentEmailFieldsProps> = ({agentId, jobI
                             onChange={(e) => setSubjectEdit(e.currentTarget.value)}
                         />
                         <Textarea
-                            label="Message template"
-                            description="HTML with [Token] placeholders, filled in for this job. Applies to this send only."
-                            minRows={6}
-                            maxRows={16}
+                            label="Message"
+                            description="Tokens like [AgentName] and [JobNumber] are filled in for each job. Applies to this send only. Clear it to go back to the standard message."
+                            minRows={8}
+                            maxRows={20}
                             autosize
-                            styles={{input: {fontFamily: 'monospace', fontSize: 12}}}
                             value={body}
                             onChange={(e) => setBodyEdit(e.currentTarget.value)}
+                            onBlur={() => {
+                                if (bodyEdit !== null && bodyEdit.trim() === '') setBodyEdit(null);
+                            }}
+                            inputWrapperOrder={['label', 'input', 'description', 'error']}
                         />
-                        <Textarea
-                            label="Add a note"
-                            description="Shown above the message for this send only."
-                            minRows={2}
-                            autosize
-                            value={note}
-                            onChange={(e) => setNote(e.currentTarget.value)}
-                        />
-                        {data.html && <EmailPreviewFrame html={data.html} title="Agent email preview" />}
+                        {data.html && (
+                            <Box opacity={previewStale ? 0.5 : 1} aria-busy={previewStale}>
+                                <EmailPreviewFrame html={data.html} title="Agent email preview" />
+                            </Box>
+                        )}
                     </Stack>
                 </Paper>
             </Box>

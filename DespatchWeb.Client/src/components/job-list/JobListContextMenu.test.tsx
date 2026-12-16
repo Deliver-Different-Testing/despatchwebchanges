@@ -6,6 +6,8 @@ import { setupUser } from '../../test/utils/setupUser';
 import {JobListContextMenu} from './JobListContextMenu';
 import type {AppPage} from '../../types/dispatchJob';
 import {AppPage as AppPageEnum} from '../../types/dispatchJob';
+import {clearSessionContext, setSessionContext} from '../../api/session';
+import {sessionContextFixture} from '../../test/utils/sessionContextFixture';
 
 // ── Mocks ─────────────────────────────────────────────────────────────
 
@@ -362,6 +364,18 @@ describe('JobListContextMenu', () => {
             } finally {
                 (window as any).IsNetworkPartner = undefined;
             }
+        });
+
+        it('offers Return to sender only to callers with the Book return action', () => {
+            setSessionContext(sessionContextFixture({canBookReturn: true}));
+            const {unmount} = renderWithMantine(<JobListContextMenu {...createDefaultProps({job: createMockDispatchJob({})})} />);
+            expect(screen.getByText('Return to sender')).toBeInTheDocument();
+            unmount();
+
+            setSessionContext(sessionContextFixture({canBookReturn: false}));
+            renderWithMantine(<JobListContextMenu {...createDefaultProps({job: createMockDispatchJob({})})} />);
+            expect(screen.queryByText('Return to sender')).not.toBeInTheDocument();
+            clearSessionContext();
         });
 
         it('shows/hides Re-Dispatch based on assignedCourier', () => {

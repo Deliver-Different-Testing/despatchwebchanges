@@ -1,7 +1,7 @@
 import React from 'react';
 import {JobActionsMenu, type JobAction} from '../../../components/common/job-actions-menu/JobActionsMenu';
 import type {DispatchJob} from '../../../types/dispatchJob';
-import {accessorialChargesAction, addStopAction, addTaskAction, attachmentsAction, lockAction, unlockAction} from '../../../components/common/job-actions-menu/sharedJobActions';
+import {accessorialChargesAction, addStopAction, addTaskAction, attachmentsAction, lockAction, returnToSenderAction, unlockAction} from '../../../components/common/job-actions-menu/sharedJobActions';
 import {isAgentScopedSession} from '../../../components/dialogs/dispatch-dialog/dispatchSession';
 
 /**
@@ -24,7 +24,8 @@ export type DispatchJobActionId =
     | 'lock'
     | 'unlock'
     | 'split'
-    | 'swapPod';
+    | 'swapPod'
+    | 'returnToSender';
 
 export interface DispatchJobActionsMenuProps {
     currentJob?: DispatchJob;
@@ -44,6 +45,7 @@ const ACTIONS: JobAction<DispatchJobActionId>[] = [
         available: job => !!job.allowSplit && !isAgentScopedSession()},
     {id: 'swapPod', label: 'Swap POD', icon: 'swap_calls',
         available: job => !!job.done && !job.isBulkJob && !job.preBook},
+    returnToSenderAction,
 ];
 
 export const DispatchJobActionsMenu: React.FC<DispatchJobActionsMenuProps> = ({currentJob, onAction}) => (
