@@ -81,6 +81,7 @@ import {useDashboardViews} from '../../hooks/useDashboardViews';
 import type {DfrntPageViewModel} from '../../types/interfaces/dfrnt-page-view-model.interface';
 import type {NationwidePageProps} from './NationwidePageProps';
 import {legDefaultsFor} from './lib/quoteLegDefaults';
+import {countPricedQuotes} from './lib/agentQuoteCounts';
 
 /**
  * V1's Nationwide controller used a bespoke "NW" abbreviation for this key
@@ -453,13 +454,7 @@ export const NationwidePage: React.FC<NationwidePageProps> = ({
     }, [flightAgentJob]);
 
     const {data: agentQuoteLegs} = useAgentQuoteLegs(flightAgentJob?.id, {enabled: widget.uiState.isDeliveryJobType});
-    const agentQuoteCounts = useMemo(() => {
-        const counts: Record<number, number> = {};
-        for (const reply of agentQuoteLegs?.flatMap(leg => leg.replies) ?? []) {
-            if (reply.status !== 'Requested') counts[reply.agentId] = (counts[reply.agentId] ?? 0) + 1;
-        }
-        return counts;
-    }, [agentQuoteLegs]);
+    const agentQuoteCounts = useMemo(() => countPricedQuotes(agentQuoteLegs), [agentQuoteLegs]);
 
     const handleOpenAgentQuotes = useCallback(() => {
         if (!flightAgentJob) return;
