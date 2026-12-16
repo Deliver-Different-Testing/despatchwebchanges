@@ -121,6 +121,7 @@ export const queryKeys = {
     agentQuoteRequests: {
         all: ['agentQuoteRequests'] as const,
         legs: (jobId: number) => ['agentQuoteRequests', 'legs', jobId] as const,
+        search: (airport: string, area: string) => ['agentQuoteRequests', 'search', airport, area] as const,
     },
     priceBreakdowns: {
         all: ['priceBreakdowns'] as const,

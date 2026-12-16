@@ -31,6 +31,19 @@ describe('agentQuoteRequestsApi', () => {
         expect(apiClient.get).toHaveBeenCalledWith('api/agent-quote-requests', {jobId: 7}, undefined);
     });
 
+    it('unchooses a reply', async () => {
+        await agentQuoteRequestsApi.unchoose(9);
+        expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/unchoose', undefined, undefined);
+    });
+
+    it('searches agents by airport or area and sends only the values given', async () => {
+        vi.mocked(apiClient.get).mockResolvedValue([{id: 1, name: 'Alpha'}]);
+        await expect(agentQuoteRequestsApi.searchAgents({airport: 'LAX'})).resolves.toEqual([{id: 1, name: 'Alpha'}]);
+        expect(apiClient.get).toHaveBeenCalledWith('api/agent-quote-requests/agents', {airport: 'LAX'}, undefined);
+        await agentQuoteRequestsApi.searchAgents({area: '63101'});
+        expect(apiClient.get).toHaveBeenLastCalledWith('api/agent-quote-requests/agents', {area: '63101'}, undefined);
+    });
+
     it('chooses and enters replies', async () => {
         await agentQuoteRequestsApi.choose(9);
         expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/choose', undefined, undefined);

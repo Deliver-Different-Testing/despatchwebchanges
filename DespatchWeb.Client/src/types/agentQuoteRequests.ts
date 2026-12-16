@@ -73,3 +73,18 @@ export interface EnterAgentReplyInput {
     price: number;
     note?: string | null;
 }
+
+export interface AgentSearchParams {
+    airport?: string;
+    area?: string;
+}
+
+export interface AgentSearchResult {
+    id: number;
+    name: string;
+    phone: string;
+    bookingEmail: string;
+    airports: string[];
+    vehicleSizes: string[];
+    coverageAreas: string[];
+}

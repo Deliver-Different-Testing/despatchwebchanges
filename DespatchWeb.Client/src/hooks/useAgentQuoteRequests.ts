@@ -1,7 +1,9 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {agentQuoteRequestsApi} from '../api/agentQuoteRequestsApi';
-import type {AgentQuoteLeg, AgentQuoteRequestInput, EnterAgentReplyInput} from '../types/agentQuoteRequests';
+import type {
+    AgentQuoteLeg, AgentQuoteRequestInput, AgentSearchParams, AgentSearchResult, EnterAgentReplyInput,
+} from '../types/agentQuoteRequests';
 
 /** Late replies arrive by email, so an open panel re-checks on this interval. */
 const REPLY_POLL_MS = 30_000;
@@ -34,6 +36,27 @@ export function useChooseAgentQuote(jobId?: number) {
         onSuccess: () => queryClient.invalidateQueries({
             queryKey: jobId ? queryKeys.agentQuoteRequests.legs(jobId) : queryKeys.agentQuoteRequests.all,
         }),
+    });
+}
+
+export function useUnchooseAgentQuote(jobId?: number) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (quoteId: number) => agentQuoteRequestsApi.unchoose(quoteId),
+        onSuccess: () => queryClient.invalidateQueries({
+            queryKey: jobId ? queryKeys.agentQuoteRequests.legs(jobId) : queryKeys.agentQuoteRequests.all,
+        }),
+    });
+}
+
+export function useAgentSearch(search: AgentSearchParams, options?: {enabled?: boolean}) {
+    const airport = search.airport ?? '';
+    const area = search.area ?? '';
+    return useQuery<AgentSearchResult[], Error>({
+        queryKey: queryKeys.agentQuoteRequests.search(airport, area),
+        queryFn: ({signal}) => agentQuoteRequestsApi.searchAgents({airport, area}, {signal}),
+        enabled: (!!airport || !!area) && (options?.enabled ?? true),
+        staleTime: 60_000,
     });
 }
 

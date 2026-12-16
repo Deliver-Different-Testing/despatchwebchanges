@@ -7,6 +7,8 @@ import type {
     AgentQuoteRequestInput,
     AgentQuoteRequestResponse,
     AgentQuoteRequestResult,
+    AgentSearchParams,
+    AgentSearchResult,
     EnterAgentReplyInput,
 } from '../types/agentQuoteRequests';
 
@@ -31,6 +33,19 @@ export const agentQuoteRequestsApi = {
     /** Marks the reply as the agreed price. It does not assign the agent or write a cost. */
     async choose(quoteId: number, options?: RequestOptions): Promise<void> {
         await apiClient.post(`${BASE}/${quoteId}/choose`, undefined, options);
+    },
+
+    /** Clears a choice: the chosen reply and the siblings Choose declined go back to replied. */
+    async unchoose(quoteId: number, options?: RequestOptions): Promise<void> {
+        await apiClient.post(`${BASE}/${quoteId}/unchoose`, undefined, options);
+    },
+
+    async searchAgents(search: AgentSearchParams, options?: RequestOptions): Promise<AgentSearchResult[]> {
+        const params: Record<string, string> = {};
+        if (search.airport) params.airport = search.airport;
+        if (search.area) params.area = search.area;
+        const response = await apiClient.get<AgentSearchResult[]>(`${BASE}/agents`, params, options);
+        return response ?? [];
     },
 
     async enterReply(quoteId: number, reply: EnterAgentReplyInput, options?: RequestOptions): Promise<void> {
