@@ -118,6 +118,10 @@ export const queryKeys = {
         history: (noteId: number, noteSource: string) =>
             ['notes', 'history', noteId, noteSource] as const,
     },
+    agentQuoteRequests: {
+        all: ['agentQuoteRequests'] as const,
+        legs: (jobId: number) => ['agentQuoteRequests', 'legs', jobId] as const,
+    },
     priceBreakdowns: {
         all: ['priceBreakdowns'] as const,
         job: (jobId: number, isPrebook: boolean, isArchived: boolean) =>
