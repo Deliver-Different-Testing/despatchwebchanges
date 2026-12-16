@@ -8,7 +8,7 @@ import utc from 'dayjs/plugin/utc';
 
 import {DialogFooter, DialogHeader, DialogShell, dialogSize, sectionLabelProps, sectionPaperProps} from '../shared/mantine';
 import {Icon} from '../../common/icon/Icon';
-import {useAgentQuoteLegs, useChooseAgentQuote, useEnterAgentQuoteReply} from '../../../hooks/useAgentQuoteRequests';
+import {useAgentQuoteLegs, useChooseAgentQuote, useEnterAgentQuoteReply, useUnchooseAgentQuote} from '../../../hooks/useAgentQuoteRequests';
 import {formatCurrency} from '../../../utils/currencyUtils';
 import type {ShowToastFn} from '../../../services/toastTypes';
 import type {AgentQuoteLeg, AgentQuoteReply} from '../../../types/agentQuoteRequests';
@@ -65,11 +65,12 @@ const ReplyForm: React.FC<ReplyFormProps> = ({reply, saving, onSave, onCancel}) 
 interface LegTableProps {
     leg: AgentQuoteLeg;
     busyQuoteId: number | null;
-    onChoose: (leg: AgentQuoteLeg, reply: AgentQuoteReply) => void;
+    onChoose: (reply: AgentQuoteReply) => void;
+    onChangeChoice: (reply: AgentQuoteReply) => void;
     onEnterReply: (reply: AgentQuoteReply) => void;
 }
 
-const LegTable: React.FC<LegTableProps> = ({leg, busyQuoteId, onChoose, onEnterReply}) => (
+const LegTable: React.FC<LegTableProps> = ({leg, busyQuoteId, onChoose, onChangeChoice, onEnterReply}) => (
     <Box>
         <Text {...sectionLabelProps}>
             {LEG_LABELS[leg.legType]}: {[leg.town, leg.state, leg.postCode].filter(Boolean).join(' ')}
@@ -116,8 +117,14 @@ const LegTable: React.FC<LegTableProps> = ({leg, busyQuoteId, onChoose, onEnterR
                             <Group gap="xs" wrap="nowrap">
                                 {canChoose(reply.status, reply.price) && (
                                     <Button size="compact-sm" variant="light" aria-label={`Choose ${reply.agentName}`} loading={busyQuoteId === reply.quoteId}
-                                            onClick={() => onChoose(leg, reply)}>
+                                            onClick={() => onChoose(reply)}>
                                         Choose
+                                    </Button>
+                                )}
+                                {reply.isChosen && (
+                                    <Button size="compact-sm" variant="default" aria-label={`Change choice from ${reply.agentName}`}
+                                            loading={busyQuoteId === reply.quoteId} onClick={() => onChangeChoice(reply)}>
+                                        Change choice
                                     </Button>
                                 )}
                                 {canEnterReply(reply.status) && (
@@ -141,23 +148,32 @@ export const AgentQuoteRepliesDialog: React.FC<AgentQuoteRepliesDialogProps> = (
 }) => {
     const {data: legs, isLoading, error, refetch} = useAgentQuoteLegs(jobId, {enabled: open, poll: open});
     const choose = useChooseAgentQuote(jobId);
+    const unchoose = useUnchooseAgentQuote(jobId);
     const enterReply = useEnterAgentQuoteReply(jobId);
     const [busyQuoteId, setBusyQuoteId] = useState<number | null>(null);
     const [replyFor, setReplyFor] = useState<AgentQuoteReply | null>(null);
 
-    const handleChoose = async (leg: AgentQuoteLeg, reply: AgentQuoteReply) => {
-        const previous = leg.replies.find(r => r.isChosen);
+    const handleChangeChoice = async (reply: AgentQuoteReply, announce = true) => {
+        setBusyQuoteId(reply.quoteId);
+        try {
+            await unchoose.mutateAsync(reply.quoteId);
+            if (announce) showToast(`Cleared the choice of ${reply.agentName}. Pick another reply when you are ready.`, 'success');
+        } catch (err) {
+            showToast(`Couldn't change the choice. ${errorText(err)}`, 'error');
+        } finally {
+            setBusyQuoteId(null);
+        }
+    };
+
+    const handleChoose = async (reply: AgentQuoteReply) => {
         setBusyQuoteId(reply.quoteId);
         try {
             await choose.mutateAsync(reply.quoteId);
-            const message = `Chose ${reply.agentName} at ${formatCurrency(reply.price ?? 0)}. Not assigned yet.`;
-            // The service has no "clear choice" call, so there is only something to undo back to when a choice existed.
-            showToast(message, 'success', previous ? {
+            showToast(`Chose ${reply.agentName} at ${formatCurrency(reply.price ?? 0)}. Not assigned yet.`, 'success', {
                 label: 'Undo',
-                onClick: () => {
-                    choose.mutateAsync(previous.quoteId).catch(() => showToast("Couldn't undo the choice. Try again.", 'error'));
-                },
-            } : undefined);
+                persistent: true,
+                onClick: () => void handleChangeChoice(reply, false),
+            });
         } catch (err) {
             showToast(`Couldn't choose ${reply.agentName}. ${errorText(err)}`, 'error');
         } finally {
@@ -200,11 +216,11 @@ export const AgentQuoteRepliesDialog: React.FC<AgentQuoteRepliesDialogProps> = (
             <Stack gap="lg">
                 <Text size="sm" role="note">
                     Choosing a quote only sets the agreed price. It does not assign the agent or send the alert;
-                    do that from Assign job. You can choose a different agent at any time, and late replies still appear here.
+                    do that from Assign job. Use Change choice to clear a choice; late replies still appear here.
                 </Text>
                 {legs.map(leg => (
                     <LegTable key={leg.postingId} leg={leg} busyQuoteId={busyQuoteId}
-                              onChoose={handleChoose} onEnterReply={setReplyFor}/>
+                              onChoose={r => void handleChoose(r)} onChangeChoice={r => void handleChangeChoice(r)} onEnterReply={setReplyFor}/>
                 ))}
                 {replyFor && (
                     <ReplyForm key={replyFor.quoteId} reply={replyFor} saving={enterReply.isPending}

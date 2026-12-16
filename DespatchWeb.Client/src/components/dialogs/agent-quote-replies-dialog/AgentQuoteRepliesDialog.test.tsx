@@ -7,7 +7,7 @@ import type {AgentQuoteLeg, AgentQuoteReply} from '../../../types/agentQuoteRequ
 import {AgentQuoteRepliesDialog} from './AgentQuoteRepliesDialog';
 
 vi.mock('../../../api/agentQuoteRequestsApi', () => ({
-    agentQuoteRequestsApi: {getLegs: vi.fn(), choose: vi.fn(), enterReply: vi.fn(), preview: vi.fn(), create: vi.fn()},
+    agentQuoteRequestsApi: {getLegs: vi.fn(), choose: vi.fn(), unchoose: vi.fn(), enterReply: vi.fn(), preview: vi.fn(), create: vi.fn()},
 }));
 const api = vi.mocked(agentQuoteRequestsApi);
 
@@ -82,27 +82,50 @@ describe('AgentQuoteRepliesDialog', () => {
         expect(within(row('Delta Haulage')).queryByRole('button', {name: /Choose/})).not.toBeInTheDocument();
     });
 
-    it('chooses with no confirm dialog and the undo puts the previous choice back', async () => {
+    it('chooses with no confirm dialog and offers a persistent Undo that clears the choice', async () => {
+        const user = setupUser();
+        api.getLegs.mockResolvedValue([leg(replies)]);
+        api.choose.mockResolvedValue(undefined);
+        api.unchoose.mockResolvedValue(undefined);
+        const showToast = renderDialog();
+
+        await user.click(await screen.findByRole('button', {name: /Choose Alpha Freight/}));
+
+        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1));
+        expect(screen.queryByText(/Are you sure/i)).not.toBeInTheDocument();
+        const action = showToast.mock.calls[0][2];
+        expect(action).toEqual(expect.objectContaining({label: 'Undo', persistent: true}));
+        action.onClick();
+        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1));
+    });
+
+    it('offers Change choice on the chosen row only, and it clears the choice', async () => {
         const user = setupUser();
         const chosen = [
-            reply({quoteId: 1, agentId: 1, agentName: 'Alpha Freight', status: 'Accepted', price: 150, isChosen: true, isCheapest: true}),
+            reply({quoteId: 1, agentId: 1, agentName: 'Alpha Freight', status: 'Accepted', price: 150, isChosen: true}),
             reply({quoteId: 2, agentId: 2, agentName: 'Bravo Cartage', status: 'Declined', price: 210}),
         ];
         api.getLegs.mockResolvedValue([leg(chosen)]);
-        api.choose.mockResolvedValue(undefined);
+        api.unchoose.mockResolvedValue(undefined);
         const showToast = renderDialog();
         await screen.findByText('Bravo Cartage');
-        expect(within(row('Alpha Freight')).getByText('Chosen')).toBeInTheDocument();
-        expect(within(row('Bravo Cartage')).getByText('Not chosen')).toBeInTheDocument();
+        expect(within(row('Bravo Cartage')).queryByRole('button', {name: /Change choice/})).not.toBeInTheDocument();
 
-        await user.click(within(row('Bravo Cartage')).getByRole('button', {name: /Choose Bravo Cartage/}));
+        await user.click(within(row('Alpha Freight')).getByRole('button', {name: /Change choice/}));
 
-        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(2));
-        expect(screen.queryByText(/Are you sure/i)).not.toBeInTheDocument();
-        const action = showToast.mock.calls[0][2];
-        expect(action.label).toBe('Undo');
-        action.onClick();
-        await waitFor(() => expect(api.choose).toHaveBeenLastCalledWith(1));
+        await waitFor(() => expect(api.unchoose).toHaveBeenCalledWith(1));
+        expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Alpha Freight'), 'success');
+    });
+
+    it('says so when the choice cannot be cleared', async () => {
+        const user = setupUser();
+        api.getLegs.mockResolvedValue([leg([
+            reply({quoteId: 1, agentId: 1, agentName: 'Alpha Freight', status: 'Accepted', price: 150, isChosen: true}),
+        ])]);
+        api.unchoose.mockRejectedValue({status: 400, statusText: 'x', message: 'Nope'});
+        const showToast = renderDialog();
+        await user.click(await screen.findByRole('button', {name: /Change choice/}));
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining("Couldn't change the choice"), 'error'));
     });
 
     it('keeps showing the table after a choice', async () => {
