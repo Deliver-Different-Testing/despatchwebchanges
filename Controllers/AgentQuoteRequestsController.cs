@@ -32,6 +32,19 @@ public class AgentQuoteRequestsController(
     public Task<IActionResult> Choose(int quoteId, CancellationToken ct) =>
         Forward(HttpMethod.Post, $"/{quoteId}/choose", null, ct);
 
+    [HttpPost("{quoteId:int}/unchoose")]
+    public Task<IActionResult> Unchoose(int quoteId, CancellationToken ct) =>
+        Forward(HttpMethod.Post, $"/{quoteId}/unchoose", null, ct);
+
+    [HttpGet("agents")]
+    public Task<IActionResult> SearchAgents([FromQuery] string? airport, [FromQuery] string? area, CancellationToken ct)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(airport)) query.Add($"airport={Uri.EscapeDataString(airport.Trim())}");
+        if (!string.IsNullOrWhiteSpace(area)) query.Add($"area={Uri.EscapeDataString(area.Trim())}");
+        return Forward(HttpMethod.Get, query.Count == 0 ? "/agents" : $"/agents?{string.Join('&', query)}", null, ct);
+    }
+
     [HttpPut("{quoteId:int}/reply")]
     public Task<IActionResult> EnterReply(int quoteId, [FromBody] System.Text.Json.JsonElement body, CancellationToken ct) =>
         Forward(HttpMethod.Put, $"/{quoteId}/reply", body.GetRawText(), ct);

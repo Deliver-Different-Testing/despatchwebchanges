@@ -1666,7 +1666,7 @@ public class NationwideJobRepository(
             })
             .ToListAsync();
 
-    private async Task<NationwideJobDetail> GetJobDetailsAsync(int jobId)
+    internal async Task<NationwideJobDetail> GetJobDetailsAsync(int jobId)
     {
         var cubicList = await GetCubicListAsync(jobId);
 
@@ -1678,6 +1678,8 @@ public class NationwideJobRepository(
                 AirPortId = j.FromAirportId ?? j.ToAirportId,
                 VehicleSizeId = j.UcjbSize,
                 ClientId = j.UcjbClientId,
+                FromCity = j.PickupAddressLine4,
+                ToCity = j.DeliveryAddressLine4,
                 FromZipCode = j.PickupAddressLine7,
                 ToZipCode = j.DeliveryAddressLine7,
                 TotalMiles = 20,
@@ -1731,6 +1733,8 @@ public class NationwideJobRepository(
             AirPortId = nearestAirportId,
             VehicleSizeId = jobDetail.VehicleSizeId,
             ClientId = jobDetail.ClientId,
+            FromCity = jobDetail.FromCity,
+            ToCity = jobDetail.ToCity,
             FromZipCode = jobDetail.FromZipCode,
             ToZipCode = jobDetail.ToZipCode,
             TotalMiles = jobDetail.TotalMiles,
