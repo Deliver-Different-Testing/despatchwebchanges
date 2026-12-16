@@ -1,6 +1,6 @@
 import React from 'react';
 import {Button, Group, Stack, Table, Text} from '@mantine/core';
-import {FileText, HardHat, Info, Plus, UserSearch} from 'lucide-react';
+import {HardHat, Info, Plus, UserSearch} from 'lucide-react';
 
 import {Icon} from '../icon/Icon';
 import {SortableTh} from '../data-table';
@@ -24,7 +24,6 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
     showNoAgentsAvailableMessage,
     showAgentList,
     onAddAgentToJob,
-    onSendQuoteRequest,
     onOpenAgentSearchDialog,
     onOpenRecoveryAgentDialog,
     isUsCustomer,
@@ -168,11 +167,6 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
                                 </Table.Td>
                                 <Table.Td>
                                     <Group gap={0} wrap="nowrap">
-                                        <RowActionButton
-                                            icon={<Icon lucide={FileText} size={16}/>}
-                                            tooltip="Send quote request"
-                                            onClick={() => onSendQuoteRequest(agent)}
-                                        />
                                         <RowActionButton
                                             icon={<Icon lucide={Plus} size={16}/>}
                                             tooltip="Assign job"
