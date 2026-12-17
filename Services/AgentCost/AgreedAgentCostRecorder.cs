@@ -19,9 +19,10 @@ public interface IAgreedAgentCostRecorder
 {
     /// <summary>
     /// Writes the price the dispatcher agreed with this agent as the job's leg cost. Only a price chosen for this exact
-    /// agent counts; anything else records nothing, so the agent's estimate is never booked in its place.
+    /// agent counts; anything else records nothing, so the agent's estimate is never booked in its place. When the job
+    /// moves from another agent whose chosen price was booked on this leg, that cost is zeroed.
     /// </summary>
-    Task<AgreedCostResult> RecordAsync(int jobId, int agentId, int actingUserId, CancellationToken ct);
+    Task<AgreedCostResult> RecordAsync(int jobId, int agentId, int actingUserId, int? previousAgentId, CancellationToken ct);
 }
 
 public interface ILineCostStore
@@ -29,6 +30,10 @@ public interface ILineCostStore
     Task<int?> GetParentIdAsync(int jobId, CancellationToken ct);
 
     Task<bool> JobHasAgentAsync(int jobId, CancellationToken ct);
+
+    Task<int?> GetAgentIdAsync(int jobId, CancellationToken ct);
+
+    Task<bool> IsQuoteAsync(int jobId, CancellationToken ct);
 
     Task SetLineCostAsync(int parentJobId, int? childJobId, string typeCode, decimal amountExGst, CancellationToken ct);
 }
@@ -39,7 +44,7 @@ public sealed class AgreedAgentCostRecorder(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<AgreedCostResult> RecordAsync(int jobId, int agentId, int actingUserId, CancellationToken ct)
+    public async Task<AgreedCostResult> RecordAsync(int jobId, int agentId, int actingUserId, int? previousAgentId, CancellationToken ct)
     {
         if (!configurator.IsConfigured)
         {
@@ -63,30 +68,59 @@ public sealed class AgreedAgentCostRecorder(
             return new AgreedCostResult(AgreedCostStatus.Unavailable);
         }
 
-        var match = legs?.Legs?
+        var ownReplies = (legs?.Legs ?? [])
+            .Where(leg => leg.JobId == jobId)
             .SelectMany(leg => (leg.Replies ?? []).Select(reply => (leg, reply)))
-            .FirstOrDefault(x => x.reply is { IsChosen: true, Price: > 0 } && x.reply.AgentId == agentId);
-        if (match is not { reply.Price: { } price } || match.Value.leg is null)
+            .Where(x => x.reply is { IsChosen: true, Price: > 0 })
+            .ToList();
+
+        var chosen = ownReplies.FirstOrDefault(x => x.reply.AgentId == agentId);
+        if (chosen.leg is not null && chosen.reply.Price is { } price)
         {
-            return new AgreedCostResult(AgreedCostStatus.NoAgreedPrice);
+            var written = await WriteAsync(jobId, chosen.leg.LegType, price, ct);
+            return written is null
+                ? new AgreedCostResult(AgreedCostStatus.Unavailable)
+                : new AgreedCostResult(AgreedCostStatus.Recorded, price, written);
         }
 
-        var parentId = await store.GetParentIdAsync(jobId, ct);
-        var isLeg = parentId is { } p && p != jobId;
-        var typeCode = match.Value.leg.LegType switch
+        if (previousAgentId is { } previous && previous != agentId)
+        {
+            var stale = ownReplies.FirstOrDefault(x => x.reply.AgentId == previous);
+            if (stale.leg is not null)
+            {
+                await WriteAsync(jobId, stale.leg.LegType, 0m, ct);
+            }
+        }
+
+        return new AgreedCostResult(AgreedCostStatus.NoAgreedPrice);
+    }
+
+    private async Task<string?> WriteAsync(int jobId, string? legType, decimal amount, CancellationToken ct)
+    {
+        var typeCode = legType switch
         {
             "Pickup" => "PICKUP_LEG",
             "Delivery" => "DELIVERY_LEG",
-            _ => "BASE"
+            "DoorToDoor" => "BASE",
+            _ => null
         };
 
-        await store.SetLineCostAsync(isLeg ? parentId!.Value : jobId, isLeg ? jobId : null, typeCode, price, ct);
-        return new AgreedCostResult(AgreedCostStatus.Recorded, price, typeCode);
+        var parentId = await store.GetParentIdAsync(jobId, ct);
+        var isLeg = parentId is { } p && p != jobId;
+        if (typeCode is null || isLeg == (typeCode == "BASE"))
+        {
+            Log.Warning("Agreed price for job {JobId} not booked: {LegType} quote does not fit a {Shape} job",
+                jobId, legType, isLeg ? "leg" : "standalone");
+            return null;
+        }
+
+        await store.SetLineCostAsync(isLeg ? parentId!.Value : jobId, isLeg ? jobId : null, typeCode, amount, ct);
+        return typeCode;
     }
 
     private sealed record LegsResponse(List<Leg>? Legs);
 
-    private sealed record Leg(string? LegType, List<Reply>? Replies);
+    private sealed record Leg(int JobId, string? LegType, List<Reply>? Replies);
 
     private sealed record Reply(int AgentId, decimal? Price, bool IsChosen);
 }

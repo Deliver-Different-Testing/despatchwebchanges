@@ -22,7 +22,7 @@ public sealed class AgreedAgentCostRecorderTests
     }
 
     private static string Legs(string legType, int agentId, decimal? price, bool chosen) =>
-        $$"""{"legs":[{"legType":"{{legType}}","replies":[{"agentId":{{agentId}},"price":{{(price?.ToString() ?? "null")}},"isChosen":{{chosen.ToString().ToLowerInvariant()}}}]}]}""";
+        $$"""{"legs":[{"jobId":{{JobId}},"legType":"{{legType}}","replies":[{"agentId":{{agentId}},"price":{{(price?.ToString() ?? "null")}},"isChosen":{{chosen.ToString().ToLowerInvariant()}}}]}]}""";
 
     [Theory]
     [InlineData("Pickup", "PICKUP_LEG")]
@@ -32,7 +32,7 @@ public sealed class AgreedAgentCostRecorderTests
         Configurator(200, Legs(legType, AgentId, 420.5m, true));
         _store.GetParentIdAsync(JobId, Arg.Any<CancellationToken>()).Returns(400);
 
-        var result = await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(new AgreedCostResult(AgreedCostStatus.Recorded, 420.5m, typeCode), result);
         await _store.Received(1).SetLineCostAsync(400, JobId, typeCode, 420.5m, Arg.Any<CancellationToken>());
@@ -44,9 +44,71 @@ public sealed class AgreedAgentCostRecorderTests
         Configurator(200, Legs("DoorToDoor", AgentId, 300m, true));
         _store.GetParentIdAsync(JobId, Arg.Any<CancellationToken>()).Returns((int?)null);
 
-        await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         await _store.Received(1).SetLineCostAsync(JobId, null, "BASE", 300m, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_price_goes_on_the_leg_of_the_job_being_assigned_not_another_leg_the_agent_was_chosen_on()
+    {
+        var delivery = """{"jobId":501,"legType":"Delivery","replies":[{"agentId":7,"price":999,"isChosen":true}]}""";
+        var pickup = """{"jobId":500,"legType":"Pickup","replies":[{"agentId":7,"price":420,"isChosen":true}]}""";
+        Configurator(200, $$"""{"legs":[{{delivery}},{{pickup}}]}""");
+        _store.GetParentIdAsync(JobId, Arg.Any<CancellationToken>()).Returns(400);
+
+        await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
+
+        await _store.Received(1).SetLineCostAsync(400, JobId, "PICKUP_LEG", 420m, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_price_chosen_only_on_a_different_job_is_not_booked()
+    {
+        Configurator(200, Legs("Pickup", AgentId, 420m, true).Replace($"\"jobId\":{JobId}", "\"jobId\":501"));
+
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AgreedCostStatus.NoAgreedPrice, result.Status);
+        await _store.DidNotReceiveWithAnyArgs().SetLineCostAsync(default, default, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData("Flight", 400)]
+    [InlineData("Linehaul", 400)]
+    [InlineData("DoorToDoor", 400)]   // a leg can't carry a door-to-door base line
+    [InlineData("Pickup", null)]      // a standalone job has no leg to put it on
+    public async Task A_quote_that_does_not_fit_the_job_shape_is_refused_not_written_as_base(string legType, int? parentId)
+    {
+        Configurator(200, Legs(legType, AgentId, 420m, true));
+        _store.GetParentIdAsync(JobId, Arg.Any<CancellationToken>()).Returns(parentId);
+
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AgreedCostStatus.Unavailable, result.Status);
+        await _store.DidNotReceiveWithAnyArgs().SetLineCostAsync(default, default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task Moving_to_an_agent_with_no_chosen_price_zeroes_the_previous_agents_booked_cost()
+    {
+        Configurator(200, Legs("Delivery", 3, 250m, true));
+        _store.GetParentIdAsync(JobId, Arg.Any<CancellationToken>()).Returns(400);
+
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, 3, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AgreedCostStatus.NoAgreedPrice, result.Status);
+        await _store.Received(1).SetLineCostAsync(400, JobId, "DELIVERY_LEG", 0m, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_previous_agent_whose_price_was_never_chosen_leaves_the_cost_alone()
+    {
+        Configurator(200, Legs("Delivery", 3, 250m, false));
+
+        await Recorder().RecordAsync(JobId, AgentId, 1, 3, TestContext.Current.CancellationToken);
+
+        await _store.DidNotReceiveWithAnyArgs().SetLineCostAsync(default, default, default!, default, default);
     }
 
     [Theory]
@@ -57,7 +119,7 @@ public sealed class AgreedAgentCostRecorderTests
     {
         Configurator(200, Legs("Pickup", agentId, price, chosen));
 
-        var result = await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(AgreedCostStatus.NoAgreedPrice, result.Status);
         await _store.DidNotReceiveWithAnyArgs().SetLineCostAsync(default, default, default!, default, default);
@@ -71,7 +133,7 @@ public sealed class AgreedAgentCostRecorderTests
     {
         Configurator(status, null);
 
-        var result = await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(AgreedCostStatus.Unavailable, result.Status);
         await _store.DidNotReceiveWithAnyArgs().SetLineCostAsync(default, default, default!, default, default);
@@ -82,7 +144,7 @@ public sealed class AgreedAgentCostRecorderTests
     {
         _configurator.IsConfigured.Returns(false);
 
-        var result = await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(AgreedCostStatus.Unavailable, result.Status);
         await _configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
@@ -93,7 +155,7 @@ public sealed class AgreedAgentCostRecorderTests
     {
         Configurator(200, "<html>");
 
-        var result = await Recorder().RecordAsync(JobId, AgentId, 1, TestContext.Current.CancellationToken);
+        var result = await Recorder().RecordAsync(JobId, AgentId, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(AgreedCostStatus.Unavailable, result.Status);
     }

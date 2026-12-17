@@ -169,31 +169,67 @@ public sealed class ConfiguratorApiTests : IDisposable
         };
     }
 
+    private static void LegsFor(IConfiguratorQuoteRequestClient configurator, int jobId, int quoteId, int legJobId) =>
+        configurator.SendAsync(HttpMethod.Get, $"?jobId={jobId}", null, 9, Arg.Any<CancellationToken>())
+            .Returns(new ConfiguratorResult(200, $$"""{"legs":[{"jobId":{{legJobId}},"replies":[{"quoteId":{{quoteId}}}]}]}"""));
+
     [Fact]
     public async Task The_controller_passes_the_acting_user_and_returns_the_configurators_answer()
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 55, 12, 55);
         configurator.SendAsync(HttpMethod.Post, "/12/choose", null, 9, Arg.Any<CancellationToken>())
             .Returns(new ConfiguratorResult(200, "[{\"legType\":\"Pickup\"}]"));
 
-        var result = await Controller(configurator).Choose(12, TestContext.Current.CancellationToken);
+        var result = await Controller(configurator).Choose(12, 55, TestContext.Current.CancellationToken);
 
         var content = Assert.IsType<ContentResult>(result);
         Assert.Equal(200, content.StatusCode);
         Assert.Equal("[{\"legType\":\"Pickup\"}]", content.Content);
     }
 
-    [Fact]
-    public async Task Unchoose_is_refused_once_the_job_has_an_agent()
+    [Theory]
+    [InlineData("choose")]
+    [InlineData("unchoose")]
+    public async Task Changing_the_choice_is_refused_once_the_quotes_job_has_an_agent(string action)
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 400, 12, 55);
+        var store = Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>();
+        store.JobHasAgentAsync(55, Arg.Any<CancellationToken>()).Returns(true);
+        var controller = Controller(configurator, store: store);
+
+        var result = action == "choose"
+            ? await controller.Choose(12, 400, TestContext.Current.CancellationToken)
+            : await controller.Unchoose(12, 400, TestContext.Current.CancellationToken);
+
+        Assert.Equal(409, Assert.IsType<ConflictObjectResult>(result).StatusCode);
+        await configurator.DidNotReceive().SendAsync(HttpMethod.Post, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_guard_checks_the_job_behind_the_quote_not_the_job_id_the_caller_sent()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 400, 12, 55);
         var store = Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>();
         store.JobHasAgentAsync(55, Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await Controller(configurator, store: store).Unchoose(12, 55, TestContext.Current.CancellationToken);
+        var result = await Controller(configurator, store: store).Unchoose(12, 400, TestContext.Current.CancellationToken);
 
-        Assert.Equal(409, Assert.IsType<ConflictObjectResult>(result).StatusCode);
-        await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
+        Assert.IsType<ConflictObjectResult>(result);
+        await store.DidNotReceive().JobHasAgentAsync(400, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_quote_that_is_not_on_the_named_job_is_not_found()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 400, 99, 55);
+
+        var result = await Controller(configurator).Unchoose(12, 400, TestContext.Current.CancellationToken);
+
+        Assert.IsType<NotFoundObjectResult>(result);
     }
 
     [Fact]
@@ -208,6 +244,7 @@ public sealed class ConfiguratorApiTests : IDisposable
     public async Task The_controller_forwards_unchoose_and_returns_the_legs()
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 55, 12, 55);
         configurator.SendAsync(HttpMethod.Post, "/12/unchoose", null, 9, Arg.Any<CancellationToken>())
             .Returns(new ConfiguratorResult(200, "{\"legs\":[]}"));
 
@@ -247,8 +284,8 @@ public sealed class ConfiguratorApiTests : IDisposable
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
 
-        Assert.IsType<ForbidResult>(await Controller(configurator, agentScoped: true).Choose(1, TestContext.Current.CancellationToken));
-        Assert.IsType<ForbidResult>(await Controller(configurator, userId: null).Choose(1, TestContext.Current.CancellationToken));
+        Assert.IsType<ForbidResult>(await Controller(configurator, agentScoped: true).Choose(1, 55, TestContext.Current.CancellationToken));
+        Assert.IsType<ForbidResult>(await Controller(configurator, userId: null).Choose(1, 55, TestContext.Current.CancellationToken));
         await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
     }
 
@@ -276,7 +313,7 @@ public sealed class ConfiguratorApiTests : IDisposable
                 }
             };
 
-            Assert.IsType<ForbidResult>(await controller.Choose(1, TestContext.Current.CancellationToken));
+            Assert.IsType<ForbidResult>(await controller.Choose(1, 55, TestContext.Current.CancellationToken));
         }
 
         await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
@@ -292,10 +329,11 @@ public sealed class ConfiguratorApiTests : IDisposable
     public async Task The_controller_never_passes_a_service_link_failure_to_the_browser_as_its_own_status(int upstream, int expected)
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        LegsFor(configurator, 55, 3, 55);
         configurator.SendAsync(HttpMethod.Post, "/3/choose", null, 9, Arg.Any<CancellationToken>())
             .Returns(new ConfiguratorResult(upstream, "{}"));
 
-        var result = await Controller(configurator).Choose(3, TestContext.Current.CancellationToken);
+        var result = await Controller(configurator).Choose(3, 55, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, ((IStatusCodeActionResult)result).StatusCode);
     }

@@ -32,7 +32,7 @@ export function useCreateAgentQuoteRequest() {
 export function useChooseAgentQuote(jobId?: number) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (quoteId: number) => agentQuoteRequestsApi.choose(quoteId),
+        mutationFn: (quoteId: number) => agentQuoteRequestsApi.choose(quoteId, jobId!),
         onSuccess: () => queryClient.invalidateQueries({
             queryKey: jobId ? queryKeys.agentQuoteRequests.legs(jobId) : queryKeys.agentQuoteRequests.all,
         }),

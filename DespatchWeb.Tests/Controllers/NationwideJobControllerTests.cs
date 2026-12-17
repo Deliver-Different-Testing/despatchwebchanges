@@ -30,6 +30,7 @@ public class NationwideJobControllerTests
     private readonly IScopeProvider _scopeProviderMock = Substitute.For<IScopeProvider>();
     private readonly IForwardAirApiClient _forwardAirMock = Substitute.For<IForwardAirApiClient>();
     private readonly DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder _agreedCostMock = Substitute.For<DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder>();
+    private readonly DespatchWeb.Services.AgentCost.ILineCostStore _lineCostStoreMock = Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>();
 
     private NationwideJobController CreateController() =>
         new(
@@ -43,7 +44,8 @@ public class NationwideJobControllerTests
             _recoveryJobServiceMock,
             _scopeProviderMock,
             _forwardAirMock,
-            _agreedCostMock);
+            _agreedCostMock,
+            _lineCostStoreMock);
 
     /// <summary>ClientTypeId 3 — a network-partner-scoped session.</summary>
     private void GivenNetworkPartnerSession() =>
@@ -73,7 +75,7 @@ public class NationwideJobControllerTests
 
         await CreateControllerAs(9).AssignAgentToJob(new AgentJobRequestModel {AgentId = 5, JobId = 10});
 
-        await _agreedCostMock.DidNotReceiveWithAnyArgs().RecordAsync(0, 0, 0, default);
+        await _agreedCostMock.DidNotReceiveWithAnyArgs().RecordAsync(0, 0, 0, default, default);
     }
 
     [Fact]
@@ -81,13 +83,53 @@ public class NationwideJobControllerTests
     {
         GivenTenantStaffSession();
         _repositoryMock.AddAgentToJobAsync(5, 10, false, null, null, false, null).Returns(new AgentInboundEmailResult(AgentInboundEmailStatus.Queued, null));
-        _agreedCostMock.RecordAsync(10, 5, 9, Arg.Any<CancellationToken>())
+        _agreedCostMock.RecordAsync(10, 5, 9, null, Arg.Any<CancellationToken>())
             .Returns(new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.Recorded, 420m, "PICKUP_LEG"));
 
         var result = await CreateControllerAs(9).AssignAgentToJob(new AgentJobRequestModel {AgentId = 5, JobId = 10, RecordAgreedPrice = true});
 
         Assert.IsType<OkObjectResult>(result);
-        await _agreedCostMock.Received(1).RecordAsync(10, 5, 9, Arg.Any<CancellationToken>());
+        await _agreedCostMock.Received(1).RecordAsync(10, 5, 9, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AssignAgentToJob_WhenTheCostWriteFails_StillReportsTheAssignmentWithUnavailable()
+    {
+        GivenTenantStaffSession();
+        _repositoryMock.AddAgentToJobAsync(5, 10, false, null, null, false, null).Returns(new AgentInboundEmailResult(AgentInboundEmailStatus.Queued, null));
+        _agreedCostMock.RecordAsync(10, 5, 9, null, Arg.Any<CancellationToken>()).Returns<DespatchWeb.Services.AgentCost.AgreedCostResult>(_ => throw new InvalidOperationException("50205"));
+
+        var result = await CreateControllerAs(9).AssignAgentToJob(new AgentJobRequestModel {AgentId = 5, JobId = 10, RecordAgreedPrice = true});
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Contains("Unavailable", ok.Value!.GetType().GetProperty("agreedCost")!.GetValue(ok.Value)!.ToString());
+    }
+
+    [Fact]
+    public async Task AssignAgentToJob_PassesTheAgentBeingReplacedToTheRecorder()
+    {
+        GivenTenantStaffSession();
+        _lineCostStoreMock.GetAgentIdAsync(10, Arg.Any<CancellationToken>()).Returns(4);
+        _repositoryMock.AddAgentToJobAsync(5, 10, false, null, null, false, null).Returns(new AgentInboundEmailResult(AgentInboundEmailStatus.Queued, null));
+        _agreedCostMock.RecordAsync(10, 5, 9, 4, Arg.Any<CancellationToken>())
+            .Returns(new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.NoAgreedPrice));
+
+        await CreateControllerAs(9).AssignAgentToJob(new AgentJobRequestModel {AgentId = 5, JobId = 10, RecordAgreedPrice = true});
+
+        await _agreedCostMock.Received(1).RecordAsync(10, 5, 9, 4, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AssignAgentToJob_OnAQuote_IsRefusedAndAssignsNothing()
+    {
+        GivenTenantStaffSession();
+        _lineCostStoreMock.IsQuoteAsync(10, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await CreateControllerAs(9).AssignAgentToJob(new AgentJobRequestModel {AgentId = 5, JobId = 10, RecordAgreedPrice = true});
+
+        Assert.IsType<ConflictObjectResult>(result);
+        await _repositoryMock.DidNotReceiveWithAnyArgs().AddAgentToJobAsync(0, 0);
+        await _agreedCostMock.DidNotReceiveWithAnyArgs().RecordAsync(0, 0, 0, default, default);
     }
 
     [Fact]

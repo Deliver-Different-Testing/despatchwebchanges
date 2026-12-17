@@ -28,7 +28,8 @@ public class NationwideJobController(
     IAddAgentRecoveryJobService recoveryJobService,
     IScopeProvider scopeProvider,
     IForwardAirApiClient forwardAirClient,
-    DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder agreedCostRecorder)
+    DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder agreedCostRecorder,
+    DespatchWeb.Services.AgentCost.ILineCostStore lineCostStore)
     : Controller
 {
     // Agent-scoped callers (network partner, client driver) must never move a job's NpAgentId.
@@ -492,12 +493,23 @@ public class NationwideJobController(
         }
     }
 
-    private async Task<object> RecordAgreedPriceAsync(int jobId, int agentId)
+    private async Task<object> RecordAgreedPriceAsync(int jobId, int agentId, int? previousAgentId)
     {
+        var unavailable = new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.Unavailable);
         var userId = int.TryParse(User.FindFirst("UserID")?.Value, out var id) ? id : 0;
-        var outcome = userId > 0
-            ? await agreedCostRecorder.RecordAsync(jobId, agentId, userId, HttpContext.RequestAborted)
-            : new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.Unavailable);
+        var outcome = unavailable;
+        if (userId > 0)
+        {
+            try
+            {
+                outcome = await agreedCostRecorder.RecordAsync(jobId, agentId, userId, previousAgentId, HttpContext.RequestAborted);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Error(ex, "Agent {AgentId} was assigned to job {JobId} but the agreed price could not be recorded", agentId, jobId);
+            }
+        }
+
         return new { status = outcome.Status.ToString(), amount = outcome.Amount };
     }
 
@@ -516,12 +528,21 @@ public class NationwideJobController(
                 return BadRequest("Oops, no agent data was provided. Unable to assign to job.");
             }
 
+            if (await lineCostStore.IsQuoteAsync(jobRequestModel.JobId.Value, HttpContext.RequestAborted))
+            {
+                return Conflict("This job is a quote, so an agent can't be assigned to it until it is accepted.");
+            }
+
+            var previousAgentId = jobRequestModel.RecordAgreedPrice
+                ? await lineCostStore.GetAgentIdAsync(jobRequestModel.JobId.Value, HttpContext.RequestAborted)
+                : null;
+
             var result = await repository.AddAgentToJobAsync(jobRequestModel.AgentId.Value,
                 jobRequestModel.JobId.Value, jobRequestModel.IncludeStopJobs ?? false,
                 jobRequestModel.EmailSubject, jobRequestModel.EmailNote, jobRequestModel.Resend, jobRequestModel.EmailBody);
 
             var agreedCost = jobRequestModel.RecordAgreedPrice
-                ? await RecordAgreedPriceAsync(jobRequestModel.JobId.Value, jobRequestModel.AgentId.Value)
+                ? await RecordAgreedPriceAsync(jobRequestModel.JobId.Value, jobRequestModel.AgentId.Value, previousAgentId)
                 : null;
 
             return Ok(new

@@ -31,25 +31,65 @@ public class AgentQuoteRequestsController(
         jobId > 0 ? Forward(HttpMethod.Get, $"?jobId={jobId}", null, ct) : Task.FromResult<IActionResult>(BadRequest(new { error = "jobId is required" }));
 
     [HttpPost("{quoteId:int}/choose")]
-    public Task<IActionResult> Choose(int quoteId, CancellationToken ct) =>
-        Forward(HttpMethod.Post, $"/{quoteId}/choose", null, ct);
+    public Task<IActionResult> Choose(int quoteId, [FromQuery] int jobId, CancellationToken ct) =>
+        ChangeChoiceAsync(quoteId, jobId, "choose", ct);
 
     [HttpPost("{quoteId:int}/unchoose")]
-    public async Task<IActionResult> Unchoose(int quoteId, [FromQuery] int jobId, CancellationToken ct)
+    public Task<IActionResult> Unchoose(int quoteId, [FromQuery] int jobId, CancellationToken ct) =>
+        ChangeChoiceAsync(quoteId, jobId, "unchoose", ct);
+
+    // Assign records the agreed price as the leg's cost, so once the quote's own job has an agent the choice is locked.
+    // The job is read off the quote, not trusted from the caller, so naming some other unassigned job gets nowhere.
+    private async Task<IActionResult> ChangeChoiceAsync(int quoteId, int jobId, string action, CancellationToken ct)
     {
         if (jobId <= 0)
         {
             return BadRequest(new { error = "jobId is required" });
         }
 
-        // Assign records the agreed price as the job's cost, so the choice behind it can no longer change.
-        if (await jobStore.JobHasAgentAsync(jobId, ct))
+        if (CallerUserId() is not { } userId)
+        {
+            return Forbid();
+        }
+
+        var legs = await configurator.SendAsync(HttpMethod.Get, $"?jobId={jobId}", null, userId, ct);
+        if (legs.Status != StatusCodes.Status200OK || legs.Body is null)
+        {
+            return ServiceLinkFailure(legs.Status);
+        }
+
+        var quoteJobId = QuoteJobId(legs.Body, quoteId);
+        if (quoteJobId is null)
+        {
+            return NotFound(new { error = "That quote is not on this job." });
+        }
+
+        if (await jobStore.JobHasAgentAsync(quoteJobId.Value, ct))
         {
             return Conflict(new { error = "An agent is already assigned to this job, so the choice can no longer be changed." });
         }
 
-        return await Forward(HttpMethod.Post, $"/{quoteId}/unchoose", null, ct);
+        return await Forward(HttpMethod.Post, $"/{quoteId}/{action}", null, ct);
     }
+
+    private static int? QuoteJobId(string body, int quoteId)
+    {
+        try
+        {
+            var legs = System.Text.Json.JsonSerializer.Deserialize<QuoteLegs>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+            return legs?.Legs?.FirstOrDefault(l => l.Replies?.Any(r => r.QuoteId == quoteId) == true)?.JobId;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record QuoteLegs(List<QuoteLeg>? Legs);
+
+    private sealed record QuoteLeg(int JobId, List<QuoteReply>? Replies);
+
+    private sealed record QuoteReply(int QuoteId);
 
     [HttpGet("agents")]
     public Task<IActionResult> SearchAgents([FromQuery] string? airport, [FromQuery] string? area, CancellationToken ct)
@@ -64,7 +104,7 @@ public class AgentQuoteRequestsController(
     public Task<IActionResult> EnterReply(int quoteId, [FromBody] System.Text.Json.JsonElement body, CancellationToken ct) =>
         Forward(HttpMethod.Put, $"/{quoteId}/reply", body.GetRawText(), ct);
 
-    private async Task<IActionResult> Forward(HttpMethod method, string path, string? json, CancellationToken ct)
+    private int? CallerUserId()
     {
         // Deny by default: only unrestricted tenant staff. Customers, network partners and client drivers have no
         // business choosing an agent, and a branch-limited user could name a job outside their branches, which the
@@ -74,24 +114,33 @@ public class AgentQuoteRequestsController(
             || scope.IsAgentScoped
             || scope.IsBranchScoped)
         {
-            return Forbid();
+            return null;
         }
 
-        if (!int.TryParse(User.FindFirst("UserID")?.Value, out var userId) || userId <= 0)
+        return int.TryParse(User.FindFirst("UserID")?.Value, out var userId) && userId > 0 ? userId : null;
+    }
+
+    private async Task<IActionResult> Forward(HttpMethod method, string path, string? json, CancellationToken ct)
+    {
+        if (CallerUserId() is not { } userId)
         {
             return Forbid();
         }
 
         var result = await configurator.SendAsync(method, path, json, userId, ct);
 
-        // 401/403/5xx from the configurator are about the service link, not this user. Passing a 401 on would look
-        // like an expired session to the SPA and sign the user out.
-        return result.Status switch
-        {
-            StatusCodes.Status504GatewayTimeout => StatusCode(result.Status, new { error = "No answer from the quote service. Refresh to see whether it went through." }),
-            StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden or >= 500
-                => StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Agent quote requests are unavailable right now." }),
-            _ => new ContentResult { StatusCode = result.Status, Content = result.Body, ContentType = "application/json" }
-        };
+        return result.Status is StatusCodes.Status504GatewayTimeout or StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden or >= 500
+            ? ServiceLinkFailure(result.Status)
+            : new ContentResult { StatusCode = result.Status, Content = result.Body, ContentType = "application/json" };
     }
+
+    // 401/403/5xx from the configurator are about the service link, not this user. Passing a 401 on would look
+    // like an expired session to the SPA and sign the user out.
+    private IActionResult ServiceLinkFailure(int status) => status switch
+    {
+        StatusCodes.Status504GatewayTimeout => StatusCode(status, new { error = "No answer from the quote service. Refresh to see whether it went through." }),
+        StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden or >= 500
+            => StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Agent quote requests are unavailable right now." }),
+        _ => StatusCode(status, new { error = "The quote service could not be read." })
+    };
 }

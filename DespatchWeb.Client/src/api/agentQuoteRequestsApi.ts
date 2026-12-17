@@ -31,8 +31,8 @@ export const agentQuoteRequestsApi = {
     },
 
     /** Marks the reply as the agreed price. It does not assign the agent or write a cost. */
-    async choose(quoteId: number, options?: RequestOptions): Promise<void> {
-        await apiClient.post(`${BASE}/${quoteId}/choose`, undefined, options);
+    async choose(quoteId: number, jobId: number, options?: RequestOptions): Promise<void> {
+        await apiClient.post(`${BASE}/${quoteId}/choose?jobId=${jobId}`, undefined, options);
     },
 
     /** Clears a choice: the chosen reply and the siblings Choose declined go back to replied. */
