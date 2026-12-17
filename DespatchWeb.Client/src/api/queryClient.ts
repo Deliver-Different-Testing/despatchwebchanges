@@ -76,6 +76,7 @@ export const queryKeys = {
         photos: (jobId: number, photoType: 'delivery' | 'pickup') =>
             ['jobs', 'photos', jobId, photoType] as const,
         internalStatuses: ['jobs', 'internalStatuses'] as const,
+        speedColours: ['jobs', 'speedColours'] as const,
     },
     addresses: {
         all: ['addresses'] as const,
@@ -117,6 +118,11 @@ export const queryKeys = {
         historyAll: (noteId: number) => ['notes', 'history', noteId] as const,
         history: (noteId: number, noteSource: string) =>
             ['notes', 'history', noteId, noteSource] as const,
+    },
+    agentQuoteRequests: {
+        all: ['agentQuoteRequests'] as const,
+        legs: (jobId: number) => ['agentQuoteRequests', 'legs', jobId] as const,
+        search: (airport: string, area: string) => ['agentQuoteRequests', 'search', airport, area] as const,
     },
     priceBreakdowns: {
         all: ['priceBreakdowns'] as const,

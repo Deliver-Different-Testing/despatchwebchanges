@@ -1,6 +1,6 @@
 import React from 'react';
 import {Button, Group, Stack, Table, Text} from '@mantine/core';
-import {FileText, HardHat, Info, Plus, UserSearch} from 'lucide-react';
+import {HardHat, Info, MessageSquareReply, Plus, Send, UserSearch} from 'lucide-react';
 
 import {Icon} from '../icon/Icon';
 import {SortableTh} from '../data-table';
@@ -23,8 +23,10 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
     showNotDeliveryJobMessage,
     showNoAgentsAvailableMessage,
     showAgentList,
+    agentQuoteCounts,
     onAddAgentToJob,
     onSendQuoteRequest,
+    onOpenAgentQuotes,
     onOpenAgentSearchDialog,
     onOpenRecoveryAgentDialog,
     isUsCustomer,
@@ -151,6 +153,16 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
                                             {agent.agentName}
                                         </Text>
                                         {agent.badge && <ComplianceBadge badge={agent.badge}/>}
+                                        {!!agentQuoteCounts?.[agent.agentId] && (
+                                            <Button
+                                                variant="light"
+                                                size="compact-xs"
+                                                leftSection={<Icon lucide={MessageSquareReply} size={12}/>}
+                                                onClick={onOpenAgentQuotes}
+                                            >
+                                                {agentQuoteCounts[agent.agentId]} {agentQuoteCounts[agent.agentId] === 1 ? 'quote' : 'quotes'}
+                                            </Button>
+                                        )}
                                     </Stack>
                                 </Table.Td>
                                 <Table.Td>
@@ -169,14 +181,14 @@ export const AgentSection: React.FC<FlightAgentDataTableProps & AgentSortState> 
                                 <Table.Td>
                                     <Group gap={0} wrap="nowrap">
                                         <RowActionButton
-                                            icon={<Icon lucide={FileText} size={16}/>}
-                                            tooltip="Send quote request"
-                                            onClick={() => onSendQuoteRequest(agent)}
-                                        />
-                                        <RowActionButton
                                             icon={<Icon lucide={Plus} size={16}/>}
                                             tooltip="Assign job"
                                             onClick={() => onAddAgentToJob(agent)}
+                                        />
+                                        <RowActionButton
+                                            icon={<Icon lucide={Send} size={16}/>}
+                                            tooltip="Request quotes"
+                                            onClick={() => onSendQuoteRequest(agent)}
                                         />
                                         <RowActionButton
                                             icon={<Icon lucide={Info} size={16}/>}

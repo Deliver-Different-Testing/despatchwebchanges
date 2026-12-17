@@ -47,6 +47,8 @@ import {openJobInSearch} from '../../services/navigationService';
 import JobInternalStatusEnum from "../../types/enums/job-internal-status.enum";
 import {NationwideSpeedId} from "../../constants/constants";
 import {requireDialog} from '../dialogs/dialogRegistry';
+import {canReturnToSender} from '../common/job-actions-menu/sharedJobActions';
+import {bookReturnForJob} from '../../pages/jobActionDialogs';
 import {errorMessageOf} from '../../utils/errorMessage';
 import {pendingChangeMessage} from '../../utils/pendingChangeMessage';
 
@@ -821,6 +823,17 @@ export const JobListContextMenu: React.FC<JobListContextMenuProps> = ({
                         onClick: () => void handleRestore(),
                         disabled: activeJob.isArchived,
                         tooltip: activeJob.isArchived ? 'Archived jobs cannot be restored' : undefined,
+                    })}
+
+                    {canReturnToSender(activeJob) && menuItem('return-to-sender', {
+                        liveJobOnly: true,
+                        icon: <Icon lucide={Undo2} size={16}/>,
+                        label: 'Return to sender',
+                        onClick: () => void bookReturnForJob(activeJob, {
+                            showToast,
+                            refreshDetail: () => onRefresh?.(),
+                            refreshLists: () => onRefresh?.(),
+                        }),
                     })}
 
                     {/* Mark Missing */}

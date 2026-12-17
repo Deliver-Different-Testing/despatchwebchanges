@@ -38,6 +38,9 @@ const EXPECTED_FUNCTIONS: Record<DialogName, string[]> = {
     AddEvent: ['open'],
     AccessorialCharges: ['open'],
     ManualMilesAddress: ['open'],
+    ReturnToSender: ['open'],
+    RequestAgentQuotes: ['open'],
+    AgentQuoteReplies: ['open'],
 };
 
 describe('dialogRegistry', () => {

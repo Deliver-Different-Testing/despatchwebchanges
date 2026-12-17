@@ -3895,6 +3895,8 @@ public partial class DespatchContext : DbContext
 
             entity.ToTable("tblSetting");
 
+            entity.Property(e => e.PodShowEmptyEta).HasDefaultValue(true);
+
             entity.HasIndex(e => e.CourierInvoiceBatchPaymentTermId, "IX_CourierInvoiceBatchPaymentTermId");
 
             entity.HasIndex(e => e.InvoiceTemplateId, "IX_InvoiceTemplateId");
@@ -7641,6 +7643,7 @@ public partial class DespatchContext : DbContext
             entity.Property(e => e.ExtraName).HasMaxLength(50);
             entity.Property(e => e.Faf).HasColumnName("FAF");
             entity.Property(e => e.JobLetter).HasMaxLength(5);
+            entity.Property(e => e.DispatchColour).HasMaxLength(20);
             entity.Property(e => e.LastModified).HasColumnType("datetime");
             entity.Property(e => e.LastModifiedBy)
                 .IsRequired()

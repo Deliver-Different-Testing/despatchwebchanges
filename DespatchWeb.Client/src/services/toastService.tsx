@@ -131,7 +131,8 @@ class ToastServiceImpl implements ToastService {
             id,
             message: this.renderMessage(id, message, action),
             color: toastColor(type),
-            autoClose: AUTO_CLOSE_MS,
+            autoClose: action?.persistent ? false : AUTO_CLOSE_MS,
+            ...(action?.persistent ? {role: 'status', 'aria-live': 'polite'} : {}),
             closeButtonProps: CLOSE_BUTTON_PROPS,
         });
         this.logToConsole(type, message);

@@ -603,7 +603,7 @@ describe('getScheduledFlightOptions paging cursor', () => {
 describe('NationwideApiService flight and agent operations', () => {
     // Ported from the AngularJS `NWData` service for the React Nationwide page.
     // Contracts were checked against NationwideJobController: AssignFlightToJob
-    // and SendAgentQuote are [HttpPost] [FromBody]; GetActiveAirlines and
+    // is [HttpPost] [FromBody]; GetActiveAirlines and
     // GetNearbyAirports are GETs with query params.
     beforeEach(() => {
         vi.clearAllMocks();
@@ -687,19 +687,6 @@ describe('NationwideApiService flight and agent operations', () => {
             mockApiClient.get.mockResolvedValue(undefined as never);
 
             await expect(nationwideApi.getAgentsForJob(55)).resolves.toEqual([]);
-        });
-    });
-
-    describe('sendAgentQuote', () => {
-        it('posts jobId and agentId to nationwideJob/SendAgentQuote', async () => {
-            mockApiClient.post.mockResolvedValue(undefined);
-
-            await nationwideApi.sendAgentQuote(11, 22);
-
-            expect(mockApiClient.post).toHaveBeenCalledWith(
-                'nationwideJob/SendAgentQuote',
-                {jobId: 11, agentId: 22},
-            );
         });
     });
 

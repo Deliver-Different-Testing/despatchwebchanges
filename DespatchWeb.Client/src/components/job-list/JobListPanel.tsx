@@ -23,6 +23,9 @@ import {JobSearchMatchBar} from './JobSearchMatchBar';
 import {matchModeLabel, searchNoticeEmptyState} from './jobSearchNotice';
 import {getActivePartnerOptions, getPartnerRateForJob, updateJobReadStatus} from '../../api/jobListApi';
 import {useJobListData} from '../../hooks/useJobListData';
+import {useSpeedColours} from '../../hooks/useJobApi';
+import {useSpeedList} from '../../hooks/useRecurringJobsApi';
+import {isSpeedColour} from './speedColours';
 import {useMultiSelect} from '../../hooks/useMultiSelect';
 import {isDone, isInTransit, needsDispatch} from './jobListHelpers';
 import {matchesCategory, matchesSearch, sortJobs} from './jobListFiltering';
@@ -86,6 +89,16 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
     const hookData = useJobListData(fetchConfig);
     const hookDataRef = useRef(hookData);
     hookDataRef.current = hookData;
+
+    const {data: speedColours} = useSpeedColours();
+    const {data: speedOptions} = useSpeedList({enabled: !!speedColours && Object.keys(speedColours).length > 0});
+    const speedLegend = useMemo(
+        () => (speedOptions ?? []).flatMap((s) => {
+            const colour = speedColours?.[s.id];
+            return isSpeedColour(colour) ? [{id: s.id, name: s.text, colour}] : [];
+        }),
+        [speedOptions, speedColours],
+    );
 
     const jobs = hookData.jobs;
     const totalCount = hookData.totalCount;
@@ -517,6 +530,8 @@ export const JobListPanel: React.FC<JobListPanelProps> = ({
             {matchLabel && <JobSearchMatchBar label={matchLabel} onSearchAnywhere={handleSearchAnywhere}/>}
             <VisuallyHidden role="status">{emptyAnnouncement}</VisuallyHidden>
             <JobListTable
+                speedColours={speedColours}
+                speedLegend={speedLegend}
                 jobs={visibleJobs}
                 selectedJobId={selectedJobId}
                 relatedJobIds={relatedJobIds}

@@ -6,6 +6,7 @@ import type {ColumnDef} from './jobListColumns';
 import {INDICATORS, renderLegendMarker} from './jobListIndicators';
 import classes from './JobListTable.module.css';
 import {alignClass, getRowVariant} from './jobListTableHelpers';
+import {speedColourStyle} from './speedColours';
 import {MemoizedCellContent} from './JobListCellContent';
 
 // ── Job Row ──────────────────────────────────────────────────────────
@@ -26,6 +27,7 @@ interface JobRowProps {
     onContextMenu: (job: DispatchJob, event: React.MouseEvent) => void;
     onJobDispatch?: (job: DispatchJob, courierId: number, courierName: string) => void;
     loggedInCouriersOnly?: boolean;
+    speedColour?: string;
 }
 
 export const JobRow: React.FC<JobRowProps> = React.memo(({
@@ -44,6 +46,7 @@ export const JobRow: React.FC<JobRowProps> = React.memo(({
                                                       onContextMenu,
                                                       onJobDispatch,
                                                       loggedInCouriersOnly,
+                                                      speedColour,
                                                   }) => {
     const handleClick = useCallback(
         (e: React.MouseEvent) => onClick(job, e),
@@ -61,14 +64,15 @@ export const JobRow: React.FC<JobRowProps> = React.memo(({
     const isUltraDense = densityMode === 'ultra-dense';
 
     const variant = useMemo(
-        () => getRowVariant(job, isSelected, isRelated),
-        [isSelected, isRelated, job],
+        () => getRowVariant(job, isSelected, isRelated, speedColour),
+        [isSelected, isRelated, job, speedColour],
     );
 
     return (
         <tr
             className={classes.row}
             data-variant={variant}
+            style={variant === 'speed' ? speedColourStyle(speedColour) : undefined}
             data-multiselected={isMultiSelected || undefined}
             data-unread={!job.hasBeenRead || undefined}
             data-new={isNew || undefined}

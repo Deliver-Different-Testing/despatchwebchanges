@@ -377,5 +377,7 @@ public partial class TblSetting
 
     public bool PolygonZoneRatingEnabled { get; set; }
 
+    public bool PodShowEmptyEta { get; set; }
+
     public virtual TucStaff InternetJobStaff { get; set; }
 }

@@ -18,4 +18,7 @@ public sealed class AgentJobRequestModel
 
     /// <summary>Send the alert even though this agent already has it for this job (the dialog's "Send again").</summary>
     public bool Resend { get; init; }
+
+    /// <summary>Also write the price agreed with this agent (chosen in the quote panel) as the job's leg cost.</summary>
+    public bool RecordAgreedPrice { get; init; }
 }

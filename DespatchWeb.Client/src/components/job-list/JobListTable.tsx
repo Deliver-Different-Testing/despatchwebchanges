@@ -26,7 +26,7 @@ import type {EffectiveAddressFormat} from './addressFormatPreferences';
 import {useColumnResize} from './useColumnResize';
 import type {ColumnDef} from './jobListColumns';
 
-import {JobListLegendDialog} from './JobListLegendDialog';
+import {JobListLegendDialog, type SpeedLegendEntry} from './JobListLegendDialog';
 
 import {NoData} from '../common/no-data/NoData';
 import type {NoDataProps} from '../common/no-data/types';
@@ -61,6 +61,10 @@ interface JobListTableProps {
     hasMore?: boolean;
     isFetchingMore?: boolean;
     /** Replaces the default empty state — e.g. when the category tab, not the data, emptied the list. */
+    /** Speed id → Mantine colour name, for rows of coloured speeds. */
+    speedColours?: Record<number, string>;
+    /** Coloured speeds with their names, listed in the legend. */
+    speedLegend?: SpeedLegendEntry[];
     emptyState?: Pick<NoDataProps, 'title' | 'message' | 'actionText' | 'onAction'>;
 }
 
@@ -86,6 +90,8 @@ export const JobListTable: React.FC<JobListTableProps> = ({
                                                               hasMore,
                                                               isFetchingMore,
                                                               emptyState,
+                                                              speedColours,
+                                                              speedLegend,
                                                           }) => {
     // Tick every 60s to keep time-dependent late/overdue checks current.
     // Stored as a ref to avoid re-rendering every row — only rows with
@@ -313,6 +319,7 @@ export const JobListTable: React.FC<JobListTableProps> = ({
                                 onContextMenu={onContextMenu}
                                 onJobDispatch={onJobDispatch}
                                 loggedInCouriersOnly={loggedInCouriersOnly}
+                                speedColour={job.speedId != null ? speedColours?.[job.speedId] : undefined}
                             />
                         );
                     })}
@@ -323,7 +330,7 @@ export const JobListTable: React.FC<JobListTableProps> = ({
                     </tbody>
                 </table>
             </div>
-            <JobListLegendDialog open={legendOpen} onClose={closeLegend}/>
+            <JobListLegendDialog open={legendOpen} onClose={closeLegend} speeds={speedLegend}/>
         </>
     );
 };

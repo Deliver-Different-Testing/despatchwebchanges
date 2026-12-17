@@ -36,6 +36,8 @@ import type {ISuggestion} from '../../../types/interfaces/job.interface';
 import type {EventGroupItem} from '../../../api/jobListApi';
 
 import {PartnerRatePanel} from './PartnerRatePanel';
+import {findAgreedPrice} from './agreedPrice';
+import {formatCurrency} from '../../../utils/currencyUtils';
 import type {DispatchDialogProps, DispatchMode, DispatchType} from './types';
 
 import {errorMessageOf} from '../../../utils/errorMessage';
@@ -230,6 +232,21 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
 
     // Agent extras only make sense for a single job with a chosen agent. The cascade
     // additionally needs the job to actually have stop jobs to cascade onto.
+    const [agreedPrice, setAgreedPrice] = useState<number | null>(null);
+    const agreedJobId = mode.kind === 'single' ? mode.jobId : null;
+    const agreedAgentId = selectedType === 'Agent' ? destination?.id ?? null : null;
+    useEffect(() => {
+        setAgreedPrice(null);
+        if (agreedJobId === null || agreedAgentId === null) return undefined;
+        let cancelled = false;
+        void findAgreedPrice(agreedJobId, agreedAgentId).then(price => {
+            if (!cancelled) setAgreedPrice(price);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [agreedJobId, agreedAgentId]);
+
     const showAgentExtras = selectedType === 'Agent' && destination !== null && mode.kind === 'single';
     const showStopJobCascade = showAgentExtras && stopJobCount > 0;
 
@@ -392,6 +409,12 @@ export const DispatchDialog: React.FC<DispatchDialogProps> = ({
                             jobId={mode.jobId}
                             onChange={setAgentEmail}
                         />
+                    )}
+
+                    {agreedPrice !== null && (
+                        <Alert color="reflex" variant="light">
+                            Agreed price {formatCurrency(agreedPrice)} will be recorded as the job cost when you assign this agent.
+                        </Alert>
                     )}
 
                     {/* Agent extras — the AWB and stop-job cascade carried over from the
