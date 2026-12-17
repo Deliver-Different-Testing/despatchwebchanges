@@ -2653,6 +2653,17 @@ public class JobControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task SpeedColours_ReturnsTheRepositorySpeedColours()
+    {
+        IReadOnlyList<SpeedColour> expected = [new() { SpeedId = 4, Colour = "teal" }];
+        _jobQueryRepositoryMock.GetSpeedColoursAsync().Returns(expected);
+
+        var result = await CreateController().SpeedColours();
+
+        Assert.Same(expected, Assert.IsType<JsonResult>(result).Value);
+    }
+
+    [Fact]
     public async Task SearchSpeedOptions_ValidSearchTerm_ReturnsMatchingSpeeds()
     {
         // Arrange

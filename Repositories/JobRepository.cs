@@ -3955,6 +3955,15 @@ public partial class JobRepository(
             .ToListAsync();
 
     /// <summary>
+    /// Retrieves the Dispatch row colour of every speed that has one.
+    /// </summary>
+    public async Task<IReadOnlyList<SpeedColour>> GetSpeedColoursAsync() =>
+        await Context.TucJobTypes
+            .Where(t => t.DispatchColour != null && t.DispatchColour.Trim() != "")
+            .Select(t => new SpeedColour { SpeedId = t.UcjtId, Colour = t.DispatchColour })
+            .ToListAsync();
+
+    /// <summary>
     /// Searches job speeds/types by name.
     /// </summary>
     /// <param name="searchTerm">The search term to filter speeds by.</param>

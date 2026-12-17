@@ -58,3 +58,22 @@ describe('JobListLegendDialog', () => {
         expect(screen.queryByText('Column legend')).not.toBeInTheDocument();
     });
 });
+
+describe('JobListLegendDialog row colours', () => {
+    it('explains the Direct and Chilled row colours and lists coloured speeds', () => {
+        renderWithMantine(
+            <JobListLegendDialog open onClose={vi.fn()} speeds={[{id: 4, name: 'Overnight', colour: 'teal'}]}/>,
+        );
+
+        expect(screen.getByText('Row colours')).toBeInTheDocument();
+        expect(screen.getByText('Direct and chilled')).toBeInTheDocument();
+        expect(screen.getByText('Speeds')).toBeInTheDocument();
+        expect(screen.getByText('Overnight')).toBeInTheDocument();
+    });
+
+    it('omits the Speeds section when no speed has a colour', () => {
+        renderWithMantine(<JobListLegendDialog open onClose={vi.fn()}/>);
+
+        expect(screen.queryByText('Speeds')).not.toBeInTheDocument();
+    });
+});

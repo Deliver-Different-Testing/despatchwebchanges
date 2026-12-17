@@ -214,6 +214,19 @@
     background-color: var(--mantine-color-cyan-light-hover);
 }
 
+.row[data-variant='speed'] {
+    background-color: var(--speed-bg);
+    border-left: 3px solid var(--speed-border);
+}
+
+.row[data-variant='speed'] > td {
+    color: var(--speed-text);
+}
+
+.row[data-variant='speed']:hover {
+    background-color: var(--speed-bg-hover);
+}
+
 .row[data-variant='multipart'] {
     background-color: var(--mantine-color-gray-1);
     border-left: 3px solid var(--mantine-color-grape-4);
