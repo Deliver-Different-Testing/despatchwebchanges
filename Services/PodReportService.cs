@@ -1,4 +1,5 @@
 #nullable enable
+using System.Globalization;
 using DeliverDifferentReporting.Documents;
 using DeliverDifferentReporting.Helpers;
 using DeliverDifferentReporting.Models;
@@ -27,6 +28,8 @@ public sealed class PodReportService(
     IDeliveryJourneyService deliveryJourneyService
 ) : IPodReportService
 {
+    private const string PodDateTimeFormat = "dd MMM yyyy HH:mm";
+
     private static bool _questPdfInitialized;
     private static readonly Lock InitLock = new();
 
@@ -42,6 +45,7 @@ public sealed class PodReportService(
 
         var podData = MapToPodData(job, s3Photos, await GetPodNotesAsync(mediaJobId),
             infoService.IsUsTenant(), await GetJobHistoryAsync(mediaJobId));
+        await ApplyTenantPodSettingsAsync(podData);
         var document = new PodDocument(podData, branding);
 
         using var stream = new MemoryStream();
@@ -60,6 +64,7 @@ public sealed class PodReportService(
 
         var podData = MapToPodData(job, s3Photos, await GetPodNotesAsync(mediaJobId),
             infoService.IsUsTenant(), await GetJobHistoryAsync(mediaJobId));
+        await ApplyTenantPodSettingsAsync(podData);
         var spreadsheet = new PodSpreadsheet(podData, branding);
 
         using var stream = new MemoryStream();
@@ -120,6 +125,15 @@ public sealed class PodReportService(
         var (job, mediaJobId) = resolved.Value;
         var s3Photos = await GetDeliveryPhotosForJobAsync(job, mediaJobId);
         return PdfImageAppender.Append(pdfBytes, ExtractDeliveryImages(s3Photos));
+    }
+
+    // The server clock is UTC and the POD shows the tenant's wall-clock; a tenant that turned PodShowEmptyEta off drops
+    // the ETA cell for a job with no ETA (ASAP jobs carry none).
+    private async Task ApplyTenantPodSettingsAsync(PodData podData)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync();
+        podData.ShowEmptyEta = await context.TblSettings.Select(s => (bool?)s.PodShowEmptyEta).FirstOrDefaultAsync() ?? true;
+        podData.GeneratedAt = infoService.ConvertUtcToTenantTimeZone(DateTime.UtcNow).DateTime;
     }
 
     private async Task<(JobViewModel Job, int MediaJobId)> ResolveJobAsync(int jobId) =>
@@ -298,11 +312,11 @@ public sealed class PodReportService(
             JobNumber = job.JobNo,
             ClientRefA = job.RefA,
             ClientRefB = job.RefB,
-            Eta = job.DeliverByTime?.ToString("dd/MM/yyyy HH:mm"),
+            Eta = job.DeliverByTime?.ToString(PodDateTimeFormat, CultureInfo.InvariantCulture),
             DeliveryStatus = job.StatusName ?? "Delivered",
             Account = job.ClientName,
             ServiceType = job.SpeedName,
-            GoodsReady = job.CreatedDate,
+            GoodsReady = job.PuTime ?? job.Booked,
             ItemCount = ResolveItemCount(job),
             Weight = job.Weight,
             WeightUnit = isUsTenant ? "lb" : "kg",
