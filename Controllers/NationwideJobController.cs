@@ -658,30 +658,6 @@ public class NationwideJobController(
         }
     }
 
-    [HttpPost]
-    public async Task<IActionResult> SendAgentQuote([FromBody] AgentJobRequestModel data)
-    {
-        try
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            if (!data.AgentId.HasValue || !data.JobId.HasValue)
-            {
-                throw new ArgumentNullException(nameof(data));
-            }
-
-            // An explicit send by the dispatcher, so it goes even if the agent already has this alert.
-            await repository.SendAgentRequestMessageAsync(data.AgentId.Value, data.JobId.Value, resend: true);
-            return Ok();
-        }
-        catch (Exception e)
-        {
-            Log.Error(e, "{Message}",
-                ErrorMessageStringFormatter.FormatForLogging(e, nameof(NationwideJobController),
-                    nameof(SendAgentQuote)));
-            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
-        }
-    }
-
     public async Task<IActionResult> GetNearbyAirports(int jobId, bool usePickup)
     {
         try

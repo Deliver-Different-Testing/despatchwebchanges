@@ -44,7 +44,9 @@ public class NationwideJobRepositoryJobDetailTests : IAsyncDisposable
 
         Assert.Equal("St Louis", detail.FromCity);
         Assert.Equal("Chicago", detail.ToCity);
-                Assert.Equal("63101", detail.FromZipCode);
+        Assert.Equal("MO", detail.FromState);
+        Assert.Equal("IL", detail.ToState);
+        Assert.Equal("63101", detail.FromZipCode);
         Assert.Equal("60601", detail.ToZipCode);
     }
 }
