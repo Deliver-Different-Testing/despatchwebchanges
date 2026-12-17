@@ -29,6 +29,7 @@ import {useRouteList} from '../../../hooks/useRecurringJobsApi';
 
 import {WarningBanner} from './components/WarningBanner';
 import {RelatedJobTabs} from './components/RelatedJobTabs';
+import {ChainPictureSlot} from './chain-picture/ChainPictureSlot';
 import {JobDetailHeader} from './components/JobDetailHeader';
 import {AiSummaryCard} from '../ai-summary-card/AiSummaryCard';
 import {AiBlockersCard} from '../ai-blockers-card/AiBlockersCard';
@@ -448,6 +449,12 @@ export function JobDetails({config}: JobDetailsProps) {
                         pairingId={job.partnerPairingId}
                     />
                 )}
+
+                <ChainPictureSlot
+                    sortedRelatedJobs={sortedRelatedJobs}
+                    selectedTabIndex={selectedTabIndex}
+                    onTabChange={handleTabChange}
+                />
 
                 <RelatedJobTabs
                     sortedRelatedJobs={sortedRelatedJobs}

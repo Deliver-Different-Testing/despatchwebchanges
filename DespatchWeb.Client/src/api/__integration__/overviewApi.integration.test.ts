@@ -348,7 +348,7 @@ describe('overviewApi integration', () => {
 
             await overviewApi.searchCouriers('Test');
 
-            expect(capturedUrl).toContain('search=Test');
+            expect(capturedUrl).toContain('searchTerm=Test');
         });
 
         it('handles server errors', async () => {

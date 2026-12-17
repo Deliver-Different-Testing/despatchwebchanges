@@ -33,6 +33,11 @@ import {
     setPanelHideButtonEnabled,
     loadPanelHideButtonSettingFromServer,
 } from '../../utils/panelHideButtonSettings';
+import {
+    isJobChainPictureEnabled,
+    setJobChainPictureEnabled,
+    loadJobChainPictureSettingFromServer,
+} from '../../utils/jobChainPictureSettings';
 import {AddressFormatEditor} from './AddressFormatEditor';
 import {AppearanceSettingsSection} from './AppearanceSettingsSection';
 import {parseAddressFormatJson, serializeAddressFormatJson} from '../../components/job-list/jobAddressFormat';
@@ -66,6 +71,7 @@ export const SettingsPage: React.FC = () => {
     const [aiAutoOpen, setAiAutoOpenState] = useState<boolean>(isAiAutoOpenEnabled);
     const [aiChat, setAiChatState] = useState<boolean>(isAiChatEnabled);
     const [hideButtonEnabled, setHideButtonEnabledState] = useState<boolean>(isPanelHideButtonEnabled);
+    const [chainPictureEnabled, setChainPictureEnabledState] = useState<boolean>(isJobChainPictureEnabled);
 
     // Address format: draft state the user edits freely, and the last-saved
     // baseline it's compared against for the Save button / leave guard. Each
@@ -143,6 +149,19 @@ export const SettingsPage: React.FC = () => {
             setHideButtonEnabledState(isPanelHideButtonEnabled());
         });
     }, []);
+
+    useEffect(() => {
+        void loadJobChainPictureSettingFromServer().then(
+            () => setChainPictureEnabledState(isJobChainPictureEnabled()),
+            () => undefined,
+        );
+    }, []);
+
+    const toggleChainPicture = () => {
+        const next = !chainPictureEnabled;
+        setChainPictureEnabledState(next);
+        setJobChainPictureEnabled(next);
+    };
 
     const toggleAiEnabled = () => {
         const next = !aiEnabled;
@@ -367,6 +386,14 @@ export const SettingsPage: React.FC = () => {
                                 layouts. You can still use the Show/Hide Panels dialog."
                             checked={hideButtonEnabled}
                             onToggle={toggleHideButtonEnabled}
+                        />
+
+                        <SettingRow
+                            title="Show job chain picture"
+                            description="Shows a line of icons above the job tabs, one per job in a multi-leg
+                                shipment. Click an icon to open that job."
+                            checked={chainPictureEnabled}
+                            onToggle={toggleChainPicture}
                         />
                     </Box>
 

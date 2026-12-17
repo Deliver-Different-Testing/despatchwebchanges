@@ -6,6 +6,7 @@
 
 import {apiClient} from './client';
 import {type RelatedJobDto, type VoidJobRequest, type VoidBulkJobRequest, type CreateJobRequest, type QuickCreateJobResult, type Suggestion} from '../types';
+import {type ChainJobExtrasDto} from '../components/common/job-details/chain-picture/chain/extrasFromApi';
 import {type RequestOptions} from "./requestOptions";
 
 /**
@@ -22,6 +23,13 @@ export async function getRelatedJobsMultiSelectList(
         isArchived,
         isBulkJob,
     }, options);
+}
+
+/**
+ * Totes, automations, workflow steps and notifications per leg of a job's family
+ */
+export async function getJobChainExtras(jobId: number, options?: RequestOptions): Promise<ChainJobExtrasDto[]> {
+    return apiClient.get<ChainJobExtrasDto[]>('job/ChainExtras', {jobId}, options);
 }
 
 /**
