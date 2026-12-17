@@ -45,8 +45,8 @@ describe('agentQuoteRequestsApi', () => {
     });
 
     it('chooses and enters replies', async () => {
-        await agentQuoteRequestsApi.choose(9);
-        expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/choose', undefined, undefined);
+        await agentQuoteRequestsApi.choose(9, 42);
+        expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/choose?jobId=42', undefined, undefined);
         await agentQuoteRequestsApi.enterReply(9, {price: 120, note: 'phone'});
         expect(apiClient.put).toHaveBeenCalledWith('api/agent-quote-requests/9/reply', {price: 120, note: 'phone'}, undefined);
     });

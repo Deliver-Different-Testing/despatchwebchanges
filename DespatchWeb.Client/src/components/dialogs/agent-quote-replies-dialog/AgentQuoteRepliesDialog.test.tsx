@@ -95,7 +95,7 @@ describe('AgentQuoteRepliesDialog', () => {
 
         await user.click(await screen.findByRole('button', {name: /Choose Alpha Freight/}));
 
-        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1));
+        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1, 7));
         expect(screen.queryByText(/Are you sure/i)).not.toBeInTheDocument();
         await screen.findByRole('button', {name: /Change choice from Alpha Freight/});
         const action = showToast.mock.calls[0][2];
@@ -112,7 +112,7 @@ describe('AgentQuoteRepliesDialog', () => {
         const showToast = renderDialog();
 
         await user.click(await screen.findByRole('button', {name: /Choose Alpha Freight/}));
-        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1));
+        await waitFor(() => expect(api.choose).toHaveBeenCalledWith(1, 7));
         await screen.findByRole('button', {name: /Change choice from Bravo Cartage/});
         showToast.mock.calls[0][2].onClick();
 
