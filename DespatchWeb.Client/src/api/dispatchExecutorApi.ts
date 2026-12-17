@@ -117,6 +117,8 @@ export interface AgentInboundEmailResult {
     agentEmail: string | null;
     willEmail: boolean;
     alertType?: AgentAlertType | null;
+    /** Present only when the request asked for the agreed price to be recorded as the job cost. */
+    agreedCost?: {status: 'Recorded' | 'NoAgreedPrice' | 'Unavailable'; amount: number | null} | null;
     /** The subject as it will be sent (preview endpoint only, when an alert would go). */
     subject?: string | null;
     /** The email HTML as it will be sent, note included (preview endpoint only). */
@@ -140,10 +142,11 @@ export async function assignAgentToJob(
     emailNote?: string,
     resend = false,
     emailBody?: string,
+    recordAgreedPrice = false,
 ): Promise<AgentInboundEmailResult> {
     return apiClient.post<AgentInboundEmailResult>(
         'nationwideJob/AssignAgentToJob',
-        {jobId, agentId, includeStopJobs, emailSubject, emailNote, resend, emailBody},
+        {jobId, agentId, includeStopJobs, emailSubject, emailNote, resend, emailBody, recordAgreedPrice},
     );
 }
 

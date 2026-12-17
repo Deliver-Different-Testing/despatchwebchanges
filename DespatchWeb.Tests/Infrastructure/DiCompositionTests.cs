@@ -60,6 +60,7 @@ public class DiCompositionTests
         // Register the extension method groups under test
         services.AddRepositories();
         services.AddJobServices(config);
+        services.AddConfiguratorApi();
         services.AddAgentReadServices();
         services.AddPricingServices();
         services.AddIntegrationManagerAccess(config);

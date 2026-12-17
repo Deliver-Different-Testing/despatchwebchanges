@@ -158,12 +158,12 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     private static AgentQuoteRequestsController Controller(
-        IConfiguratorQuoteRequestClient configurator, bool agentScoped = false, string? userId = "9")
+        IConfiguratorQuoteRequestClient configurator, bool agentScoped = false, string? userId = "9", DespatchWeb.Services.AgentCost.ILineCostStore? store = null)
     {
         var scope = Substitute.For<IScopeProvider>();
         scope.Scope.Returns(agentScoped ? new ScopeContext(ClientTypeId: 7, ClientId: null, NpAgentId: 4) : new ScopeContext(ClientTypeId: 4, ClientId: null, NpAgentId: null));
         var identity = new ClaimsIdentity(userId is null ? [] : [new Claim("UserID", userId)], "test");
-        return new AgentQuoteRequestsController(configurator, scope)
+        return new AgentQuoteRequestsController(configurator, scope, store ?? Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) } }
         };
@@ -184,13 +184,34 @@ public sealed class ConfiguratorApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Unchoose_is_refused_once_the_job_has_an_agent()
+    {
+        var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
+        var store = Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>();
+        store.JobHasAgentAsync(55, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await Controller(configurator, store: store).Unchoose(12, 55, TestContext.Current.CancellationToken);
+
+        Assert.Equal(409, Assert.IsType<ConflictObjectResult>(result).StatusCode);
+        await configurator.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default, default, default);
+    }
+
+    [Fact]
+    public async Task Unchoose_needs_the_job_id()
+    {
+        var result = await Controller(Substitute.For<IConfiguratorQuoteRequestClient>()).Unchoose(12, 0, TestContext.Current.CancellationToken);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
     public async Task The_controller_forwards_unchoose_and_returns_the_legs()
     {
         var configurator = Substitute.For<IConfiguratorQuoteRequestClient>();
         configurator.SendAsync(HttpMethod.Post, "/12/unchoose", null, 9, Arg.Any<CancellationToken>())
             .Returns(new ConfiguratorResult(200, "{\"legs\":[]}"));
 
-        var result = await Controller(configurator).Unchoose(12, TestContext.Current.CancellationToken);
+        var result = await Controller(configurator).Unchoose(12, 55, TestContext.Current.CancellationToken);
 
         var content = Assert.IsType<ContentResult>(result);
         Assert.Equal(200, content.StatusCode);
@@ -247,7 +268,7 @@ public sealed class ConfiguratorApiTests : IDisposable
         {
             var provider = Substitute.For<IScopeProvider>();
             provider.Scope.Returns(scope);
-            var controller = new AgentQuoteRequestsController(configurator, provider)
+            var controller = new AgentQuoteRequestsController(configurator, provider, Substitute.For<DespatchWeb.Services.AgentCost.ILineCostStore>())
             {
                 ControllerContext = new ControllerContext
                 {

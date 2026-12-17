@@ -31,6 +31,7 @@ const mockNpResults: ISuggestion[] = [
     {id: 301, text: 'NetworkPartnerCo'},
 ];
 
+vi.mock('./agreedPrice', () => ({findAgreedPrice: vi.fn().mockResolvedValue(null)}));
 vi.mock('../../../api/jobDetailApi', () => ({
     autocompleteSearch: vi.fn(),
 }));
@@ -50,10 +51,12 @@ vi.mock('../../../api/dispatchExecutorApi', () => ({
 import {autocompleteSearch} from '../../../api/jobDetailApi';
 import {apiClient} from '../../../api/client';
 import {getAgentInboundEmailPreview} from '../../../api/dispatchExecutorApi';
+import {findAgreedPrice} from './agreedPrice';
 
 const mockedAutocompleteSearch = autocompleteSearch as Mock;
 const mockedApiClientGet = apiClient.get as Mock;
 const mockPreview = getAgentInboundEmailPreview as Mock;
+const mockAgreedPrice = findAgreedPrice as Mock;
 
 const rateCardResponse: PartnerRateForJobResponse = {
     rateCardRate: 85.00,
@@ -515,6 +518,21 @@ describe('DispatchDialog', () => {
 
     describe('Agent email template', () => {
         const SUBJECT = 'New job assigned KT107DF3';
+
+        it('names the agreed price that Assign will record as the job cost', async () => {
+            mockAgreedPrice.mockResolvedValue(420);
+            mockPreview.mockResolvedValue({status: 'NoAgentEmail', agentEmail: null, willEmail: false});
+
+            renderWithMantineProviders(<DispatchDialog {...makeProps()} />);
+            fireEvent.click(screen.getByRole('radio', {name: /Agent/}));
+            const search = screen.getByPlaceholderText(/Search agent/);
+            fireEvent.focus(search);
+            fireEvent.change(search, {target: {value: 'One'}});
+            fireEvent.click(await screen.findByRole('option', {name: /AgentOne/}, {timeout: 5000}));
+
+            expect(await screen.findByText(/Agreed price \$420\.00 will be recorded as the job cost/)).toBeInTheDocument();
+            mockAgreedPrice.mockResolvedValue(null);
+        });
 
         // Select the Agent radio and pick AgentOne so AgentEmailFields mounts (single job).
         async function pickAgent() {

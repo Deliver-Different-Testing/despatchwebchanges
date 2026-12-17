@@ -15,11 +15,13 @@ vi.mock('../../../api/jobListApi', () => ({
     allocateJobs: vi.fn(),
     reAllocateJobs: vi.fn(),
 }));
+vi.mock('./agreedPrice', () => ({findAgreedPrice: vi.fn()}));
 vi.mock('../../../api/jobDetailApi', () => ({
     updateJobDetail: vi.fn(),
 }));
 
 import {executeDispatchConfirmation, FLIGHT_REQUIRED_MESSAGE} from './executeDispatch';
+import {findAgreedPrice} from './agreedPrice';
 import {
     assignAgentToJob,
     assignNpAgentToJob,
@@ -35,6 +37,7 @@ const mockAssignNp = assignNpAgentToJob as Mock;
 const mockAllocate = allocateJobs as Mock;
 const mockReAllocate = reAllocateJobs as Mock;
 const mockUpdateJobDetail = updateJobDetail as Mock;
+const mockAgreedPrice = findAgreedPrice as Mock;
 
 const job = {id: 42, jobNo: 'J042'};
 const courier = {id: 101, text: 'ABC Couriers'};
@@ -49,6 +52,7 @@ beforeEach(() => {
     mockAllocate.mockResolvedValue(undefined);
     mockReAllocate.mockResolvedValue(undefined);
     mockUpdateJobDetail.mockResolvedValue(undefined);
+    mockAgreedPrice.mockResolvedValue(null);
 });
 
 describe('executeDispatchConfirmation', () => {
@@ -84,13 +88,13 @@ describe('executeDispatchConfirmation', () => {
                 includeStopJobs: true,
             });
 
-            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, true, 'Subject', 'Body', false, undefined);
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, true, 'Subject', 'Body', false, undefined, false);
         });
 
         it('forwards Send again', async () => {
             await executeDispatchConfirmation(job, {type: 'Agent', destination: agent, emailSubject: 'S', emailNote: 'B', resend: true});
 
-            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, 'S', 'B', true, undefined);
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, 'S', 'B', true, undefined, false);
         });
 
         it('writes the AWB only after the assignment succeeds, and only when one was entered', async () => {
@@ -159,6 +163,40 @@ describe('executeDispatchConfirmation', () => {
                 message: 'Job J042 assigned to network partner PartnerCo',
                 severity: 'success',
             });
+        });
+    });
+
+    describe('Agent with an agreed price', () => {
+        it('asks the server to record it and says so', async () => {
+            mockAgreedPrice.mockResolvedValue(420);
+            mockAssignAgent.mockResolvedValue({
+                status: 'Queued', agentEmail: 'a@b.c', willEmail: true, agreedCost: {status: 'Recorded', amount: 420},
+            });
+
+            const outcome = await executeDispatchConfirmation(job, {type: 'Agent', destination: agent});
+
+            expect(mockAgreedPrice).toHaveBeenCalledWith(42, 201);
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, undefined, undefined, false, undefined, true);
+            expect(outcome.message).toContain('agreed price $420.00 recorded as the job cost');
+            expect(outcome.severity).toBe('success');
+        });
+
+        it('warns when the price could not be recorded', async () => {
+            mockAgreedPrice.mockResolvedValue(420);
+            mockAssignAgent.mockResolvedValue({
+                status: 'Queued', agentEmail: 'a@b.c', willEmail: true, agreedCost: {status: 'Unavailable', amount: null},
+            });
+
+            const outcome = await executeDispatchConfirmation(job, {type: 'Agent', destination: agent});
+
+            expect(outcome.message).toContain('the agreed price could not be recorded, set the cost on the job');
+            expect(outcome.severity).toBe('warning');
+        });
+
+        it('records nothing when no price was chosen', async () => {
+            await executeDispatchConfirmation(job, {type: 'Agent', destination: agent});
+
+            expect(mockAssignAgent).toHaveBeenCalledWith(42, 201, false, undefined, undefined, false, undefined, false);
         });
     });
 });

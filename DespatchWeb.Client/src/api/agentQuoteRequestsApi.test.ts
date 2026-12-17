@@ -32,8 +32,8 @@ describe('agentQuoteRequestsApi', () => {
     });
 
     it('unchooses a reply', async () => {
-        await agentQuoteRequestsApi.unchoose(9);
-        expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/unchoose', undefined, undefined);
+        await agentQuoteRequestsApi.unchoose(9, 42);
+        expect(apiClient.post).toHaveBeenCalledWith('api/agent-quote-requests/9/unchoose?jobId=42', undefined, undefined);
     });
 
     it('searches agents by airport or area and sends only the values given', async () => {
