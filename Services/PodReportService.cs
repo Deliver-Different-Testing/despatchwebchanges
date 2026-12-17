@@ -45,7 +45,7 @@ public sealed class PodReportService(
 
         var podData = MapToPodData(job, s3Photos, await GetPodNotesAsync(mediaJobId),
             infoService.IsUsTenant(), await GetJobHistoryAsync(mediaJobId));
-        await ApplyTenantPodSettingsAsync(podData);
+        await ApplyTenantPodSettingsAsync(podData, mediaJobId);
         var document = new PodDocument(podData, branding);
 
         using var stream = new MemoryStream();
@@ -64,7 +64,7 @@ public sealed class PodReportService(
 
         var podData = MapToPodData(job, s3Photos, await GetPodNotesAsync(mediaJobId),
             infoService.IsUsTenant(), await GetJobHistoryAsync(mediaJobId));
-        await ApplyTenantPodSettingsAsync(podData);
+        await ApplyTenantPodSettingsAsync(podData, mediaJobId);
         var spreadsheet = new PodSpreadsheet(podData, branding);
 
         using var stream = new MemoryStream();
@@ -129,8 +129,9 @@ public sealed class PodReportService(
 
     // The server clock is UTC and the POD shows the tenant's wall-clock; a tenant that turned PodShowEmptyEta off drops
     // the ETA cell for a job with no ETA (ASAP jobs carry none).
-    private async Task ApplyTenantPodSettingsAsync(PodData podData)
+    private async Task ApplyTenantPodSettingsAsync(PodData podData, int mediaJobId)
     {
+        podData.GoodsReady = await podMediaService.GetCollectionPickUpTimeAsync(mediaJobId) ?? podData.GoodsReady;
         await using var context = await contextFactory.CreateDbContextAsync();
         podData.ShowEmptyEta = await context.TblSettings.Select(s => (bool?)s.PodShowEmptyEta).FirstOrDefaultAsync() ?? true;
         podData.GeneratedAt = infoService.ConvertUtcToTenantTimeZone(DateTime.UtcNow).DateTime;
