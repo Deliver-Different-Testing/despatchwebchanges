@@ -3895,6 +3895,8 @@ public partial class DespatchContext : DbContext
 
             entity.ToTable("tblSetting");
 
+            entity.Property(e => e.PodShowEmptyEta).HasDefaultValue(true);
+
             entity.HasIndex(e => e.CourierInvoiceBatchPaymentTermId, "IX_CourierInvoiceBatchPaymentTermId");
 
             entity.HasIndex(e => e.InvoiceTemplateId, "IX_InvoiceTemplateId");
