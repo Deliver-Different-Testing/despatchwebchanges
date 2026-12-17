@@ -450,4 +450,55 @@ public class PodReportServiceTests
 
         Assert.Empty(result.History);
     }
+
+    // ── Goods ready and ETA ──
+
+    [Fact]
+    public void MapToPodData_GoodsReady_UsesThePickupTimeWhenSet()
+    {
+        var job = new JobViewModel
+        {
+            JobNo = "JOB-30",
+            PuTime = new DateTime(2026, 12, 16, 9, 40, 0),
+            Booked = new DateTime(2026, 12, 16, 0, 0, 0),
+            CreatedDate = new DateTime(2026, 12, 15, 11, 0, 0)
+        };
+
+        var result = PodReportService.MapToPodData(job, []);
+
+        Assert.Equal(new DateTime(2026, 12, 16, 9, 40, 0), result.GoodsReady);
+    }
+
+    [Fact]
+    public void MapToPodData_GoodsReady_FallsBackToTheBookedTimeNotTheCreatedDate()
+    {
+        var job = new JobViewModel
+        {
+            JobNo = "JOB-31",
+            Booked = new DateTime(2026, 12, 16, 13, 30, 0),
+            CreatedDate = new DateTime(2026, 12, 15, 11, 0, 0)
+        };
+
+        var result = PodReportService.MapToPodData(job, []);
+
+        Assert.Equal(new DateTime(2026, 12, 16, 13, 30, 0), result.GoodsReady);
+    }
+
+    [Fact]
+    public void MapToPodData_Eta_UsesTheSameFormatAsTheOtherPodDates()
+    {
+        var job = new JobViewModel { JobNo = "JOB-32", DeliverByTime = new DateTime(2026, 12, 17, 14, 5, 0) };
+
+        var result = PodReportService.MapToPodData(job, []);
+
+        Assert.Equal("17 Dec 2026 14:05", result.Eta);
+    }
+
+    [Fact]
+    public void MapToPodData_NoDeliverByTime_LeavesTheEtaUnset()
+    {
+        var result = PodReportService.MapToPodData(new JobViewModel { JobNo = "JOB-33" }, []);
+
+        Assert.Null(result.Eta);
+    }
 }
