@@ -90,6 +90,25 @@ describe('toastService', () => {
         });
     });
 
+    describe('persistent action', () => {
+        it('stays until dismissed and announces politely', async () => {
+            const showSpy = vi.spyOn(notifications, 'show');
+            await show(() => toastService.showToast('Chose Alpha', 'success', {label: 'Undo', onClick: vi.fn(), persistent: true}));
+
+            expect(showSpy).toHaveBeenCalledWith(expect.objectContaining({autoClose: false, role: 'status', 'aria-live': 'polite'}));
+            expect(await screen.findByRole('button', {name: 'Undo'})).toBeInTheDocument();
+            showSpy.mockRestore();
+        });
+
+        it('still auto-closes an ordinary action toast', async () => {
+            const showSpy = vi.spyOn(notifications, 'show');
+            await show(() => toastService.showToast('Job sent', 'success', {label: 'Open', onClick: vi.fn()}));
+
+            expect(showSpy).toHaveBeenCalledWith(expect.objectContaining({autoClose: expect.any(Number)}));
+            showSpy.mockRestore();
+        });
+    });
+
     describe('showPersistentToast', () => {
         let dismiss: () => void = () => {};
 

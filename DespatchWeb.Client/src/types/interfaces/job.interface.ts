@@ -352,6 +352,11 @@ export interface IAddressViewModel {
     our_suburb?: string;
 }
 
+export interface ISpeedColour {
+    speedId: number;
+    colour: string;
+}
+
 export interface ISuggestion {
     id: number;
     text: string;

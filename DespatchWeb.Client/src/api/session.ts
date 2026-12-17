@@ -16,6 +16,8 @@ export interface Session {
     npMapCenter: {lat: number; lng: number} | null;
     /** The tenant's own map centre (SignUpPageSettings), or null when it has none. */
     tenantMapCenter: {lat: number; lng: number} | null;
+    /** The Book return role action: offers Return to sender. The server enforces it again. */
+    canBookReturn: boolean;
 }
 
 /** Shape returned by GET /api/context. */
@@ -36,6 +38,7 @@ export interface SessionContextDto {
     visibleFeatures: string[] | null;
     npMapCenter: {lat: number; lng: number} | null;
     tenantMapCenter?: {lat: number; lng: number} | null;
+    canBookReturn?: boolean;
     hubUrl: string | null;
 }
 
@@ -67,6 +70,7 @@ const fromContext = (c: SessionContextDto): Session => ({
     countryCode: c.countryCode ?? '',
     npMapCenter: c.npMapCenter ?? null,
     tenantMapCenter: c.tenantMapCenter ?? null,
+    canBookReturn: c.canBookReturn === true,
 });
 
 const UNSET: Session = {
@@ -84,6 +88,7 @@ const UNSET: Session = {
     countryCode: '',
     npMapCenter: null,
     tenantMapCenter: null,
+    canBookReturn: false,
 };
 
 /**

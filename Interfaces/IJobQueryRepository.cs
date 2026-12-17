@@ -78,6 +78,7 @@ public interface IJobQueryRepository
     Task<decimal> GetJobAmountAsync(int jobId, bool isBooking);
 
     Task<IReadOnlyList<Suggestion>> GetSpeedsAsync();
+    Task<IReadOnlyList<SpeedColour>> GetSpeedColoursAsync();
     Task<IReadOnlyList<Suggestion>> GetSpeedsBySearchTermAsync(string searchTerm);
     Task<IReadOnlyList<Suggestion>> GetActiveRoutesAsync();
     Task<IReadOnlyList<Suggestion>> GetContactsByClientIdAsync(int clientId);

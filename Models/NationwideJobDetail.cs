@@ -5,6 +5,8 @@ namespace DespatchWeb.Models;
         public int? AirPortId { get; init; }
         public int? VehicleSizeId { get; init; }
         public int? ClientId { get; init; }
+        public string FromCity { get; init; }
+        public string ToCity { get; init; }
         public string FromState { get; init; }
         public string ToState { get; init; }
         public string FromZipCode { get; init; }

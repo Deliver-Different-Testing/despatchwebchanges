@@ -23,6 +23,8 @@ export interface ToastAction {
     onClick: () => void;
     /** When set, the toast stays up as a busy indicator with this text instead of closing on click. */
     busyLabel?: string;
+    /** Stays until dismissed or used, and is announced politely, for actions a user needs time to reach (WCAG 2.2.1). */
+    persistent?: boolean;
 }
 
 /** Extra presentation for toasts that ask the user to act. */

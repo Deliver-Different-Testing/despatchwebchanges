@@ -8,6 +8,8 @@
 import {useQuery} from '@tanstack/react-query';
 import {queryKeys} from '../api';
 import {jobApi} from '../api/jobApi';
+import {getSpeedColours} from '../api/jobDetailApi';
+import type {ISpeedColour} from '../types/interfaces/job.interface';
 import {type RelatedJobDto, type Suggestion} from '../types';
 
 /**
@@ -63,5 +65,19 @@ export function useVehicleSizes(options?: { enabled?: boolean }) {
         enabled: options?.enabled ?? true,
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
+    });
+}
+
+/**
+ * Speed → Dispatch row colour map. Only speeds a tenant has coloured are present.
+ * Speeds change rarely, so it is cached for the session.
+ */
+export function useSpeedColours() {
+    return useQuery<ISpeedColour[], Error, Record<number, string>>({
+        queryKey: queryKeys.jobs.speedColours,
+        queryFn: ({signal}) => getSpeedColours({signal}),
+        select: (rows) => Object.fromEntries(rows.map((r) => [r.speedId, r.colour])),
+        staleTime: 30 * 60 * 1000,
+        gcTime: 60 * 60 * 1000,
     });
 }

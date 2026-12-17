@@ -27,7 +27,9 @@ public class NationwideJobController(
     IClientRepository clientRepository,
     IAddAgentRecoveryJobService recoveryJobService,
     IScopeProvider scopeProvider,
-    IForwardAirApiClient forwardAirClient)
+    IForwardAirApiClient forwardAirClient,
+    DespatchWeb.Services.AgentCost.IAgreedAgentCostRecorder agreedCostRecorder,
+    DespatchWeb.Services.AgentCost.ILineCostStore lineCostStore)
     : Controller
 {
     // Agent-scoped callers (network partner, client driver) must never move a job's NpAgentId.
@@ -491,6 +493,26 @@ public class NationwideJobController(
         }
     }
 
+    private async Task<object> RecordAgreedPriceAsync(int jobId, int agentId, int? previousAgentId)
+    {
+        var unavailable = new DespatchWeb.Services.AgentCost.AgreedCostResult(DespatchWeb.Services.AgentCost.AgreedCostStatus.Unavailable);
+        var userId = int.TryParse(User.FindFirst("UserID")?.Value, out var id) ? id : 0;
+        var outcome = unavailable;
+        if (userId > 0)
+        {
+            try
+            {
+                outcome = await agreedCostRecorder.RecordAsync(jobId, agentId, userId, previousAgentId, HttpContext.RequestAborted);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Error(ex, "Agent {AgentId} was assigned to job {JobId} but the agreed price could not be recorded", agentId, jobId);
+            }
+        }
+
+        return new { status = outcome.Status.ToString(), amount = outcome.Amount };
+    }
+
     [HttpPost]
     public async Task<IActionResult> AssignAgentToJob([FromBody] AgentJobRequestModel jobRequestModel)
     {
@@ -506,13 +528,27 @@ public class NationwideJobController(
                 return BadRequest("Oops, no agent data was provided. Unable to assign to job.");
             }
 
+            if (await lineCostStore.IsQuoteAsync(jobRequestModel.JobId.Value, HttpContext.RequestAborted))
+            {
+                return Conflict("This job is a quote, so an agent can't be assigned to it until it is accepted.");
+            }
+
+            var previousAgentId = jobRequestModel.RecordAgreedPrice
+                ? await lineCostStore.GetAgentIdAsync(jobRequestModel.JobId.Value, HttpContext.RequestAborted)
+                : null;
+
             var result = await repository.AddAgentToJobAsync(jobRequestModel.AgentId.Value,
                 jobRequestModel.JobId.Value, jobRequestModel.IncludeStopJobs ?? false,
                 jobRequestModel.EmailSubject, jobRequestModel.EmailNote, jobRequestModel.Resend, jobRequestModel.EmailBody);
 
+            var agreedCost = jobRequestModel.RecordAgreedPrice
+                ? await RecordAgreedPriceAsync(jobRequestModel.JobId.Value, jobRequestModel.AgentId.Value, previousAgentId)
+                : null;
+
             return Ok(new
             {
                 status = result.Status.ToString(),
+                agreedCost,
                 agentEmail = result.AgentEmail,
                 willEmail = result.WillEmail,
                 alertType = result.AlertType?.ToString()
@@ -639,30 +675,6 @@ public class NationwideJobController(
             Log.Error(e, "{Message}",
                 ErrorMessageStringFormatter.FormatForLogging(e, nameof(NationwideJobController),
                     nameof(GetActiveAirlines)));
-            return StatusCode(500, ErrorMessageStringFormatter.Format(e));
-        }
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> SendAgentQuote([FromBody] AgentJobRequestModel data)
-    {
-        try
-        {
-            ArgumentNullException.ThrowIfNull(data);
-            if (!data.AgentId.HasValue || !data.JobId.HasValue)
-            {
-                throw new ArgumentNullException(nameof(data));
-            }
-
-            // An explicit send by the dispatcher, so it goes even if the agent already has this alert.
-            await repository.SendAgentRequestMessageAsync(data.AgentId.Value, data.JobId.Value, resend: true);
-            return Ok();
-        }
-        catch (Exception e)
-        {
-            Log.Error(e, "{Message}",
-                ErrorMessageStringFormatter.FormatForLogging(e, nameof(NationwideJobController),
-                    nameof(SendAgentQuote)));
             return StatusCode(500, ErrorMessageStringFormatter.Format(e));
         }
     }

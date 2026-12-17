@@ -17,7 +17,8 @@ public class SessionContextServiceTests : IDisposable
 
     public void Dispose() => Environment.SetEnvironmentVariable("HubUrl", _originalHubUrl);
 
-    private SessionContextService CreateSut() => new(_clients, _features, _np, _tenantMap);
+    private SessionContextService CreateSut(IAccessKeyService? accessKeys = null) =>
+        new(_clients, _features, _np, _tenantMap, accessKeys);
 
     private static ClaimsPrincipal User(string contactId = "100", string countryCode = "NZ", string staffId = "7") =>
         new(new ClaimsIdentity(
@@ -27,6 +28,32 @@ public class SessionContextServiceTests : IDisposable
             new Claim("CountryCode", countryCode),
             new Claim("TimeZone", "Pacific/Auckland")
         ], "TestAuth"));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task BuildAsync_CanBookReturnFollowsTheBookReturnAccessKey(bool granted, bool expected)
+    {
+        _clients.ValidateClientAsync(100).Returns(new ClientViewModel {FirstName = "Jane", FullName = "Jane Doe"});
+        var keys = Substitute.For<IAccessKeyService>();
+        keys.HasAsync("dw-book-return").Returns(granted);
+
+        var dto = await CreateSut(keys).BuildAsync(User());
+
+        Assert.Equal(expected, dto.CanBookReturn);
+    }
+
+    [Fact]
+    public async Task BuildAsync_CanBookReturnIsFalseWhenTheAccessLookupFails()
+    {
+        _clients.ValidateClientAsync(100).Returns(new ClientViewModel {FirstName = "Jane", FullName = "Jane Doe"});
+        var keys = Substitute.For<IAccessKeyService>();
+        keys.HasAsync(Arg.Any<string>()).ThrowsAsync(new InvalidOperationException("db down"));
+
+        var dto = await CreateSut(keys).BuildAsync(User());
+
+        Assert.False(dto.CanBookReturn);
+    }
 
     [Fact]
     public async Task BuildAsync_MapsClientAndClaims()

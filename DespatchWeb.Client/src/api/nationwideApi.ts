@@ -242,16 +242,6 @@ export class NationwideApiService {
     }
 
     /**
-     * Email a quote request to an agent for a job.
-     *
-     * The server binds `AgentJobRequestModel` `[FromBody]`; the remaining fields
-     * on that model are optional and stay unset for a quote.
-     */
-    async sendAgentQuote(jobId: number, agentId: number): Promise<void> {
-        await apiClient.post<void>('nationwideJob/SendAgentQuote', {jobId, agentId});
-    }
-
-    /**
      * Forward Air booking for a linehaul leg, or null when nothing is booked yet.
      */
     async getForwardAirJob(legId: number): Promise<ForwardAirJob | null> {

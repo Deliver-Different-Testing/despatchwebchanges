@@ -3955,6 +3955,15 @@ public partial class JobRepository(
             .ToListAsync();
 
     /// <summary>
+    /// Retrieves the Dispatch row colour of every speed that has one.
+    /// </summary>
+    public async Task<IReadOnlyList<SpeedColour>> GetSpeedColoursAsync() =>
+        await Context.TucJobTypes
+            .Where(t => t.DispatchColour != null && t.DispatchColour.Trim() != "")
+            .Select(t => new SpeedColour { SpeedId = t.UcjtId, Colour = t.DispatchColour })
+            .ToListAsync();
+
+    /// <summary>
     /// Searches job speeds/types by name.
     /// </summary>
     /// <param name="searchTerm">The search term to filter speeds by.</param>
@@ -6942,6 +6951,13 @@ public partial class JobRepository(
         await Context.SaveChangesAsync();
     }
 
+    public async Task<string> GenerateJobNumberAsync(int jobTypeId)
+    {
+        var staffInfo = await _infoService.GetStaffInfoAsync()
+                        ?? throw new InvalidOperationException("Unable to resolve staff info to number a job.");
+        return await GenerateJobNumberAsync(staffInfo.Id, jobTypeId);
+    }
+
     private async Task<string> GenerateJobNumberAsync(
         int staffId,
         int jobTypeId,
@@ -7058,9 +7074,10 @@ public partial class JobRepository(
         }
 
         var familyRootId = mainJobInfo.FamilyRootId;
+        var returnLinkIds = await ReturnLinks.JobIdsAsync(Context, jobId, [familyRootId, jobId], cancellationToken);
 
         var allJobsInFamily = await Context.TucJobs
-            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId)
+            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId || returnLinkIds.Contains(j.UcjbId))
             .Select(JobMappings.JobMappingCore())
             .TagWith("GetLiveJob - Complete Family")
             .ToListAsync(cancellationToken);
@@ -7070,10 +7087,22 @@ public partial class JobRepository(
 
         var relatedJobs = allJobsInFamily.Where(j => j.Id != jobId).ToList();
 
+        var archivedLinks = await Context.TucJobArchives
+            .Where(j => returnLinkIds.Contains(j.UcjbId))
+            .Select(JobMappings.JobArchiveMapping)
+            .TagWith("GetLiveJob - Archived Return Links")
+            .ToListAsync(cancellationToken);
+
         var allJobs = new List<JobViewModel> { mainJob };
         allJobs.AddRange(relatedJobs);
 
         await JobMappings.EnrichJobsWithCollectionsAsync(allJobs, _contextFactory, _infoService);
+
+        if (archivedLinks.Count > 0)
+        {
+            await JobMappings.EnrichArchivedJobsWithCollectionsAsync(archivedLinks, _contextFactory, _infoService);
+            relatedJobs.AddRange(archivedLinks.Where(a => relatedJobs.All(r => r.Id != a.Id)));
+        }
 
         return new JobGroupViewModel
         {
@@ -7095,8 +7124,10 @@ public partial class JobRepository(
             throw new KeyNotFoundException($"Archived job {jobId} not found");
         }
 
+        var returnLinkIds = await ReturnLinks.JobIdsAsync(Context, jobId, [familyRootId, jobId], cancellationToken);
+
         var allJobsInFamily = await Context.TucJobArchives
-            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId)
+            .Where(j => j.UcjbId == familyRootId || j.ParentId == familyRootId || returnLinkIds.Contains(j.UcjbId))
             .Select(JobMappings.JobArchiveMapping)
             .TagWith("GetArchivedJob - Family")
             .ToListAsync(cancellationToken);
@@ -7110,10 +7141,22 @@ public partial class JobRepository(
         ArgumentNullException.ThrowIfNull(archivedJob);
         var archivedJobRelatedJobs = allJobsInFamily.Where(j => j.Id != jobId).ToList();
 
+        var liveLinks = await Context.TucJobs
+            .Where(j => returnLinkIds.Contains(j.UcjbId))
+            .Select(JobMappings.JobMappingCore())
+            .TagWith("GetArchivedJob - Live Return Links")
+            .ToListAsync(cancellationToken);
+
         var allJobs = new List<JobViewModel> { archivedJob };
         allJobs.AddRange(archivedJobRelatedJobs);
 
         await JobMappings.EnrichArchivedJobsWithCollectionsAsync(allJobs, _contextFactory, _infoService);
+
+        if (liveLinks.Count > 0)
+        {
+            await JobMappings.EnrichJobsWithCollectionsAsync(liveLinks, _contextFactory, _infoService);
+            archivedJobRelatedJobs.AddRange(liveLinks.Where(l => archivedJobRelatedJobs.All(r => r.Id != l.Id)));
+        }
 
         return new JobGroupViewModel
         {

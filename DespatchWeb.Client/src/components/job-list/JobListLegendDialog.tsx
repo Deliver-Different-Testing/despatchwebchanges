@@ -84,12 +84,45 @@ const LegendSection: React.FC<{title: string; children: React.ReactNode}> = ({ti
     </Box>
 );
 
+const ROW_COLOUR_SWATCH_SIZE = 14;
+
+const RowColourSwatch: React.FC<{colour: string}> = ({colour}) => (
+    <Box
+        aria-hidden
+        style={{
+            width: ROW_COLOUR_SWATCH_SIZE,
+            height: ROW_COLOUR_SWATCH_SIZE,
+            borderRadius: 3,
+            background: `var(--mantine-color-${colour}-light)`,
+            borderLeft: `3px solid var(--mantine-color-${colour}-5)`,
+        }}
+    />
+);
+
+const RowColourRow: React.FC<{colour: string; label: string; description: string}> = ({colour, label, description}) => (
+    <Group align="flex-start" gap="sm" wrap="nowrap">
+        <MarkerGutter><RowColourSwatch colour={colour}/></MarkerGutter>
+        <Box>
+            <Text size="sm" fw={600}>{label}</Text>
+            <Text size="xs" c="dimmed">{description}</Text>
+        </Box>
+    </Group>
+);
+
+export interface SpeedLegendEntry {
+    id: number;
+    name: string;
+    colour: string;
+}
+
 export interface JobListLegendDialogProps {
     open: boolean;
     onClose: () => void;
+    /** Speeds the tenant has coloured; listed so dispatchers can read the row colours. */
+    speeds?: SpeedLegendEntry[];
 }
 
-export const JobListLegendDialog: React.FC<JobListLegendDialogProps> = ({open, onClose}) => (
+export const JobListLegendDialog: React.FC<JobListLegendDialogProps> = ({open, onClose, speeds = []}) => (
     <DialogShell opened={open} onClose={onClose} label="Column legend">
         <DialogHeader
             icon={<Icon lucide={Info}/>}
@@ -118,6 +151,18 @@ export const JobListLegendDialog: React.FC<JobListLegendDialogProps> = ({open, o
                     <LegendRow def={INDICATORS.done}/>
                     <LegendRow def={INDICATORS.active}/>
                 </LegendSection>
+                <LegendSection title="Row colours">
+                    <RowColourRow colour="red" label="Direct job" description="The job is flagged Direct."/>
+                    <RowColourRow colour="cyan" label="Chilled vehicle" description="The vehicle is chilled or frozen."/>
+                    <RowColourRow colour="grape" label="Direct and chilled" description="Both of the above."/>
+                </LegendSection>
+                {speeds.length > 0 && (
+                    <LegendSection title="Speeds">
+                        {speeds.map((s) => (
+                            <RowColourRow key={s.id} colour={s.colour} label={s.name} description="Jobs on this speed."/>
+                        ))}
+                    </LegendSection>
+                )}
                 <LegendSection title="Context">
                     <LegendRow def={INDICATORS.related}/>
                 </LegendSection>

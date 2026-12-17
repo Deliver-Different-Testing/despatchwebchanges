@@ -143,6 +143,7 @@ const createMockProps = (overrides: Partial<FlightAgentDataTableProps> = {}): Fl
     onLoadNextDayFlights: vi.fn(),
     onAddAgentToJob: vi.fn(),
     onSendQuoteRequest: vi.fn(),
+    onOpenAgentQuotes: vi.fn(),
     onOpenAgentSearchDialog: vi.fn(),
     onOpenRecoveryAgentDialog: vi.fn(),
     formatAirportCodeForDropdown: (text: string) => text.split(' ')[0] || text,
@@ -631,9 +632,24 @@ describe('FlightAgentDataTable', () => {
                 fireEvent.click(screen.getAllByRole('button', {name: 'Assign job'})[0]);
                 expect(props.onAddAgentToJob).toHaveBeenCalledWith(mockAgent);
 
-                // Quote request
-                fireEvent.click(screen.getAllByRole('button', {name: 'Send quote request'})[0]);
+                // Request quotes replaced the old "Send quote request", which sent the full alert with a dead link.
+                expect(screen.queryByRole('button', {name: 'Send quote request'})).not.toBeInTheDocument();
+                fireEvent.click(screen.getByRole('button', {name: 'Request quotes'}));
                 expect(props.onSendQuoteRequest).toHaveBeenCalledWith(mockAgent);
+            });
+
+            it('marks agents that have replies with an "N quotes" button that opens the replies', async () => {
+                const props = createMockProps({
+                    ...agentListProps,
+                    agentOptions: [mockAgent, {...mockAgent, agentId: 2, agentName: 'Plain Agent'}, {...mockAgent, agentId: 3, agentName: 'Solo Agent'}],
+                    agentQuoteCounts: {1: 3, 3: 1},
+                });
+                renderWithTheme(<FlightAgentDataTable {...props} />);
+
+                await userEvent.click(screen.getByRole('button', {name: /3 quotes/}));
+                expect(props.onOpenAgentQuotes).toHaveBeenCalled();
+                expect(screen.getByRole('button', {name: /1 quote\b/})).toBeInTheDocument();
+                expect(screen.queryAllByRole('button', {name: /^\d+ quotes?$/})).toHaveLength(2);
             });
 
             it('shows the compliance badge with its words and as-at date, and no badge when absent', () => {

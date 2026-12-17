@@ -16,6 +16,7 @@ import {
 } from '../../utils/dateUtils';
 import type {ColumnDef} from './jobListColumns';
 import {isChilledJob, isMultiPartJob, JOB_STATUS, priorityKey} from './jobListHelpers';
+import {isSpeedColour} from './speedColours';
 import {FLIGHT_INDICATORS, INDICATORS, renderTableIndicator} from './jobListIndicators';
 import {resolvedStatusId} from '../../utils/jobStatus';
 
@@ -112,14 +113,14 @@ export function formatJobTime(booked: dayjs.Dayjs | undefined, jobTz?: string): 
 
 // ── Row appearance ───────────────────────────────────────────────────
 
-export type RowVariant = 'selected' | 'related' | 'direct-chilled' | 'direct' | 'chilled' | 'multipart' | 'child' | undefined;
+export type RowVariant = 'selected' | 'related' | 'direct-chilled' | 'direct' | 'chilled' | 'speed' | 'multipart' | 'child' | undefined;
 
 /**
  * The row's category, in precedence order — the first match wins. Multi-select
  * and unread are *additive* and ride on their own attributes, so they can
  * overlay whichever category applies.
  */
-export function getRowVariant(job: DispatchJob, isSelected: boolean, isRelated: boolean): RowVariant {
+export function getRowVariant(job: DispatchJob, isSelected: boolean, isRelated: boolean, speedColour?: string): RowVariant {
     if (isSelected) return 'selected';
     if (isRelated) return 'related';
 
@@ -128,6 +129,7 @@ export function getRowVariant(job: DispatchJob, isSelected: boolean, isRelated: 
     if (isDirect && isChilled) return 'direct-chilled';
     if (isDirect) return 'direct';
     if (isChilled) return 'chilled';
+    if (isSpeedColour(speedColour)) return 'speed';
     if (isMultiPartJob(job)) return 'multipart';
     if (!job.isParentOrSingle && !!job.parentId) return 'child';
     return undefined;

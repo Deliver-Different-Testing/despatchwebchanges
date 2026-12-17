@@ -153,4 +153,7 @@ public interface IJobCommandRepository
 
     Task<CreateMinimalTucJobResponse> CreateMinimalTucJobAsync(CreateMinimalTucJobInputModel data,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The next job number for the signed-in staff member and service (NET_stpJob_Insert_JobNumber).</summary>
+    Task<string> GenerateJobNumberAsync(int jobTypeId);
 }

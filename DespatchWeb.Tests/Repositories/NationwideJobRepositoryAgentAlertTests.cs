@@ -209,7 +209,7 @@ public class NationwideJobRepositoryAgentAlertTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task SendAgentQuote_IsAnExplicitSend_SoItAlwaysGoes()
+    public async Task SendAgentRequestMessage_WithResend_AlwaysGoes()
     {
         await SeedAsync();
         var repository = Repository();

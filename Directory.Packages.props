@@ -16,7 +16,7 @@
     <PackageVersion Include="DeliverDifferent.AgentAccess" Version="2.5.0" />
     <PackageVersion Include="DeliverDifferent.AgentAlerts.Rendering" Version="1.1.0" />
     <PackageVersion Include="DeliverDifferent.AlertLabel.Data" Version="1.0.10" />
-    <PackageVersion Include="DeliverDifferentReporting" Version="2.0.58" />
+    <PackageVersion Include="DeliverDifferentReporting" Version="2.0.59" />
     <!-- 6.2.4 is the last MIT release; 6.5+ is AGPL or a paid licence - don't upgrade without a commercial key. -->
     <PackageVersion Include="PdfSharp" Version="[6.2.4]" />
     <PackageVersion Include="ExcelDataReader" Version="$(ExcelDataReaderVersion)" />
