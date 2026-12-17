@@ -18,6 +18,7 @@ public static class ReportingServiceCollectionExtensions
         services.AddScoped<IPodReportService, PodReportService>();
         services.AddScoped<IPriceReportService, PriceReportService>();
         services.AddScoped<IJobLabelService, JobLabelService>();
+        services.AddScoped<IJobChainExtrasService, JobChainExtrasService>();
         services.AddSingleton<ILabelTemplateResolver, LabelTemplateResolver>();
         services.AddAlertLabelService();
         

@@ -2782,6 +2782,24 @@ public class JobController(
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> ChainExtras(int jobId, [FromServices] IJobChainExtrasService extras)
+    {
+        try
+        {
+            return Json(await extras.GetAsync(jobId, HttpContext.RequestAborted));
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error getting chain extras for Job {JobId}", jobId);
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
     public async Task<IActionResult> IsBulkJobParent(int bulkJobId)
     {
         var isParent = await jobQueryRepository.IsBulkJobParent(bulkJobId);
