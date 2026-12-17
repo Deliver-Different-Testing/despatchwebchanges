@@ -76,6 +76,7 @@ export const queryKeys = {
         photos: (jobId: number, photoType: 'delivery' | 'pickup') =>
             ['jobs', 'photos', jobId, photoType] as const,
         internalStatuses: ['jobs', 'internalStatuses'] as const,
+        speedColours: ['jobs', 'speedColours'] as const,
     },
     addresses: {
         all: ['addresses'] as const,

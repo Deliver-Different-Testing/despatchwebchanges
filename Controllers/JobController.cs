@@ -2026,6 +2026,12 @@ public class JobController(
         return Json(data);
     }
 
+    public async Task<IActionResult> SpeedColours()
+    {
+        var data = await jobQueryRepository.GetSpeedColoursAsync();
+        return Json(data);
+    }
+
     public async Task<IActionResult> RouteList()
     {
         var data = await jobQueryRepository.GetActiveRoutesAsync();

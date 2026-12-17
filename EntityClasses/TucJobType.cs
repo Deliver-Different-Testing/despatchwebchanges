@@ -27,6 +27,8 @@ public partial class TucJobType
 
     public string JobLetter { get; set; }
 
+    public string DispatchColour { get; set; }
+
     public int? PickupTime { get; set; }
 
     public int? DeliveryTime { get; set; }

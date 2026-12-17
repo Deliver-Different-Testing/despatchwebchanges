@@ -9,6 +9,7 @@ import {apiClient, downloadBlob} from './client';
 import type {
     IJobGroupDto,
     ISuggestion,
+    ISpeedColour,
     InternalStatus,
     IAddressViewModel,
 } from '../types/interfaces/job.interface';
@@ -441,4 +442,8 @@ export function deleteJobFile(jobId: number, s3Key: string): Promise<void> {
 
 export function deleteJobDeliveryPhotoOrSignature(jobId: number, s3Key: string): Promise<void> {
     return apiClient.delete('/job/DeleteJobDeliveryPhotoOrSignature', {params: {jobId, key: s3Key}});
+}
+
+export function getSpeedColours(options?: RequestOptions): Promise<ISpeedColour[]> {
+    return apiClient.get<ISpeedColour[]>('job/SpeedColours', undefined, options);
 }
