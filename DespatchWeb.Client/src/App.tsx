@@ -40,6 +40,7 @@ const OverviewScreen = lazyScreen(() => import('./pages/overview/OverviewScreen'
 const TaskDashboardScreen = lazyScreen(() => import('./pages/task-dashboard/TaskDashboardScreen'), 'TaskDashboardScreen');
 const DriverManagementScreen = lazyScreen(() => import('./pages/driver-management/DriverManagementScreen'), 'DriverManagementScreen');
 const CourierMapScreen = lazyScreen(() => import('./pages/courier-map/CourierMapScreen'), 'CourierMapScreen');
+const QuotesScreen = lazyScreen(() => import('./pages/quotes/QuotesScreen'), 'QuotesScreen');
 const SettingsScreen = lazyScreen(() => import('./pages/settings/SettingsScreen'), 'SettingsScreen');
 const ErrorScreen = lazyScreen(() => import('./pages/error-page/ErrorScreen'), 'ErrorScreen');
 
@@ -52,6 +53,7 @@ const useJobIdParam = (): number | undefined => {
 const DispatchRoute: React.FC = () => <DispatchScreen deepLinkJobId={useJobIdParam()}/>;
 const NationwideRoute: React.FC = () => <NationwideScreen deepLinkJobId={useJobIdParam()}/>;
 const JobSearchRoute: React.FC = () => <JobSearchScreen jobId={useJobIdParam()}/>;
+const QuotesRoute: React.FC = () => <QuotesScreen openJobId={useJobIdParam()}/>;
 
 const RecurringJobsRoute: React.FC = () => {
     const {addRecurringJobStop} = useAddStopFlow();
@@ -63,6 +65,7 @@ const RecurringJobsRoute: React.FC = () => {
 };
 
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
+    quotes: QuotesRoute,
     dispatch: DispatchRoute,
     nationwide: NationwideRoute,
     jobSearch: JobSearchRoute,

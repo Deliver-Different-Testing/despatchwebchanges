@@ -18,6 +18,7 @@ const EXPECTED_PATHS: Record<string, string> = {
     jobSearch: '/jobSearch',
     jobSearchV2: '/jobSearchV2',
     recurringJobs: '/recurringJobs',
+    quotes: '/quotes',
     overview: '/overview',
     taskDashboard: '/taskDashboard',
     driverManagement: '/driverManagement',
@@ -64,18 +65,18 @@ describe('routeTable', () => {
     it('lists nav items in the side-nav order', () => {
         expect(navRoutes().map(r => r.state)).toEqual([
             'dispatch', 'nationwide', 'overview', 'taskDashboard',
-            'jobSearch', 'recurringJobs', 'courierMap', 'driverManagement',
+            'jobSearch', 'recurringJobs', 'courierMap', 'driverManagement', 'quotes',
         ]);
         expect(navRoutes().map(r => r.navId)).toEqual([
             'dashboard', 'shipping', 'overview', 'tasks',
-            'jobSearch', 'recurringJobs', 'courierMap', 'driverManagement',
+            'jobSearch', 'recurringJobs', 'courierMap', 'driverManagement', 'quotes',
         ]);
     });
 
     it('lists the landing order', () => {
         expect(landingOrder()).toEqual([
             'dispatch', 'jobSearch', 'nationwide', 'overview',
-            'taskDashboard', 'recurringJobs', 'courierMap', 'driverManagement',
+            'taskDashboard', 'recurringJobs', 'courierMap', 'driverManagement', 'quotes',
         ]);
     });
 

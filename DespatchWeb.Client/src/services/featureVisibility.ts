@@ -21,6 +21,7 @@ export const dashboardFeatureKeys = {
     taskDashboard: 'dw-task-dashboard',
     jobSearch: 'dw-job-search',
     recurringJobs: 'dw-recurring-jobs',
+    quotes: 'dw-quotes',
     courierMap: 'dw-courier-map',
     driverManagement: 'dw-driver-management',
 } as const;
