@@ -45,10 +45,9 @@ public class PodMediaServiceTests
     }
 
     [Fact]
-    public async Task GetDeliveryMediaAsync_SignatureAndPhotoOnDifferentLegs_ReturnsBoth()
+    public async Task GetDeliveryMediaAsync_PhotoOnALinehaulLeg_IsLeftOutOfTheDeliveryMedia()
     {
-        // The client's own evidence showed 26953623-DeliveryPhoto-1 and 26981620-DS — two different
-        // job ids, so the two halves of a POD can genuinely live on separate legs.
+        // Ticket #263: a parent's POD must not show the linehaul or depot legs' photos.
         GivenFamily(
             Leg(ParentId, "E4672MD", isRequested: true, completed: Completed),
             Leg(202, "E4672MDLH1", completed: Completed),
@@ -60,15 +59,48 @@ public class PodMediaServiceTests
 
         var media = await CreateService().GetDeliveryMediaAsync(ParentId, 2026, 8);
 
-        Assert.Contains(media, m => m.S3Key == "DeliverySignatures/2026/08/203-DS.jpg");
-        Assert.Contains(media, m => m.S3Key == "DeliveryPhotos/2026/08/202-DeliveryPhoto-1.jpg");
+        Assert.Equal(["DeliverySignatures/2026/08/203-DS.jpg"], media.Select(m => m.S3Key));
+    }
+
+    [Fact]
+    public async Task GetDeliveryMediaAsync_ParentWithNoDelLegYet_LooksUpOnlyTheParent()
+    {
+        GivenFamily(
+            Leg(ParentId, "E4672MD", isRequested: true, completed: Completed),
+            Leg(LhpLegId, "E4672MDLHP", completed: Completed));
+
+        GivenDeliveryMedia(ParentId, 2026, 8, Photo(ParentId));
+        GivenDeliveryMedia(LhpLegId, 2026, 8, Photo(LhpLegId));
+
+        var media = await CreateService().GetDeliveryMediaAsync(ParentId, 2026, 8);
+
+        Assert.Equal(["DeliveryPhotos/2026/08/200-DeliveryPhoto-1.jpg"], media.Select(m => m.S3Key));
+    }
+
+    [Fact]
+    public async Task GetCollectionPickUpTimeAsync_ParentWithLhpLeg_ReturnsTheLhpLegsPickUpTime()
+    {
+        GivenFamily(
+            Leg(ParentId, "E4672MD", isRequested: true, completed: Completed),
+            Leg(LhpLegId, "E4672MDLHP", completed: Completed, pickedUp: PickedUp),
+            Leg(DelLegId, "E4672MDDEL", completed: Completed, pickedUp: Completed));
+
+        Assert.Equal(PickedUp, await CreateService().GetCollectionPickUpTimeAsync(ParentId));
+    }
+
+    [Fact]
+    public async Task GetCollectionPickUpTimeAsync_NoLhpLeg_ReturnsNull()
+    {
+        GivenFamily(Leg(ParentId, "E4672MD", isRequested: true, completed: Completed, pickedUp: PickedUp));
+
+        Assert.Null(await CreateService().GetCollectionPickUpTimeAsync(ParentId));
     }
 
     [Fact]
     public async Task GetDeliveryMediaAsync_DelLegSignature_IsOrderedAheadOfEveryOtherLegs()
     {
-        // PodReportService takes the first signature it finds, so the final-mile signature has to
-        // win over a linehaul handover scrawl.
+        // PodReportService takes the first signature it finds, so with several DEL legs the lowest
+        // job number leads.
         GivenFamily(
             Leg(ParentId, "E4672MD", isRequested: true, completed: Completed),
             Leg(LhpLegId, "E4672MDLHP", completed: Completed),
