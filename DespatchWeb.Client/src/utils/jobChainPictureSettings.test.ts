@@ -59,4 +59,16 @@ describe('jobChainPictureSettings', () => {
 
         expect(mockSavePreference).toHaveBeenCalledWith('JobChainPicture', 'true');
     });
+
+    it('keeps a choice made while the server value was loading', async () => {
+        let resolve!: (v: string | null) => void;
+        mockGetPreference.mockReturnValue(new Promise(r => { resolve = r; }));
+
+        const loading = loadJobChainPictureSettingFromServer();
+        setJobChainPictureEnabled(true);
+        resolve('false');
+        await loading;
+
+        expect(isJobChainPictureEnabled()).toBe(true);
+    });
 });

@@ -26,7 +26,9 @@ export function setJobChainPictureEnabled(enabled: boolean): void {
 
 /** Pulls the server value into localStorage; seeds the server only from a choice made in this browser. */
 export async function loadJobChainPictureSettingFromServer(): Promise<void> {
+    const before = localStorage.getItem(storageKey());
     const value = await getPreference(StaffPreferenceKey.JobChainPicture);
+    if (localStorage.getItem(storageKey()) !== before) return;
     if (value === null) {
         if (localStorage.getItem(storageKey()) !== null) persistToServer();
         return;
