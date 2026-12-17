@@ -1,12 +1,14 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {screen} from '@testing-library/react';
+import {screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {renderWithProviders} from '../../../../test/utils';
 import {createMockJob} from '../__testUtils__/mockJob';
 import {ChainPictureSlot} from './ChainPictureSlot';
+import {getJobChainExtras} from '../../../../api/jobApi';
 
 let enabled = false;
 vi.mock('./useJobChainPictureSetting', () => ({useJobChainPictureSetting: () => enabled}));
+vi.mock('../../../../api/jobApi', () => ({getJobChainExtras: vi.fn()}));
 
 const family = [
     createMockJob({id: 1, jobNo: 'J-1'}),
@@ -18,6 +20,7 @@ const family = [
 describe('ChainPictureSlot', () => {
     beforeEach(() => {
         enabled = false;
+        vi.mocked(getJobChainExtras).mockReset().mockResolvedValue([]);
     });
 
     it('renders nothing when the setting is off', () => {
@@ -37,5 +40,22 @@ describe('ChainPictureSlot', () => {
         await userEvent.click(screen.getByRole('button', {name: /job J-1LH1/}));
 
         expect(onTabChange).toHaveBeenCalledWith(2);
+    });
+
+    it('asks for the extras of the parent job only when the setting is on', async () => {
+        enabled = true;
+        renderWithProviders(<ChainPictureSlot sortedRelatedJobs={family} selectedTabIndex={0} onTabChange={vi.fn()} />);
+
+        await waitFor(() => expect(getJobChainExtras).toHaveBeenCalledWith(1, expect.anything()));
+    });
+
+    it('does not fetch extras when the setting is off or the job is archived', () => {
+        renderWithProviders(<ChainPictureSlot sortedRelatedJobs={family} selectedTabIndex={0} onTabChange={vi.fn()} />);
+        enabled = true;
+        renderWithProviders(
+            <ChainPictureSlot sortedRelatedJobs={[createMockJob({id: 9, isArchived: true})]} selectedTabIndex={0} onTabChange={vi.fn()} />,
+        );
+
+        expect(getJobChainExtras).not.toHaveBeenCalled();
     });
 });
