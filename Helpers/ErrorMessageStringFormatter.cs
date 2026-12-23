@@ -1,4 +1,6 @@
-﻿namespace DespatchWeb.Helpers;
+﻿using DespatchWeb.Exceptions;
+
+namespace DespatchWeb.Helpers;
 
 public static class ErrorMessageStringFormatter
 {
@@ -7,7 +9,8 @@ public static class ErrorMessageStringFormatter
     /// Returns generic message in production to prevent information disclosure.
     /// </summary>
     public static string Format(Exception exception) =>
-        IsDevelopment()
+        exception is InternationalPriceRequiredException ? exception.Message
+        : IsDevelopment()
             ? $"{exception.Message} {exception.InnerException?.Message}"
             : "An unexpected error occurred. Please try again or contact support.";
 

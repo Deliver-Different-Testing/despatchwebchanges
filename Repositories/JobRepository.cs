@@ -591,6 +591,7 @@ public partial class JobRepository(
         }
 
         await EnsureJobsVisibleAsync(jobIds);
+        await InternationalHoldRules.EnsureReleasableAsync(Context, jobIds);
 
         foreach (var jobId in jobIds)
         {
@@ -610,6 +611,7 @@ public partial class JobRepository(
         }
 
         await EnsureJobsVisibleAsync(jobIds);
+        await InternationalHoldRules.EnsureReleasableAsync(Context, jobIds);
 
         foreach (var jobId in jobIds)
         {
@@ -629,6 +631,7 @@ public partial class JobRepository(
             throw new AllocationRefusedException(refusal);
         }
 
+        await InternationalHoldRules.EnsureReleasableAsync(Context, [jobId]);
         await Context.Procedures.DES_stpJob_AutoDespatchSelectedJobs_FSCourierIDAsync(jobId, courierId);
     }
 
@@ -937,6 +940,7 @@ public partial class JobRepository(
         }
 
         await EnsureJobsVisibleAsync(jobIds);
+        await InternationalHoldRules.EnsureReleasableAsync(Context, jobIds);
 
         foreach (var jobId in jobIds)
         {
@@ -2739,6 +2743,9 @@ public partial class JobRepository(
                                     && child.UcjbCourierId == null
                                     && child.JobRelationshipType.AutoDespatchToOtherChildJobs == true
                                     && !child.UcjbVoid
+                                    && !(child.UcjbStatus == InternationalHoldRules.OnHoldStatusId
+                                         && (child.UcjbAmount == null || child.UcjbAmount == 0)
+                                         && child.UcjbSpeedNavigation.InternationalService)
                                     && !jobIds.Contains(child.UcjbId))
                     .Select(child => new
                     {
@@ -5687,6 +5694,8 @@ public partial class JobRepository(
             "RestoreJobsCore starting for {RequestedCount} requested job(s) {RequestedJobIds}",
             jobIds.Count, string.Join(",", jobIds));
 
+        await InternationalHoldRules.EnsureReleasableAsync(Context, jobIds);
+
         var jobs = await Context.TucJobs
             .Where(j => jobIds.Contains(j.UcjbId))
             .Select(j => new
@@ -5697,6 +5706,8 @@ public partial class JobRepository(
                 j.UcjbDispId,
                 j.UcjbJobDone,
                 j.UcjbVoid,
+                j.UcjbAmount,
+                InternationalService = j.UcjbSpeedNavigation != null && j.UcjbSpeedNavigation.InternationalService,
                 AgentName = j.Agent != null ? j.Agent.UcagName : null,
                 NetworkPartnerName = j.NpAgent != null ? j.NpAgent.UcagName : null,
                 OnClientDriverAgent = j.NpAgent != null && j.NpAgent.AgentKind == AgentKinds.ClientDriver
@@ -5743,10 +5754,12 @@ public partial class JobRepository(
 
             await Context.Procedures.UTL_stpJob_RestoreDeviceAsync(job.UcjbId);
 
+            var restoredStatus = InternationalHoldRules.RestoreStatus(job.UcjbVoid, job.UcjbAmount, job.InternationalService);
+
             await Context.TucJobs
                 .Where(j => j.UcjbId == job.UcjbId)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(j => j.UcjbStatus, (int)JobStatus.New)
+                    .SetProperty(j => j.UcjbStatus, restoredStatus)
                     .SetProperty(j => j.UcjbJobDone, false)
                     .SetProperty(j => j.UcjbVoid, false)
                     .SetProperty(j => j.UcjbCourierId, (int?)null)
@@ -6331,6 +6344,12 @@ public partial class JobRepository(
                 {
                     Log.Warning("Courier {CourierCode} not set on job {DId}: {Refusal}", trimmedCode, d.Id, refusal);
                     continue;
+                }
+
+                // An upload that also prices the job releases it in the same save.
+                if (!isArchived && d.Amount is not > 0)
+                {
+                    await InternationalHoldRules.EnsureReleasableAsync(Context, [d.Id]);
                 }
 
                 match.UcjbCourierId = courierId;
@@ -7286,6 +7305,8 @@ public partial class JobRepository(
         {
             throw new AllocationRefusedException(refusal);
         }
+
+        await InternationalHoldRules.EnsureReleasableAsync(Context, jobIds);
 
         var tenantTime = _clock.TenantNow;
         var dispatcherStaffId = _infoService.GetStaffId();

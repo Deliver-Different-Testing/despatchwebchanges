@@ -32,6 +32,38 @@ export async function getJobChainExtras(jobId: number, options?: RequestOptions)
     return apiClient.get<ChainJobExtrasDto[]>('job/ChainExtras', {jobId}, options);
 }
 
+export interface JobCustomsLineDto {
+    lineNumber: number;
+    description: string;
+    quantity: number;
+    quantityUnits: string;
+    unitPriceAmount: number;
+    currency: string;
+    weightKg: number;
+    countryOfManufacture: string;
+    harmonizedCode: string | null;
+    numberOfPieces: number;
+}
+
+export interface JobCustomsDto {
+    header: {
+        isDocuments: boolean;
+        documentDescription: string | null;
+        reasonForExport: string | null;
+        dutiesPaymentType: string;
+        dutiesAccountNumber: string | null;
+        termsOfSale: string;
+        currency: string | null;
+        totalCustomsValue: number;
+    };
+    lines: JobCustomsLineDto[];
+}
+
+/** Null when the job has no customs. */
+export async function getJobCustoms(jobId: number, options?: RequestOptions): Promise<JobCustomsDto | null> {
+    return apiClient.get<JobCustomsDto | null>('job/Customs', {jobId}, options);
+}
+
 /**
  * Void a single job or multiple related jobs
  */

@@ -22,6 +22,8 @@ public partial class DespatchContext
     public virtual DbSet<CourierDeductionLine> CourierDeductionLines { get; set; }
     public virtual DbSet<CourierExtraPayment> CourierExtraPayments { get; set; }
     public virtual DbSet<CourierExtraPaymentLine> CourierExtraPaymentLines { get; set; }
+    public virtual DbSet<JobCustom> JobCustoms { get; set; }
+    public virtual DbSet<JobCustomsCommodity> JobCustomsCommodities { get; set; }
 
     private ScopeContext CurrentScope =>
         _scopeProvider?.Scope ?? ScopeContext.BackgroundContext;
@@ -409,6 +411,23 @@ public partial class DespatchContext
             entity.Property(e => e.SignUpPageSettingsId).ValueGeneratedNever();
             entity.Property(e => e.MapCenterLatitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.MapCenterLongitude).HasColumnType("decimal(9, 6)");
+        });
+
+        modelBuilder.Entity<JobCustom>(entity =>
+        {
+            entity.ToTable("JobCustoms");
+            entity.HasKey(e => e.JobId);
+            entity.Property(e => e.JobId).ValueGeneratedNever();
+            entity.Property(e => e.TotalCustomsValue).HasColumnType("decimal(18, 2)");
+        });
+
+        modelBuilder.Entity<JobCustomsCommodity>(entity =>
+        {
+            entity.ToTable("JobCustomsCommodity");
+            entity.HasKey(e => new { e.JobId, e.LineNumber });
+            entity.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.UnitPriceAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.WeightKg).HasColumnType("decimal(18, 3)");
         });
 
         ConfigureInterCourierChargeTables(modelBuilder);
