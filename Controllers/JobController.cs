@@ -1416,6 +1416,10 @@ public class JobController(
         {
             await jobCommandRepository.ReSendSelectedJobsAsync(parsedIds);
         }
+        catch (InternationalPriceRequiredException e)
+        {
+            return Conflict(e.Message);
+        }
         catch (JobNotFoundException e)
         {
             return NotFound(e.Message);
@@ -1446,6 +1450,10 @@ public class JobController(
         {
             await jobCommandRepository.ReAssignSelectedJobsAsync(parsedIds);
         }
+        catch (InternationalPriceRequiredException e)
+        {
+            return Conflict(e.Message);
+        }
         catch (JobNotFoundException e)
         {
             return NotFound(e.Message);
@@ -1470,6 +1478,10 @@ public class JobController(
         try
         {
             await jobCommandRepository.SetFirstJobAsync(jobId, courierId);
+        }
+        catch (InternationalPriceRequiredException e)
+        {
+            return Conflict(e.Message);
         }
         catch (JobNotFoundException e)
         {
@@ -2796,6 +2808,25 @@ public class JobController(
         catch (Exception ex)
         {
             Log.Error(ex, "Error getting chain extras for Job {JobId}", jobId);
+            return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
+        }
+    }
+
+    [HttpGet]
+    [RequireScope(ScopedRecord.Job, "jobId")]
+    public async Task<IActionResult> Customs(int jobId, [FromServices] IJobCustomsService customs)
+    {
+        try
+        {
+            return Json(await customs.GetAsync(jobId, HttpContext.RequestAborted));
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error getting customs for Job {JobId}", jobId);
             return StatusCode(500, ErrorMessageStringFormatter.Format(ex));
         }
     }

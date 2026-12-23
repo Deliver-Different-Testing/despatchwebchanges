@@ -101,6 +101,8 @@ public partial class TucJobType
 
     public string ServiceDescription { get; set; }
 
+    public bool InternationalService { get; set; }
+
     public virtual ICollection<AirFreightRate> AirFreightRates { get; set; } = new List<AirFreightRate>();
 
     public virtual TucJobTypeGrouping Grouping { get; set; }

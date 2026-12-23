@@ -451,8 +451,9 @@ public partial class JobRepository
 
                 // Clear the status alongside the flag - leaving it on Void would keep the job
                 // reporting as voided (RestoreJobsCore resets the same pair).
+                job.UcjbStatus = InternationalHoldRules.RestoreStatus(job.UcjbVoid, job.UcjbAmount,
+                    await Context.TucJobTypes.AnyAsync(t => t.UcjtId == job.UcjbSpeed && t.InternationalService));
                 job.UcjbVoid = false;
-                job.UcjbStatus = (int)JobStatus.New;
                 break;
             case JobProperty.SpeedID:
                 job.UcjbSpeed = short.Parse(value);
