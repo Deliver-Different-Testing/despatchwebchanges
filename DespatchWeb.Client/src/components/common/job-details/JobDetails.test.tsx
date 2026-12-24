@@ -109,6 +109,9 @@ vi.mock('./components/ItemLinesSection', () => ({
         return <div data-testid="item-lines-section" data-line-count={props.lines?.length ?? 0} />;
     },
 }));
+vi.mock('./components/CustomsSection', () => ({
+    CustomsSection: () => null,
+}));
 vi.mock('./components/TextInputDialog', () => ({
     TextInputDialog: () => <div data-testid="text-input-dialog" />,
 }));

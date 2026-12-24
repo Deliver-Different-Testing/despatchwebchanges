@@ -6,6 +6,7 @@
 
 import {apiClient} from './client';
 import {type RelatedJobDto, type VoidJobRequest, type VoidBulkJobRequest, type CreateJobRequest, type QuickCreateJobResult, type Suggestion} from '../types';
+import {type ChainJobExtrasDto} from '../components/common/job-details/chain-picture/chain/extrasFromApi';
 import {type RequestOptions} from "./requestOptions";
 
 /**
@@ -22,6 +23,45 @@ export async function getRelatedJobsMultiSelectList(
         isArchived,
         isBulkJob,
     }, options);
+}
+
+/**
+ * Totes, automations, workflow steps and notifications per leg of a job's family
+ */
+export async function getJobChainExtras(jobId: number, options?: RequestOptions): Promise<ChainJobExtrasDto[]> {
+    return apiClient.get<ChainJobExtrasDto[]>('job/ChainExtras', {jobId}, options);
+}
+
+export interface JobCustomsLineDto {
+    lineNumber: number;
+    description: string;
+    quantity: number;
+    quantityUnits: string;
+    unitPriceAmount: number;
+    currency: string;
+    weightKg: number;
+    countryOfManufacture: string;
+    harmonizedCode: string | null;
+    numberOfPieces: number;
+}
+
+export interface JobCustomsDto {
+    header: {
+        isDocuments: boolean;
+        documentDescription: string | null;
+        reasonForExport: string | null;
+        dutiesPaymentType: string;
+        dutiesAccountNumber: string | null;
+        termsOfSale: string;
+        currency: string | null;
+        totalCustomsValue: number;
+    };
+    lines: JobCustomsLineDto[];
+}
+
+/** Null when the job has no customs. */
+export async function getJobCustoms(jobId: number, options?: RequestOptions): Promise<JobCustomsDto | null> {
+    return apiClient.get<JobCustomsDto | null>('job/Customs', {jobId}, options);
 }
 
 /**

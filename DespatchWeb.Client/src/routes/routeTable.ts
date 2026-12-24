@@ -45,6 +45,10 @@ export const ROUTES: readonly RouteEntry[] = [
         featureKey: dashboardFeatureKeys.recurringJobs, navId: 'recurringJobs', navOrder: 6, landingOrder: 6,
     },
     {
+        state: 'quotes', path: '/quotes', kind: 'page', title: 'Quotes', section: 'Dashboards',
+        featureKey: dashboardFeatureKeys.quotes, navId: 'quotes', navOrder: 9, landingOrder: 9,
+    },
+    {
         state: 'overview', path: '/overview', kind: 'page', title: 'Overview', section: 'Dashboards',
         featureKey: dashboardFeatureKeys.overview, navId: 'overview', navOrder: 3, landingOrder: 4,
     },

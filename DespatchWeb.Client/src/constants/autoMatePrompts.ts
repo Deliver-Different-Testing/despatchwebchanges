@@ -21,6 +21,10 @@ const PROMPTS_BY_STATE: Record<string, SuggestedPrompt[]> = {
         prompt('How do I find a job?'),
         prompt('How do I filter the job search results?'),
     ],
+    quotes: [
+        prompt('How do I send a quote to a customer?'),
+        prompt('What happens when a quote is accepted?'),
+    ],
     recurringJobs: [
         prompt('How do I set up a recurring job?'),
         prompt('How do I add a stop to a recurring job?'),
@@ -58,6 +62,7 @@ const PAGE_CONTEXT_BY_STATE: Record<string, string> = {
     nationwide: 'Nationwide - jobs sent to and from network partners',
     jobSearch: 'Job search',
     recurringJobs: 'Recurring jobs - scheduled repeat deliveries',
+    quotes: 'Quotes - customer quotes waiting to be accepted',
     overview: 'Overview dashboard',
     taskDashboard: 'Task dashboard',
     driverManagement: 'Driver management',

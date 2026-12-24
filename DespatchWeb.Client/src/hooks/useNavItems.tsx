@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {ChartColumn, CircleCheckBig, Clock, LayoutDashboard, Search, Settings as SettingsIcon, UserCog} from 'lucide-react';
+import {ChartColumn, CircleCheckBig, Clock, FileText, LayoutDashboard, Search, Settings as SettingsIcon, UserCog} from 'lucide-react';
 import {IconMap, IconTruck} from '@tabler/icons-react';
 import {Icon} from '../components/common/icon/Icon';
 import type {NavItem} from '../components/common/side-nav/SideNav.types';
@@ -15,6 +15,7 @@ const NAV_ITEM_DISPLAY: Record<string, (isUsCustomer: boolean) => NavDisplay> = 
     tasks: () => ({label: 'Tasks', icon: <Icon lucide={CircleCheckBig} />}),
     jobSearch: () => ({label: 'Job search', icon: <Icon lucide={Search} />}),
     recurringJobs: () => ({label: 'Recurring jobs', icon: <Icon lucide={Clock} />}),
+    quotes: () => ({label: 'Quotes', icon: <Icon lucide={FileText} />}),
     courierMap: () => ({label: 'Courier map', icon: <Icon tabler={IconMap} />}),
     driverManagement: () => ({label: 'Driver management', icon: <Icon lucide={UserCog} />, nzOnly: true}),
 };

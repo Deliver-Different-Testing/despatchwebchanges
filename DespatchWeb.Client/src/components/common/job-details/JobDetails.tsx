@@ -29,6 +29,7 @@ import {useRouteList} from '../../../hooks/useRecurringJobsApi';
 
 import {WarningBanner} from './components/WarningBanner';
 import {RelatedJobTabs} from './components/RelatedJobTabs';
+import {ChainPictureSlot} from './chain-picture/ChainPictureSlot';
 import {JobDetailHeader} from './components/JobDetailHeader';
 import {AiSummaryCard} from '../ai-summary-card/AiSummaryCard';
 import {AiBlockersCard} from '../ai-blockers-card/AiBlockersCard';
@@ -44,6 +45,7 @@ import {AgentInformation} from './components/AgentInformation';
 import {JobFieldsSection} from './components/JobFieldsSection';
 import {ToggleProperties} from './components/ToggleProperties';
 import {ItemLinesSection} from './components/ItemLinesSection';
+import {CustomsSection} from './components/CustomsSection';
 import {TextInputDialog} from './components/TextInputDialog';
 import {DispatchDialog, type DispatchMode} from '../../dialogs/dispatch-dialog';
 import {useChangeCourierFlow} from '../../dialogs/change-courier-dialog';
@@ -449,6 +451,12 @@ export function JobDetails({config}: JobDetailsProps) {
                     />
                 )}
 
+                <ChainPictureSlot
+                    sortedRelatedJobs={sortedRelatedJobs}
+                    selectedTabIndex={selectedTabIndex}
+                    onTabChange={handleTabChange}
+                />
+
                 <RelatedJobTabs
                     sortedRelatedJobs={sortedRelatedJobs}
                     selectedTabIndex={selectedTabIndex}
@@ -677,6 +685,10 @@ export function JobDetails({config}: JobDetailsProps) {
                             lines={job.palletInfo}
                             isUsCustomer={isUsCustomer}
                         />
+                    )}
+
+                    {!isRecurringJob && !job.isBulkJob && !job.preBook && (
+                        <CustomsSection key={`customs-${job.id}`} jobId={job.id}/>
                     )}
                 </Box>
             </Paper>

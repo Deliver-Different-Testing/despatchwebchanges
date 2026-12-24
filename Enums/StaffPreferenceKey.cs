@@ -23,5 +23,6 @@ public enum StaffPreferenceKey
     Appearance,
     CourierFlagLastDelivery,
     ThemeCustomisation,
-    NavStyle
+    NavStyle,
+    JobChainPicture
 }
