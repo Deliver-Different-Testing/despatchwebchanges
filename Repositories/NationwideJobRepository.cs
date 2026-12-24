@@ -742,6 +742,8 @@ public class NationwideJobRepository(
             throw new ArgumentException($"Job with ID {jobId} not found", nameof(jobId));
         }
 
+        await InternationalHoldRules.EnsureReleasableAsync(Context, [jobId]);
+
         var keepNetworkPartner = Context.CurrentIsAgentScoped || job.OnClientDriverAgent;
 
         await Context.TucJobs

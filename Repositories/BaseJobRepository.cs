@@ -376,7 +376,7 @@ public partial class BaseJobRepository(
             if (includeFinished)
             {
                 return ExcludeRouteMasters(Context.DeswebQryDespatchJobViewFilters
-                    .FromSqlRaw($"SELECT DISTINCT UcjbId FROM {DespatchViewName(isUsTenant, includeFinished)}")
+                    .FromSqlRaw(FilteredJobIdsSql(DespatchViewName(isUsTenant, includeFinished), includeFinished, null))
                     .Select(x => x.UcjbId));
             }
 
@@ -409,8 +409,7 @@ public partial class BaseJobRepository(
         var combinedFilters = string.Join(" OR ", viewFilters.Select(filter => $"({filter})"));
 
         return ExcludeRouteMasters(Context.DeswebQryDespatchJobViewFilters
-            .FromSqlRaw(
-                $"SELECT DISTINCT UcjbId FROM {DespatchViewName(isUsTenant, includeFinished)} WHERE {combinedFilters}")
+            .FromSqlRaw(FilteredJobIdsSql(DespatchViewName(isUsTenant, includeFinished), includeFinished, combinedFilters))
             .Select(x => x.UcjbId));
     }
 
@@ -576,6 +575,26 @@ public partial class BaseJobRepository(
     /// The despatch view a list scopes through. The <c>…All</c> twins keep finished (POD'd) jobs the
     /// live views drop, for the Done tab.
     /// </summary>
+    /// <summary>
+    /// The live views leave Quote-status jobs out; the <c>…All</c> twins keep them, so the finished-inclusive scope has to drop them itself.
+    /// </summary>
+    internal static string FilteredJobIdsSql(string viewName, bool includeFinished, string? combinedFilters)
+    {
+        var conditions = new List<string>();
+        if (!string.IsNullOrWhiteSpace(combinedFilters))
+        {
+            conditions.Add($"({combinedFilters})");
+        }
+
+        if (includeFinished)
+        {
+            conditions.Add("NOT EXISTS (SELECT 1 FROM dbo.tucJobStatus qs WHERE qs.ucjsID = v.ucjsId AND qs.ucjsName = N'Quote')");
+        }
+
+        var where = conditions.Count == 0 ? string.Empty : $" WHERE {string.Join(" AND ", conditions)}";
+        return $"SELECT DISTINCT UcjbId FROM {viewName} v{where}";
+    }
+
     internal static string DespatchViewName(bool isUsTenant, bool includeFinished) =>
         (isUsTenant ? "DESWEB_qry_Despatch_Job_View_Filters" : "DESWEB_qryDespatch")
         + (includeFinished ? "All" : string.Empty);

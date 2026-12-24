@@ -17,7 +17,8 @@ public sealed class PodMediaService(
             jobId, year, month,
             JobLegRole.FinalMileDelivery,
             leg => leg.CompletedTime,
-            jobPhotoService.GetDeliveryPhotosAsync);
+            jobPhotoService.GetDeliveryPhotosAsync,
+            preferredLegsOnly: true);
 
     public Task<IReadOnlyList<S3PhotoInfo>> GetPickupMediaAsync(int jobId, int year, int month) =>
         GatherAsync(
@@ -25,6 +26,17 @@ public sealed class PodMediaService(
             JobLegRole.LinehaulPickup,
             leg => leg.PickUpTime ?? leg.CompletedTime ?? leg.DispatchedTime,
             jobPhotoService.GetPickupPhotosAsync);
+
+    public async Task<DateTime?> GetCollectionPickUpTimeAsync(int jobId)
+    {
+        var legs = await jobRepository.GetPodMediaLegsAsync(jobId);
+
+        return legs
+            .Where(leg => JobLegRoles.FromJobNumber(leg.JobNumber) == JobLegRole.LinehaulPickup)
+            .OrderBy(leg => leg.JobNumber, StringComparer.Ordinal)
+            .Select(leg => leg.PickUpTime)
+            .FirstOrDefault(time => time is not null);
+    }
 
     /// <param name="jobId">The job whose legs are gathered.</param>
     /// <param name="fallbackYear">Year used for a leg with no reference timestamp.</param>
@@ -35,15 +47,26 @@ public sealed class PodMediaService(
     /// </param>
     /// <param name="referenceTime">The timestamp that keys a leg's S3 month folder.</param>
     /// <param name="fetch">Retrieves media for a leg's job id, year and month.</param>
+    /// <param name="preferredLegsOnly">
+    /// Keeps only the preferred role's legs, or just the requested job when the family has none, so
+    /// another leg's photos (e.g. depot handovers on a delivery POD) are never swept in.
+    /// </param>
     private async Task<IReadOnlyList<S3PhotoInfo>> GatherAsync(
         int jobId,
         int fallbackYear,
         int fallbackMonth,
         JobLegRole preferredRole,
         Func<PodMediaLeg, DateTime?> referenceTime,
-        Func<int, int, int, Task<IReadOnlyList<S3PhotoInfo>>> fetch)
+        Func<int, int, int, Task<IReadOnlyList<S3PhotoInfo>>> fetch,
+        bool preferredLegsOnly = false)
     {
         var legs = await jobRepository.GetPodMediaLegsAsync(jobId);
+
+        if (preferredLegsOnly)
+        {
+            var preferred = legs.Where(leg => JobLegRoles.FromJobNumber(leg.JobNumber) == preferredRole).ToList();
+            legs = preferred.Count > 0 ? preferred : legs.Where(leg => leg.IsRequestedJob).ToList();
+        }
 
         // A leg with no timestamp of its own falls back to the caller's month; one with neither is
         // dropped rather than probed under year 0.

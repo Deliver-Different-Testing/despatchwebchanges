@@ -107,6 +107,11 @@ export const queryKeys = {
         deliveryJourney: (bookingId: number) =>
             ['recurringJobs', 'deliveryJourney', bookingId] as const,
     },
+    quotes: {
+        all: ['quotes'] as const,
+        list: (showExpired: boolean, search: string) => ['quotes', 'list', showExpired, search] as const,
+        detail: (jobId: number) => ['quotes', 'detail', jobId] as const,
+    },
     notes: {
         all: ['notes'] as const,
         types: ['notes', 'types'] as const,

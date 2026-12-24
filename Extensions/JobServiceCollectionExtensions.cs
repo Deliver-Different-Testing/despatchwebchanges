@@ -24,6 +24,9 @@ public static class JobServiceCollectionExtensions
         services.AddScoped<ISendToPartnerService, SendToPartnerService>();
         services.AddScoped<IJobChangePolicyService, JobChangePolicyService>();
         services.AddScoped<IJobChangeRequestService, JobChangeRequestService>();
+        services.AddScoped<IQuoteService, QuoteService>();
+        services.Configure<DespatchWeb.Services.Quotes.BookingApiOptions>(configuration.GetSection(DespatchWeb.Services.Quotes.BookingApiOptions.SectionName));
+        services.AddHttpClient<DespatchWeb.Services.Quotes.IBookingQuoteClient, DespatchWeb.Services.Quotes.BookingQuoteClient>();
         services.AddScoped<IPartnerJobLinkService, PartnerJobLinkService>();
         services.AddScoped<IJobChangeRequestPartnerClient, JobChangeRequestPartnerClient>();
         services.AddScoped<IPartnerJobGate, PartnerJobGate>();

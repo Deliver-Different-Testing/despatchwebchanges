@@ -71,6 +71,26 @@ public class BaseJobRepositoryStatusFilterTests : IAsyncDisposable
         Assert.Equal(expected, BaseJobRepository.DespatchViewName(isUsTenant, includeFinished));
     }
 
+    private const string QuoteExclusion = "NOT EXISTS (SELECT 1 FROM dbo.tucJobStatus qs WHERE qs.ucjsID = v.ucjsId AND qs.ucjsName = N'Quote')";
+
+    [Fact]
+    public void FilteredJobIdsSql_LiveViewsAreLeftAsTheyAre_BecauseTheyAlreadyDropQuotes()
+    {
+        Assert.Equal("SELECT DISTINCT UcjbId FROM DESWEB_qryDespatch v",
+            BaseJobRepository.FilteredJobIdsSql("DESWEB_qryDespatch", includeFinished: false, null));
+        Assert.Equal("SELECT DISTINCT UcjbId FROM DESWEB_qryDespatch v WHERE ((a = 1) OR (b = 2))",
+            BaseJobRepository.FilteredJobIdsSql("DESWEB_qryDespatch", includeFinished: false, "(a = 1) OR (b = 2)"));
+    }
+
+    [Fact]
+    public void FilteredJobIdsSql_TheFinishedInclusiveScopeDropsQuotes_WhichTheAllViewsKeep()
+    {
+        Assert.Equal($"SELECT DISTINCT UcjbId FROM DESWEB_qry_Despatch_Job_View_FiltersAll v WHERE {QuoteExclusion}",
+            BaseJobRepository.FilteredJobIdsSql("DESWEB_qry_Despatch_Job_View_FiltersAll", includeFinished: true, null));
+        Assert.Equal($"SELECT DISTINCT UcjbId FROM DESWEB_qryDespatchAll v WHERE ((a = 1) OR (b = 2)) AND {QuoteExclusion}",
+            BaseJobRepository.FilteredJobIdsSql("DESWEB_qryDespatchAll", includeFinished: true, "(a = 1) OR (b = 2)"));
+    }
+
     private async Task<List<int>> FilteredIds(string statusFilter) =>
         await BaseJobRepository.ApplyStatusFilter(_context.TucJobs, statusFilter)
             .Select(j => j.UcjbId)

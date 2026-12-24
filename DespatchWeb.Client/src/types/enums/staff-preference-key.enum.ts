@@ -20,4 +20,5 @@ export enum StaffPreferenceKey {
     CourierFlagLastDelivery = 'CourierFlagLastDelivery',
     ThemeCustomisation = 'ThemeCustomisation',
     NavStyle = 'NavStyle',
+    JobChainPicture = 'JobChainPicture',
 }
