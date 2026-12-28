@@ -196,6 +196,7 @@ public static class JobSearchComposer
             ["pickedUp"] = Iso(r.PickedUpDate),
             ["delivered"] = Iso(r.DeliveredDate),
             ["amount"] = r.Amount,
+            ["quantity"] = r.Quantity,
             ["void"] = r.Void,
             ["archived"] = r.IsArchived,
             ["invoiceState"] = InvoiceState(r.InvoiceNumber),
@@ -215,6 +216,8 @@ public static class JobSearchComposer
         json["courierCode"] = ClassifiedJob.Blank(r.CourierCode);
         json["pickupAddress"] = Address(r.PickupAddressLine1, r.PickupAddressLine2, r.PickupAddressLine3, r.PickupAddressLine4, r.PickupAddressLine5, r.PickupAddressLine6, r.PickupAddressLine7, r.PickupAddressLine8);
         json["deliveryAddress"] = Address(r.DeliveryAddressLine1, r.DeliveryAddressLine2, r.DeliveryAddressLine3, r.DeliveryAddressLine4, r.DeliveryAddressLine5, r.DeliveryAddressLine6, r.DeliveryAddressLine7, r.DeliveryAddressLine8);
+        json["pickupAddressLines"] = AddressLines(r.PickupAddressLine1, r.PickupAddressLine2, r.PickupAddressLine3, r.PickupAddressLine4, r.PickupAddressLine5, r.PickupAddressLine6, r.PickupAddressLine7, r.PickupAddressLine8);
+        json["deliveryAddressLines"] = AddressLines(r.DeliveryAddressLine1, r.DeliveryAddressLine2, r.DeliveryAddressLine3, r.DeliveryAddressLine4, r.DeliveryAddressLine5, r.DeliveryAddressLine6, r.DeliveryAddressLine7, r.DeliveryAddressLine8);
         json["notes"] = ClassifiedJob.Blank(r.Notes);
         return json;
     }
@@ -226,4 +229,8 @@ public static class JobSearchComposer
         var parts = lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim()).ToList();
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
+
+    // Positional (element 0 is line 1), so a blank line stays as "" to keep the later lines in their slots.
+    public static JsonArray? AddressLines(params string?[] lines) =>
+        lines.All(string.IsNullOrWhiteSpace) ? null : new JsonArray([.. lines.Select(l => (JsonNode)JsonValue.Create(l?.Trim() ?? "")!)]);
 }
