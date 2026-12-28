@@ -212,6 +212,106 @@ public class AgentJobSearchServiceTests
         Assert.False(job.ContainsKey("pickupAddressLines"));
     }
 
+    private void StubSpeeds() =>
+        _jobs.GetSpeedsAsync().Returns(Task.FromResult<IReadOnlyList<Suggestion>>(
+        [
+            new Suggestion { Id = 137, Text = "Nationwide Flight Economy" },
+            new Suggestion { Id = 138, Text = "Nationwide Flight Priority" },
+            new Suggestion { Id = 900, Text = " nationwide flight economy " }
+        ]));
+
+    private IReadOnlyList<int> LastSpeedIds() =>
+        (IReadOnlyList<int>)_jobs.ReceivedCalls().Last(c => c.GetMethodInfo().Name == nameof(IJobQueryRepository.PodSearchDownloadAsync)).GetArguments()[1]!;
+
+    [Fact]
+    public async Task ServiceFilter_ResolvesTheNameToEverySpeedWithThatName_IgnoringCaseAndSpaces()
+    {
+        StubSpeeds();
+        Stub([]);
+
+        await _service.SearchAsync(new JobSearchRequest(Service: "  NATIONWIDE flight economy "));
+
+        Assert.Equal([137, 900], LastSpeedIds().Order().ToArray());
+    }
+
+    [Fact]
+    public async Task NoServiceFilter_SendsNoSpeedIds_AndNeverReadsTheSpeedList()
+    {
+        Stub([]);
+
+        await _service.SearchAsync(new JobSearchRequest(Query: "abcd"));
+
+        Assert.Empty(LastSpeedIds());
+        await _jobs.DidNotReceive().GetSpeedsAsync();
+    }
+
+    [Fact]
+    public async Task ServiceFilter_AnUnknownName_IsRefused_NotReadAsEveryService()
+    {
+        StubSpeeds();
+        Stub([]);
+
+        var e = await Assert.ThrowsAsync<AgentReadException>(() => _service.SearchAsync(new JobSearchRequest(Service: "Flight")));
+
+        Assert.Contains("\"Flight\"", e.Message);
+        await _jobs.DidNotReceiveWithAnyArgs().PodSearchDownloadAsync(default!, default!, default!, default!, default, default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task ServiceFilter_CountsAsAFilter_SoTheWideWindowIsAllowed()
+    {
+        StubSpeeds();
+        Stub([]);
+
+        var o = await _service.SearchAsync(new JobSearchRequest(
+            From: new DateOnly(2025, 8, 27), To: new DateOnly(2026, 8, 27), Service: "Nationwide Flight Priority"));
+
+        Assert.Equal("2025-08-27", (string?)o["window"]!["fromDate"]);
+        Assert.Equal([138], LastSpeedIds().ToArray());
+    }
+
+    [Fact]
+    public async Task ServiceFilter_AlsoNarrowsTheOrderTrace()
+    {
+        StubSpeeds();
+        Stub(new() { [OrderNumber] = Csv("csvByNumber") });
+
+        await _service.SearchAsync(new JobSearchRequest(OrderNumber: OrderNumber, Service: "Nationwide Flight Priority"));
+
+        Assert.Equal([138], LastSpeedIds().ToArray());
+    }
+
+    [Fact]
+    public async Task Rows_CarryWeightAndCubic_AndKeepNulls()
+    {
+        _jobs.PodSearchDownloadAsync(default!, default!, default!, default!, default, default, default!, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<JobDownloadModel>>(
+            [
+                new JobDownloadModel { Id = 1, JobNumber = "J0001", BookDate = new DateTime(2026, 8, 1), Weight = 23.5, Cubic = 0.125m },
+                new JobDownloadModel { Id = 2, JobNumber = "J0002", BookDate = new DateTime(2026, 8, 1) }
+            ]));
+
+        var jobs = (await _service.SearchAsync(new JobSearchRequest(Query: "abcd")))["jobs"]!.AsArray();
+
+        Assert.Equal(23.5, (double)jobs[0]!["weight"]!);
+        Assert.Equal(0.125m, (decimal)jobs[0]!["cubic"]!);
+        Assert.Null(jobs[1]!["weight"]);
+        Assert.Null(jobs[1]!["cubic"]);
+        Assert.True(jobs[1]!.AsObject().ContainsKey("weight"));
+        Assert.True(jobs[1]!.AsObject().ContainsKey("cubic"));
+    }
+
+    [Fact]
+    public async Task OrderTrace_RowsCarryWeightAndCubic()
+    {
+        Stub(new() { [OrderNumber] = Csv("csvByNumber") });
+
+        var job = (await _service.SearchAsync(new JobSearchRequest(OrderNumber: OrderNumber)))["jobs"]![0]!.AsObject();
+
+        Assert.True(job.ContainsKey("weight"));
+        Assert.True(job.ContainsKey("cubic"));
+    }
+
     [Fact]
     public async Task AWindowOverTheCap_IsRefused() =>
         await Assert.ThrowsAsync<AgentReadException>(() => _service.SearchAsync(

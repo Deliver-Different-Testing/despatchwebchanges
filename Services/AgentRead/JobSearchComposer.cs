@@ -197,6 +197,8 @@ public static class JobSearchComposer
             ["delivered"] = Iso(r.DeliveredDate),
             ["amount"] = r.Amount,
             ["quantity"] = r.Quantity,
+            ["weight"] = r.Weight,
+            ["cubic"] = r.Cubic,
             ["void"] = r.Void,
             ["archived"] = r.IsArchived,
             ["invoiceState"] = InvoiceState(r.InvoiceNumber),
