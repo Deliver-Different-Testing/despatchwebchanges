@@ -24,7 +24,8 @@ public sealed record JobSearchRequest(
     int PageSize = AgentJobSearchService.DefaultPageSize,
     bool All = false,
     int? MaxRows = null,
-    JobWildcardColumns Columns = JobWildcardColumns.None);
+    JobWildcardColumns Columns = JobWildcardColumns.None,
+    string? Service = null);
 
 public sealed class AgentReadException(string message) : Exception(message);
 
@@ -44,7 +45,7 @@ public sealed class AgentJobSearchService(IJobQueryRepository jobs, ITenantClock
     public const int MaxWindowDays = 400;
     public const int MaxUnfilteredWindowDays = 93;
     private const int DefaultListWindowDays = 30;
-    private const string UnfilteredHint = "give q, job, reference, client_id or courier_id for a wider window";
+    private const string UnfilteredHint = "give q, job, reference, client_id, courier_id or service for a wider window";
     private const int DefaultOrderLookbackDays = 365;
 
     public async Task<JsonObject> SearchAsync(JobSearchRequest request, CancellationToken cancellationToken = default)
@@ -81,10 +82,26 @@ public sealed class AgentJobSearchService(IJobQueryRepository jobs, ITenantClock
     internal static string EscapeLike(string term) =>
         term.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal);
 
-    private async Task<IReadOnlyList<JobDownloadModel>> DownloadAsync(string wild, string job, DateOnly from, DateOnly to, JobSearchRequest r) =>
+    // A service is named, not numbered: the name is what staff and the board show. An unknown name is refused rather than read as
+    // "no filter", because an empty id list means every service to PodSearchDownload.
+    private async Task<IReadOnlyList<int>> ServiceIdsAsync(string? service)
+    {
+        if (string.IsNullOrWhiteSpace(service)) return [];
+        var name = service.Trim();
+        var ids = (await jobs.GetSpeedsAsync())
+            .Where(s => string.Equals(s.Text?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.Id)
+            .Distinct()
+            .ToList();
+        return ids.Count > 0
+            ? ids
+            : throw new AgentReadException($"No service is named \"{name}\". Give the service's full name as the job board shows it (case does not matter).");
+    }
+
+    private async Task<IReadOnlyList<JobDownloadModel>> DownloadAsync(string wild, string job, DateOnly from, DateOnly to, JobSearchRequest r, IReadOnlyList<int> serviceIds) =>
         await jobs.PodSearchDownloadAsync(
             r.CourierId is { } courier ? [courier] : [],
-            [],
+            serviceIds,
             EscapeLike(wild),
             EscapeLike(job),
             from.ToDateTime(TimeOnly.MinValue),
@@ -109,11 +126,12 @@ public sealed class AgentJobSearchService(IJobQueryRepository jobs, ITenantClock
                          + "Pass order_id as well, and trust only the confirmed rows.");
         }
 
+        var serviceIds = await ServiceIdsAsync(request.Service);
         Dictionary<int, (JobDownloadModel Row, List<string> FoundBy)> byId = [];
         foreach (var term in terms)
         {
             ct.ThrowIfCancellationRequested();
-            foreach (var row in await DownloadAsync(term.Value, request.Job ?? "", from, to, request))
+            foreach (var row in await DownloadAsync(term.Value, request.Job ?? "", from, to, request, serviceIds))
             {
                 if (byId.TryGetValue(row.Id, out var existing))
                 {
@@ -216,13 +234,13 @@ public sealed class AgentJobSearchService(IJobQueryRepository jobs, ITenantClock
         var to = request.To ?? DateOnly.FromDateTime(clock.TenantToday);
         var from = request.From ?? to.AddDays(-DefaultListWindowDays);
         var filtered = !string.IsNullOrWhiteSpace(request.Query) || !string.IsNullOrWhiteSpace(request.Job) || !string.IsNullOrWhiteSpace(request.Reference)
-                       || request.ClientId is not null || request.CourierId is not null;
+                       || request.ClientId is not null || request.CourierId is not null || !string.IsNullOrWhiteSpace(request.Service);
         EnsureWindow(from, to, filtered);
 
         var reference = terms.FirstOrDefault(t => t.Kind == "reference");
         var wild = reference?.Value ?? request.Query?.Trim() ?? "";
         ct.ThrowIfCancellationRequested();
-        var rows = await DownloadAsync(wild, request.Job ?? "", from, to, request);
+        var rows = await DownloadAsync(wild, request.Job ?? "", from, to, request, await ServiceIdsAsync(request.Service));
 
         var classified = rows
             .Select(r => JobSearchComposer.Classify(r, terms, reference is null ? [] : [reference.Kind]))

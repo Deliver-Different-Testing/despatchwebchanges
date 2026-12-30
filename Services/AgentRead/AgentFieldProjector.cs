@@ -36,7 +36,7 @@ public static partial class AgentFieldProjector
     private static readonly HashSet<string> FreeTextMembers = new(StringComparer.OrdinalIgnoreCase)
     {
         "ourReference", "clientReferenceA", "clientReferenceB", "clientReferenceC", "reference", "fulfilmentOrderId", "jobName",
-        "address", "pickupAddress", "deliveryAddress", "pickup", "delivery", "client", "loggedInContact", "createdBy", "bookedBy",
+        "address", "pickupAddress", "deliveryAddress", "pickupAddressLines", "deliveryAddressLines", "pickup", "delivery", "client", "loggedInContact", "createdBy", "bookedBy",
         "what", "detail", "from", "to", "signedBy", "podName", "fileName", "by", "name", "names", "courier", "driver",
         "scheduleName", "destinations", "areas", "vehicle", "region"
     };
