@@ -192,6 +192,36 @@ public class AgentFieldProjectorTests
     }
 
     [Fact]
+    public void AddressLines_FollowTheJoinedAddress_AlwaysShownUnderUntrustedText_InOrder_AndQuantityStaysInline()
+    {
+        var body = JsonNode.Parse("""
+            { "jobs": [ { "id": 7, "amount": 12.5, "quantity": 4, "notes": "gate code 12",
+                          "pickupAddress": "Bill Payne, 09 555 0100, 1 Queen St",
+                          "pickupAddressLines": [ "Bill Payne", "09 555 0100", "1", "Queen St", "", "", "", "" ],
+                          "deliveryAddress": null, "deliveryAddressLines": null },
+                        { "id": 8, "quantity": null } ] }
+            """)!.AsObject();
+
+        var result = AgentFieldProjector.Apply(body, None, costsPermitted: true);
+        var job = result["jobs"]![0]!.AsObject();
+
+        Assert.Equal(4, (int)job["quantity"]!);
+        Assert.False(job.ContainsKey("amount"));
+        Assert.False(job.ContainsKey("notes"));
+        Assert.False(job.ContainsKey("pickupAddressLines"));
+        Assert.Equal("Bill Payne, 09 555 0100, 1 Queen St", (string?)job["untrusted_text"]!["pickupAddress"]);
+        Assert.Equal(["Bill Payne", "09 555 0100", "1", "Queen St", "", "", "", ""],
+            job["untrusted_text"]!["pickupAddressLines"]!.AsArray().Select(l => (string)l!).ToArray());
+        Assert.True(job.ContainsKey("deliveryAddressLines"));
+        Assert.Null(job["deliveryAddressLines"]);
+        var second = result["jobs"]![1]!.AsObject();
+        Assert.True(second.ContainsKey("quantity"));
+        Assert.Null(second["quantity"]);
+        var redacted = result["redacted"]!.AsArray().SelectMany(r => r!["members"]!.AsArray().Select(m => (string)m!)).ToArray();
+        Assert.Equivalent(new[] { "jobs[].amount", "jobs[].notes" }, redacted, strict: true);
+    }
+
+    [Fact]
     public void UntrustedText_HasControlCharactersStripped()
     {
         var body = new JsonObject { ["ourReference"] = "A\u0000B\u001b[31mC\nD" };
