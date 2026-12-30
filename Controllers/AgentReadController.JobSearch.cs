@@ -28,14 +28,15 @@ public partial class AgentReadController
         int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = AgentJobSearchService.DefaultPageSize,
         string? detail = null,
-        [FromQuery(Name = "max_rows")] int? maxRows = null) =>
+        [FromQuery(Name = "max_rows")] int? maxRows = null,
+        string? service = null) =>
         Respond(async () =>
         {
             var held = await capabilities.GetAsync(User, HttpContext.RequestAborted);
             return await search.SearchAsync(new JobSearchRequest(
                 q, job, reference, orderNumber, orderId, expectedFulfilmentOrders, from, to, asOf, lookbackDays,
                 clientId, courierId, page, pageSize, string.Equals(detail, "all", StringComparison.OrdinalIgnoreCase), maxRows,
-                AgentJobSearchService.ColumnsFor(held)),
+                AgentJobSearchService.ColumnsFor(held), service),
                 HttpContext.RequestAborted);
         });
 }
